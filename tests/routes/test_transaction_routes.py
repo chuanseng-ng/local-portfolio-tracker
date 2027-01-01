@@ -47,6 +47,13 @@ def held(portfolio: Portfolio, instrument_id: int) -> tuple[Decimal, Decimal]:
     return position.units, position.cost
 
 
+def stamp(client: FlaskClient, txn_id: int | None) -> dict[str, str]:
+    """What the edit page adds to its forms: which row, as it was then."""
+    page = client.get(f"/transactions/{txn_id}/edit").text
+    version = re.search(r'name="version" value="([^"]+)"', page)
+    return {"version": version[1]} if version else {}
+
+
 def undo(client: FlaskClient, page: str) -> TestResponse:
     token = re.search(r'name="token" value="([^"]+)"', page)
     assert token, "no Undo button"
@@ -178,7 +185,11 @@ def test_split_is_stored_from_new_and_old_units(
     edit = auth_client.get(f"/transactions/{split.id}/edit").text
     assert re.search(r'name="split_new"[^>]*value="1"', edit)
     assert re.search(r'name="split_old"[^>]*value="3"', edit)
-    auth_client.post(f"/transactions/{split.id}/edit", data=data)
+    again = data | stamp(auth_client, split.id)
+    assert (
+        auth_client.post(f"/transactions/{split.id}/edit", data=again).status_code
+        == 302
+    )
     assert rows(portfolio)[0].split_ratio == split.split_ratio
 
 
@@ -204,6 +215,7 @@ def test_edit_changes_the_row(
     assert re.search(r'name="units"[^>]*value="100"', page)
     assert "Delete transaction" in page
     data = form(orchid, units="150", price="1", date="2024-01-02")
+    data |= stamp(auth_client, row.id)
     response = auth_client.post(f"/transactions/{row.id}/edit", data=data)
     assert response.status_code == 302
     assert held(portfolio, orchid) == (Decimal(150), Decimal(150))
@@ -214,7 +226,7 @@ def test_edit_then_undo_restores_the_old_values(
     auth_client: FlaskClient, portfolio: Portfolio, orchid: int
 ) -> None:
     (before,) = rows(portfolio)
-    data = form(orchid, units="150", remarks="changed")
+    data = form(orchid, units="150", remarks="changed") | stamp(auth_client, before.id)
     page = auth_client.post(
         f"/transactions/{before.id}/edit", data=data, follow_redirects=True
     ).text
@@ -228,7 +240,7 @@ def test_edit_that_breaks_later_sale_is_refused(
     (buy,) = rows(portfolio)
     portfolio.txn(orchid, "Sell", "80", "2", day="2024-02-01")
     before = rows(portfolio)
-    data = form(orchid, units="50", date="2024-01-02")
+    data = form(orchid, units="50", date="2024-01-02") | stamp(auth_client, buy.id)
     response = auth_client.post(f"/transactions/{buy.id}/edit", data=data)
     assert response.status_code == 200
     assert "This would break a later transaction" in response.text
@@ -243,7 +255,11 @@ def test_delete_that_breaks_later_sale_is_refused(
     portfolio.txn(orchid, "Sell", "80", "2", day="2024-02-01")
     page = auth_client.get(f"/transactions/{buy.id}/edit").text
     assert "would break a later transaction" in page
-    response = auth_client.post(f"/transactions/{buy.id}/delete", follow_redirects=True)
+    response = auth_client.post(
+        f"/transactions/{buy.id}/delete",
+        data=stamp(auth_client, buy.id),
+        follow_redirects=True,
+    )
     assert "would break a later transaction" in response.text
     assert len(rows(portfolio)) == 2
 
@@ -255,7 +271,9 @@ def test_delete_then_undo_restores_row(
     before = rows(portfolio)
     first = before[-1]
     page = auth_client.post(
-        f"/transactions/{first.id}/delete", follow_redirects=True
+        f"/transactions/{first.id}/delete",
+        data=stamp(auth_client, first.id),
+        follow_redirects=True,
     ).text
     assert len(rows(portfolio)) == 1
     assert "Undone" in undo(auth_client, page).text
@@ -415,7 +433,8 @@ def test_instrument_search_api(auth_client: FlaskClient, portfolio: Portfolio) -
 def test_unknown_transaction_is_404(auth_client: FlaskClient) -> None:
     for path in ("/transactions/99/edit", f"/transactions/{'9' * 30}/edit"):
         assert auth_client.get(path).status_code == 404
-    assert auth_client.post("/transactions/99/delete").status_code == 404
+    gone = auth_client.post("/transactions/99/delete", follow_redirects=True)
+    assert "changed or removed since you opened this page" in gone.text
 
 
 @pytest.mark.parametrize(

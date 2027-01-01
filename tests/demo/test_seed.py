@@ -1,4 +1,6 @@
 import sqlite3
+import threading
+import time
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import closing
@@ -150,6 +152,42 @@ def test_seed_is_skipped_when_instruments_exist(tmp_path: Path) -> None:
         seed(conn, today=TODAY)
         assert [i.name for i in _all_instruments(conn)] == ["Already Here"]
         assert transactions.list_filtered(conn) == []
+
+
+def test_seed_waits_for_someone_else_who_is_filling_the_database(
+    tmp_path: Path,
+) -> None:
+    """Two processes starting together must not both fill it."""
+    path = tmp_path / "shared.db"
+    opened, locked, asked = threading.Event(), threading.Event(), threading.Event()
+    failures: list[BaseException] = []
+
+    def second() -> None:
+        try:
+            # Opened first: starting up takes the write lock too.
+            with closing(_open(path)) as conn:
+                opened.set()
+                assert locked.wait(10)
+                conn.set_trace_callback(lambda _statement: asked.set())
+                seed(conn, today=TODAY)
+        except BaseException as error:
+            failures.append(error)
+
+    with closing(_open(path)) as first:
+        thread = threading.Thread(target=second)
+        thread.start()
+        assert opened.wait(10)
+        first.execute("BEGIN IMMEDIATE")
+        instruments.create(
+            first, name="Already Here", market_code="SGD", category="Growth"
+        )
+        locked.set()
+        assert asked.wait(10)
+        time.sleep(0.3)  # time to read the still empty table, if it is going to
+        first.commit()
+        thread.join(30)
+        assert failures == []
+        assert [i.name for i in _all_instruments(first)] == ["Already Here"]
 
 
 @pytest.mark.parametrize(("demo", "expected"), [(True, 16), (False, 0)])

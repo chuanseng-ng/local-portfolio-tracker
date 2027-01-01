@@ -32,7 +32,11 @@
         {% if not editing and request.method == "GET" %}data-fresh{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="client_today" value="{{ form.get('client_today', '') }}">
-    {% if editing %}<input type="hidden" name="txn_id" value="{{ editing.id }}">{% endif %}
+    <input type="hidden" name="submission_id" value="{{ submission_id() }}">
+    {% if editing %}
+      <input type="hidden" name="txn_id" value="{{ editing.id }}">
+      <input type="hidden" name="version" value="{{ version }}">
+    {% endif %}
 
     <div class="row g-3 g-lg-4">
       <div class="col-lg-7">
@@ -256,6 +260,8 @@
               </table>
               <form class="mt-3" method="post" action="{{ url_for('transaction.delete', txn_id=editing.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="submission_id" value="{{ submission_id() }}">
+                <input type="hidden" name="version" value="{{ version }}">
                 <button type="submit" class="btn btn-danger">Delete transaction</button>
               </form>
             {% endif %}

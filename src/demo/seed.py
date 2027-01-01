@@ -222,11 +222,14 @@ def seed(conn: sqlite3.Connection, today: date | None = None) -> None:
 
     Feed prices are dated relative to ``today`` (default: the current date).
     """
-    if conn.execute("SELECT 1 FROM instruments LIMIT 1").fetchone():
-        return
     today = today or date.today()
     rng = random.Random(7)  # noqa: S311 - invented data, not a secret
     with conn:  # all or nothing
+        # The write lock comes before the check, so that two processes starting
+        # together cannot both fill it.
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT 1 FROM instruments LIMIT 1").fetchone():
+            return
         for holding in _HOLDINGS:
             _add(conn, holding, today, rng)
         for pair in ("USD-SGD", "GBP-SGD"):

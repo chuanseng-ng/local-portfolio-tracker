@@ -13,11 +13,6 @@ from tests.e2e.conftest import DESKTOP, PHONE, Site, log_in, pages
 pytestmark = pytest.mark.e2e
 
 
-def transaction_count(page: Page, site: Site) -> int:
-    page.goto(f"{site.url}/transactions")
-    return page.locator("#txn-list > li").count()
-
-
 def fill_buy(page: Page, site: Site, units: str = "7", price: str = "40") -> None:
     orchid = site.instrument_id("SGD", "Orchid Bank")
     page.goto(f"{site.url}/transactions/new?instrument={orchid}")
@@ -27,7 +22,7 @@ def fill_buy(page: Page, site: Site, units: str = "7", price: str = "40") -> Non
 
 def test_login_add_buy_and_undo(page: Page, site: Site) -> None:
     log_in(page, site)
-    before = transaction_count(page, site)
+    before = site.transaction_count()
     page.goto(f"{site.url}/")
     page.get_by_role("link", name="Add transaction").click()
     page.get_by_role("combobox", name="Instrument").fill("Orchid")
@@ -40,17 +35,17 @@ def test_login_add_buy_and_undo(page: Page, site: Site) -> None:
 
     page.get_by_role("button", name="Undo").click()
     expect(page.get_by_role("status")).to_contain_text("Undone")
-    assert transaction_count(page, site) == before
+    assert site.transaction_count() == before
 
 
 def test_preview_appears_before_save(page: Page, site: Site) -> None:
     log_in(page, site)
-    before = transaction_count(page, site)
+    before = site.transaction_count()
     fill_buy(page, site)
     preview = page.locator("#preview")
     expect(preview.locator('[data-p="total"]')).to_have_text("S$ 280.00")
     expect(preview.locator('[data-p="after_units"]')).not_to_have_text("–")
-    assert transaction_count(page, site) == before
+    assert site.transaction_count() == before
 
 
 def test_hide_amounts_masks_money_and_persists(page: Page, site: Site) -> None:

@@ -119,8 +119,7 @@
                     {% if txn.remarks %}<span class="cell-sub">{{ txn.remarks }}</span>{% endif %}
                   </th>
                   {% if txn.type == "Split" %}
-                    {% set new, old = split_terms(txn.split_ratio) %}
-                    <td class="num" colspan="3">Ratio {{ new }} for {{ old }}</td>
+                    <td class="num" colspan="3">Ratio {{ plain(txn.split_new) }} for {{ plain(txn.split_old) }}</td>
                     <td class="num">–</td>
                   {% else %}
                     <td class="num">{{ fmt_units(txn.units) }}</td>

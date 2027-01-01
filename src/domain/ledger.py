@@ -27,6 +27,9 @@ class Txn:
     price: Decimal  # per unit; for Div the payout per unit
     fees: Decimal
     split_ratio: Decimal | None
+    # The terms the ratio was typed as; the sums use the ratio alone.
+    split_new: Decimal | None = None
+    split_old: Decimal | None = None
 
 
 @dataclass(frozen=True)

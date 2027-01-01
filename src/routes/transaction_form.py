@@ -6,6 +6,8 @@ before saving is what gets saved.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import sqlite3
 from collections.abc import Mapping
@@ -20,7 +22,7 @@ from repository.instruments import Instrument
 from repository.markets import Market
 from repository.transactions import TxnRow
 from routes.instrument_routes import CATEGORIES
-from routes.portfolio import plain, split_terms, trade_total
+from routes.portfolio import plain, trade_total
 from setup.money import fmt_money, fmt_price, fmt_units, parse_decimal, trend
 
 TxnType = Literal["Buy", "Sell", "Div", "Split"]
@@ -31,6 +33,7 @@ _PRICE_DP = 6
 MAX_NAME = 80
 MAX_REMARKS = 200
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_ID = re.compile(r"[0-9]{1,12}")
 # The furthest ahead of UTC that any time zone is.
 _LATEST_ZONE = timedelta(hours=14)
 _TOTAL_LABELS = {"Buy": "Total paid", "Sell": "You receive", "Div": "Dividend"}
@@ -61,12 +64,39 @@ class Change:
 
 
 def find_row(conn: sqlite3.Connection, text: str) -> TxnRow | None:
-    return transactions.get(conn, int(text)) if _is_id(text) else None
+    return transactions.get(conn, int(text)) if is_id(text) else None
 
 
-def _is_id(text: str) -> bool:
-    # SQLite cannot even be asked about a number beyond 64 bits.
-    return text.isascii() and text.isdigit() and int(text) < 2**63
+def is_id(text: str) -> bool:
+    # The length is checked first: int() refuses a few thousand digits, and
+    # SQLite a number beyond 64 bits.
+    return bool(_ID.fullmatch(text))
+
+
+def snapshot(row: TxnRow) -> dict[str, str | None]:
+    """A saved row's stored values, as text."""
+
+    def text(number: Decimal | None) -> str | None:
+        return None if number is None else str(number)
+
+    return {
+        "date": row.date.isoformat(),
+        "type": row.type,
+        "units": str(row.units),
+        "price": str(row.price),
+        "fees": str(row.fees),
+        "split_ratio": text(row.split_ratio),
+        "split_new": text(row.split_new),
+        "split_old": text(row.split_old),
+        "remarks": row.remarks,
+        "created_at": row.created_at,
+    }
+
+
+def row_version(row: TxnRow) -> str:
+    """Changes when anything stored about the transaction does."""
+    stored = [row.id, row.instrument_id, snapshot(row)]
+    return hashlib.sha256(json.dumps(stored).encode()).hexdigest()[:32]
 
 
 def parse_date(text: str) -> date | None:
@@ -117,7 +147,7 @@ def _find_instrument(
         change.instrument = instruments.get(conn, editing.instrument_id)
     elif choice == NEW_INSTRUMENT:
         return _new_instrument(conn, change, form)
-    elif _is_id(choice):
+    elif is_id(choice):
         change.instrument = instruments.get(conn, int(choice))
     if change.instrument is None:
         change.errors["instrument_id"] = "Choose an instrument"
@@ -155,6 +185,7 @@ def _read_txn(
 ) -> Txn:
     units = price = fees = Decimal(0)
     ratio: Decimal | None = None
+    new = old = None
     if kind == "Split":
         new = _number(change, form, "split_new", _UNITS_DP)
         old = _number(change, form, "split_old", _UNITS_DP)
@@ -165,7 +196,7 @@ def _read_txn(
         price = _number(change, form, "price", _PRICE_DP)
         if kind != "Div" and form.get("fees", "").strip():
             fees = _number(change, form, "fees", _PRICE_DP, allow_zero=True)
-    return Txn(txn_id, day, kind, units, price, fees, ratio)
+    return Txn(txn_id, day, kind, units, price, fees, ratio, new, old)
 
 
 def _before_on_day(history: list[Txn], day: date, editing: TxnRow | None) -> list[Txn]:
@@ -286,7 +317,6 @@ def preview_payload(change: Change) -> dict[str, Any]:
 def stored_form(row: TxnRow) -> dict[str, str]:
     """A saved transaction as the form's fields."""
     split = row.type == "Split"
-    new, old = split_terms(row.split_ratio) if split and row.split_ratio else ("", "")
     return {
         "type": row.type,
         "instrument_id": str(row.instrument_id),
@@ -294,7 +324,7 @@ def stored_form(row: TxnRow) -> dict[str, str]:
         "units": "" if split else plain(row.units),
         "price": "" if split else plain(row.price),
         "fees": plain(row.fees) if row.fees else "",
-        "split_new": new,
-        "split_old": old,
+        "split_new": "" if row.split_new is None else plain(row.split_new),
+        "split_old": "" if row.split_old is None else plain(row.split_old),
         "remarks": row.remarks or "",
     }

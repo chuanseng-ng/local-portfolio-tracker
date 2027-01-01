@@ -6,7 +6,6 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from fractions import Fraction
 
 from domain.ledger import Txn, Valuation, compute_position, value
 from domain.pricing import adjust_price_for_splits
@@ -54,19 +53,6 @@ def plain(number: Decimal) -> str:
     """Plain digits with nothing rounded, fit to be typed back into a field."""
     text = format(number, "f")
     return text.rstrip("0").rstrip(".") if "." in text else text
-
-
-def split_terms(ratio: Decimal) -> tuple[str, str]:
-    """A stored split ratio as (new units, for every old units).
-
-    A third is stored as 0.333…, so look for the small fraction that gives back
-    exactly the same ratio; failing that, it is "ratio for 1".
-    """
-    fraction = Fraction(ratio).limit_denominator(1_000_000)
-    new, old = Decimal(fraction.numerator), Decimal(fraction.denominator)
-    if new / old == ratio:
-        return plain(new), plain(old)
-    return plain(ratio), "1"
 
 
 def load_holding(

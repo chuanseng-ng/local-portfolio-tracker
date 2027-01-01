@@ -36,7 +36,7 @@
 {#- What was traded, under a transaction's headline. -#}
 {% macro txn_detail(txn, symbol) -%}
   {%- if txn.type == "Split" %}
-    {%- set new, old = split_terms(txn.split_ratio) %}<span>Ratio {{ new }} for {{ old }}</span>
+    <span>Ratio {{ plain(txn.split_new) }} for {{ plain(txn.split_old) }}</span>
   {%- else %}
     <span>{{ fmt_units(txn.units) }} × {{ price(txn.price, symbol) }}</span>
     {%- if txn.fees %}<span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}

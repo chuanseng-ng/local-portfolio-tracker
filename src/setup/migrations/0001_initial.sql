@@ -35,7 +35,8 @@ CREATE TABLE instruments (
 );
 
 CREATE TABLE transactions (
-    id            INTEGER PRIMARY KEY,
+    -- Never used again, so that a page or an undo cannot reach another row.
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
     date          TEXT NOT NULL CHECK (
         date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
     ),
@@ -44,10 +45,16 @@ CREATE TABLE transactions (
     units         TEXT NOT NULL,
     price         TEXT NOT NULL,
     fees          TEXT NOT NULL DEFAULT '0',
+    -- split_ratio is split_new / split_old, which are kept as they were typed.
     split_ratio   TEXT,
+    split_new     TEXT,
+    split_old     TEXT,
     remarks       TEXT,
     created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CHECK (type <> 'Split' OR split_ratio IS NOT NULL)
+    CHECK (
+        type <> 'Split'
+        OR (split_ratio IS NOT NULL AND split_new IS NOT NULL AND split_old IS NOT NULL)
+    )
 );
 
 CREATE INDEX transactions_by_instrument ON transactions (instrument_id, date, id);
@@ -123,4 +130,18 @@ CREATE TABLE snapshots (
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
+);
+
+-- What takes back the latest change; the session holds only the token.
+CREATE TABLE undo_entries (
+    token      TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payload    TEXT NOT NULL -- JSON
+);
+
+-- Forms already saved, so that sending one twice writes once.
+CREATE TABLE form_submissions (
+    id         TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    result_url TEXT NOT NULL
 );

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 import secrets
 import sqlite3
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeGuard
 
 from flask import (
     Blueprint,
@@ -20,9 +23,10 @@ from flask import (
     url_for,
 )
 from flask.typing import ResponseReturnValue
+from werkzeug.wrappers import Response
 
 from domain.ledger import LedgerError, Txn, compute_position
-from repository import instruments, markets, transactions
+from repository import instruments, markets, submissions, transactions, undo_entries
 from repository.transactions import TxnRow
 from routes.instrument_routes import CATEGORIES
 from routes.portfolio import MARKET_LABELS, trade_total
@@ -34,8 +38,11 @@ from routes.transaction_form import (
     Change,
     evaluate,
     find_row,
+    is_id,
     preview_payload,
     removal_error,
+    row_version,
+    snapshot,
     stored_form,
 )
 from setup.auth import login_required
@@ -47,6 +54,7 @@ bp = Blueprint("transaction", __name__)
 PAGE_SIZE = 50
 _UNDO_KEY = "undo"
 _MAX_QUERY = 100
+_SUBMISSION_ID = re.compile(r"[A-Za-z0-9_-]{16,64}")
 
 
 # --- the list ---------------------------------------------------------------
@@ -157,6 +165,8 @@ def _form_page(
         # Before anything is typed there is no effect to show.
         preview=preview_payload(change) if change and editing else None,
         editing=editing,
+        version=row_version(editing) if editing else None,
+        submission_id=lambda: secrets.token_urlsafe(16),  # one for each form
         delete=delete,
         symbol=symbols.get(code, ""),
         symbols=symbols,
@@ -171,35 +181,48 @@ def _form_page(
     )
 
 
-# --- undo -------------------------------------------------------------------
+# --- saving once ------------------------------------------------------------
 
 
-def _snapshot(row: TxnRow) -> dict[str, str | None]:
-    return {
-        "date": row.date.isoformat(),
-        "type": row.type,
-        "units": str(row.units),
-        "price": str(row.price),
-        "fees": str(row.fees),
-        "split_ratio": None if row.split_ratio is None else str(row.split_ratio),
-        "remarks": row.remarks,
-    }
+def _submission_id() -> str | None:
+    """The one-time id of the form that was sent."""
+    sent = request.form.get("submission_id", "")
+    return sent if _SUBMISSION_ID.fullmatch(sent) else None
 
 
-def _restored(snapshot: Mapping[str, Any], txn_id: int) -> Txn:
-    ratio = snapshot["split_ratio"]
-    return Txn(
-        id=txn_id,
-        date=date.fromisoformat(snapshot["date"]),
-        type=snapshot["type"],
-        units=Decimal(snapshot["units"]),
-        price=Decimal(snapshot["price"]),
-        fees=Decimal(snapshot["fees"]),
-        split_ratio=None if ratio is None else Decimal(ratio),
-    )
+def _digest() -> str:
+    """Of the values sent, to tell a repeat from a changed form."""
+    sent = sorted(item for item in request.form.items() if item[0] != "csrf_token")
+    return hashlib.sha256(json.dumps(sent).encode()).hexdigest()
 
 
-def _remember(
+def _repeated(conn: sqlite3.Connection) -> Response | None:
+    """The answer to a form that has been saved already, if this one has."""
+    sent = _submission_id()
+    url = submissions.result_of(conn, sent) if sent else None
+    if url is None:
+        return None
+    kept = undo_entries.latest(conn)
+    conn.rollback()
+    token, data = (kept[0], json.loads(kept[1])) if kept else ("", None)
+    if data and data["submission_id"] == sent:
+        if data["digest"] != _digest():
+            flash(
+                "That form was already saved, so this change was not. "
+                "Open it again to make it.",
+                "error",
+            )
+        # The first answer, and its cookie, may never have arrived.
+        session[_UNDO_KEY] = token
+        flash(data["message"], "undo")
+    else:
+        flash("That form was already saved; nothing more was changed")
+    return redirect(url)
+
+
+def _commit(
+    conn: sqlite3.Connection,
+    message: str,
     action: str,
     txn_id: int,
     instrument_id: int,
@@ -207,17 +230,59 @@ def _remember(
     before: TxnRow | None = None,
     after: TxnRow | None = None,
     new_instrument: bool = False,
-) -> None:
-    """Keep what is needed to take back the latest change, and only that."""
-    session[_UNDO_KEY] = {
-        "token": secrets.token_urlsafe(8),
+) -> Response:
+    """Commit a change, together with the way back from it and the form's id."""
+    sent = _submission_id()
+    token = secrets.token_urlsafe(16)
+    entry = {
         "action": action,
         "id": txn_id,
         "instrument_id": instrument_id,
-        "before": _snapshot(before) if before else None,
-        "after": _snapshot(after) if after else None,
+        "before": snapshot(before) if before else None,
+        "after": snapshot(after) if after else None,
         "new_instrument": new_instrument,
+        "message": message,
+        "submission_id": sent,
+        "digest": _digest(),
     }
+    undo_entries.keep(conn, token, json.dumps(entry))
+    url = url_for("transaction.index")
+    if sent:
+        submissions.record(conn, sent, url)
+    conn.commit()
+    session[_UNDO_KEY] = token
+    flash(message, "undo")
+    return redirect(url)
+
+
+def _refuse_stale() -> Response:
+    flash("This transaction was changed or removed since you opened this page", "error")
+    return redirect(url_for("transaction.index"))
+
+
+def _is_as_seen(row: TxnRow | None) -> TypeGuard[TxnRow]:
+    """Whether the row is still what the sender's page showed."""
+    return row is not None and request.form.get("version") == row_version(row)
+
+
+# --- undo -------------------------------------------------------------------
+
+
+def _restored(stored: Mapping[str, Any], txn_id: int) -> Txn:
+    def number(name: str) -> Decimal | None:
+        return None if stored[name] is None else Decimal(stored[name])
+
+    return Txn(
+        id=txn_id,
+        date=date.fromisoformat(stored["date"]),
+        type=stored["type"],
+        units=Decimal(stored["units"]),
+        price=Decimal(stored["price"]),
+        fees=Decimal(stored["fees"]),
+        split_ratio=number("split_ratio"),
+        split_new=number("split_new"),
+        split_old=number("split_old"),
+    )
 
 
 def _take_back(conn: sqlite3.Connection, data: Mapping[str, Any]) -> str | None:
@@ -227,7 +292,7 @@ def _take_back(conn: sqlite3.Connection, data: Mapping[str, Any]) -> str | None:
     current = transactions.get(conn, txn_id)
     # A deleted row is expected to be gone; any other, to be as it was left.
     if data["action"] != "delete" and (
-        current is None or _snapshot(current) != data["after"]
+        current is None or snapshot(current) != data["after"]
     ):
         return "Cannot undo: that transaction has changed since."
 
@@ -249,28 +314,32 @@ def _take_back(conn: sqlite3.Connection, data: Mapping[str, Any]) -> str | None:
     elif data["action"] == "edit":
         transactions.update(conn, txn_id, old, data["before"]["remarks"])
     else:
-        transactions.insert(conn, instrument_id, old, data["before"]["remarks"])
+        transactions.insert(
+            conn,
+            instrument_id,
+            old,
+            data["before"]["remarks"],
+            created_at=data["before"]["created_at"],
+        )
     return None
 
 
 @bp.post("/transactions/undo")
 @login_required
 def undo() -> ResponseReturnValue:
-    data = session.get(_UNDO_KEY)
-    # The token stops an old page from undoing a newer change.
-    if not data or request.form.get("token") != data["token"]:
-        flash("Nothing to undo", "error")
-        return redirect(url_for("transaction.index"))
-    session.pop(_UNDO_KEY)
     conn = get_db()
     conn.execute("BEGIN IMMEDIATE")
-    problem = _take_back(conn, data)
-    if problem:
+    # Taken in the same transaction as the write, so it can be used once; only
+    # the latest is kept, so an old page cannot undo a newer change.
+    payload = undo_entries.take(conn, request.form.get("token", ""))
+    if payload is None:
         conn.rollback()
-        flash(problem, "error")
-    else:
-        conn.commit()
-        flash("Undone")
+        flash("Nothing to undo", "error")
+        return redirect(url_for("transaction.index"))
+    problem = _take_back(conn, json.loads(payload))  # writes only if it can
+    conn.commit()
+    session.pop(_UNDO_KEY, None)
+    flash(problem, "error") if problem else flash("Undone")
     return redirect(url_for("transaction.index"))
 
 
@@ -294,6 +363,8 @@ def create() -> ResponseReturnValue:
     conn = get_db()
     # Nothing else may write between the check and the save.
     conn.execute("BEGIN IMMEDIATE")
+    if answer := _repeated(conn):
+        return answer
     change = evaluate(conn, request.form)
     if change.errors or change.txn is None:
         conn.rollback()
@@ -305,17 +376,15 @@ def create() -> ResponseReturnValue:
         assert change.instrument  # noqa: S101 - no errors, so one was found
         name, instrument_id = change.instrument.name, change.instrument.id
     txn_id = transactions.insert(conn, instrument_id, change.txn, change.remarks)
-    saved = transactions.get(conn, txn_id)
-    conn.commit()
-    _remember(
+    return _commit(
+        conn,
+        f"Added {_describe(change.txn, name)}",
         "add",
         txn_id,
         instrument_id,
-        after=saved,
+        after=transactions.get(conn, txn_id),
         new_instrument=change.new_instrument is not None,
     )
-    flash(f"Added {_describe(change.txn, name)}", "undo")
-    return redirect(url_for("transaction.index"))
 
 
 def _row_or_404(txn_id: int) -> TxnRow:
@@ -338,17 +407,26 @@ def edit(txn_id: int) -> ResponseReturnValue:
 def save(txn_id: int) -> ResponseReturnValue:
     conn = get_db()
     conn.execute("BEGIN IMMEDIATE")
-    row = _row_or_404(txn_id)
+    if answer := _repeated(conn):
+        return answer
+    row = find_row(conn, str(txn_id))
+    if not _is_as_seen(row):
+        conn.rollback()
+        return _refuse_stale()
     change = evaluate(conn, request.form, row)
     if change.errors or change.txn is None:
         conn.rollback()
         return _form_page(request.form, change, row)
-    transactions.update(conn, row.id or 0, change.txn, change.remarks)
-    saved = transactions.get(conn, txn_id)
-    conn.commit()
-    _remember("edit", txn_id, row.instrument_id, before=row, after=saved)
-    flash(f"Saved {_describe(change.txn, row.instrument_name)}", "undo")
-    return redirect(url_for("transaction.index"))
+    transactions.update(conn, txn_id, change.txn, change.remarks)
+    return _commit(
+        conn,
+        f"Saved {_describe(change.txn, row.instrument_name)}",
+        "edit",
+        txn_id,
+        row.instrument_id,
+        before=row,
+        after=transactions.get(conn, txn_id),
+    )
 
 
 @bp.post("/transactions/<int:txn_id>/delete")
@@ -356,17 +434,26 @@ def save(txn_id: int) -> ResponseReturnValue:
 def delete(txn_id: int) -> ResponseReturnValue:
     conn = get_db()
     conn.execute("BEGIN IMMEDIATE")
-    row = _row_or_404(txn_id)
+    if answer := _repeated(conn):
+        return answer
+    row = find_row(conn, str(txn_id))
+    if not _is_as_seen(row):
+        conn.rollback()
+        return _refuse_stale()
     problem = removal_error(conn, row)
     if problem:
         conn.rollback()
         flash(problem, "error")
         return redirect(url_for("transaction.edit", txn_id=txn_id))
     transactions.delete(conn, txn_id)
-    conn.commit()
-    _remember("delete", txn_id, row.instrument_id, before=row)
-    flash(f"Deleted {_describe(row, row.instrument_name)}", "undo")
-    return redirect(url_for("transaction.index"))
+    return _commit(
+        conn,
+        f"Deleted {_describe(row, row.instrument_name)}",
+        "delete",
+        txn_id,
+        row.instrument_id,
+        before=row,
+    )
 
 
 # --- for the form's script --------------------------------------------------
@@ -401,9 +488,16 @@ def preview() -> ResponseReturnValue:
     if not isinstance(body, dict):
         abort(400)
     form = {key: value for key, value in body.items() if isinstance(value, str)}
+    try:
+        # JSON can carry half of a character pair, which cannot be stored.
+        "".join(form.values()).encode()
+    except UnicodeEncodeError:
+        abort(400)
     conn = get_db()
     editing = None
     if form.get("txn_id"):
+        if not is_id(form["txn_id"]):
+            abort(400)
         editing = find_row(conn, form["txn_id"])
         if editing is None:
             abort(404)

@@ -22,6 +22,8 @@ TABLES = {
     "retirement_balances",
     "snapshots",
     "settings",
+    "undo_entries",
+    "form_submissions",
 }
 
 
@@ -153,7 +155,8 @@ def test_table_rebuild_migration_keeps_linked_rows(
         "DROP TABLE transactions;\n"
         "CREATE TABLE transactions (id INTEGER PRIMARY KEY, date TEXT, type TEXT,\n"
         "    instrument_id INTEGER, units TEXT, price TEXT, fees TEXT,\n"
-        "    split_ratio TEXT, remarks TEXT, created_at TEXT);\n"
+        "    split_ratio TEXT, split_new TEXT, split_old TEXT, remarks TEXT,\n"
+        "    created_at TEXT);\n"
         "INSERT INTO transactions SELECT * FROM rebuilt; DROP TABLE rebuilt;\n",
     )
 
@@ -212,12 +215,13 @@ def test_split_needs_a_ratio(migrated: sqlite3.Connection) -> None:
     add_instrument(migrated)
     insert = (
         "INSERT INTO transactions "
-        "(date, type, instrument_id, units, price, split_ratio) "
-        "VALUES ('2024-01-02', 'Split', 1, '0', '0', ?)"
+        "(date, type, instrument_id, units, price, split_ratio, split_new, split_old) "
+        "VALUES ('2024-01-02', 'Split', 1, '0', '0', ?, ?, ?)"
     )
-    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
-        migrated.execute(insert, (None,))
-    migrated.execute(insert, ("4",))
+    for missing in ((None, "4", "1"), ("4", None, "1"), ("4", "4", None)):
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+            migrated.execute(insert, missing)
+    migrated.execute(insert, ("4", "4", "1"))
 
 
 def test_instrument_name_ignores_case_within_a_market(

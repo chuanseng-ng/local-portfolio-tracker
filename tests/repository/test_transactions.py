@@ -139,15 +139,14 @@ def test_delete_returns_the_row_and_it_can_be_put_back(
     compute_position(transactions.list_for_instrument(conn, orchid))
 
 
-def test_insert_takes_a_new_id_if_the_old_one_is_in_use(
+def test_a_new_row_never_takes_the_id_of_a_deleted_one(
     conn: sqlite3.Connection, orchid: int
 ) -> None:
     first = transactions.insert(conn, orchid, txn("2024-01-01"), None)
     removed = transactions.delete(conn, first)
-    reused = transactions.insert(conn, orchid, txn("2024-02-01"), None)
-    assert reused == first
-    again = transactions.insert(conn, orchid, removed, None)
-    assert again != reused
+    later = transactions.insert(conn, orchid, txn("2024-02-01"), None)
+    assert later > first
+    assert transactions.insert(conn, orchid, removed, None) == first
 
 
 def test_writes_are_left_for_the_caller_to_commit(

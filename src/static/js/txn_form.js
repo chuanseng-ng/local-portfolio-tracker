@@ -81,9 +81,16 @@
     units.classList.toggle("is-invalid", Boolean(data.errors.units && units.value));
   }
 
-  // A dividend is usually paid on everything held, so offer that figure.
+  // A dividend is usually paid on everything held, so offer that figure. Once the
+  // user has typed there, leave it to them until the instrument or date changes,
+  // and never write into the field they are in.
+  let ownUnits = false;
+
   function offerUnits(held) {
-    if (field("type").value !== "Div" || (units.value && !units.dataset.auto)) return false;
+    if (field("type").value !== "Div" || ownUnits || document.activeElement === units) {
+      return false;
+    }
+    if (units.value && !units.dataset.auto) return false;
     const offered = held && held !== "0" ? held : "";
     if (units.value === offered) return false;
     units.value = offered;
@@ -128,7 +135,10 @@
   form.addEventListener("input", (event) => {
     const input = event.target;
     if (input.id === "instrument-search") return;
-    if (input === units) delete units.dataset.auto;
+    if (input === units) {
+      delete units.dataset.auto;
+      if (field("type").value === "Div") ownUnits = true;
+    }
     // The message from the last save is about what was there before.
     input.classList.remove("is-invalid");
     document.getElementById(input.id + "-error")?.remove();
@@ -136,6 +146,7 @@
   });
 
   form.addEventListener("change", (event) => {
+    if (event.target === select || event.target === field("date")) ownUnits = false;
     if (event.target.name === "type" && units.dataset.auto) {
       units.value = "";
       delete units.dataset.auto;
@@ -165,6 +176,21 @@
     }
   });
 
+  // --- one save to a click --------------------------------------------------
+
+  // The server ignores a repeat too: this only saves sending it.
+  let sent = false;
+  document.querySelectorAll('input[name="submission_id"]').forEach((input) => {
+    input.form.addEventListener("submit", () => {
+      sent = true;
+      input.form.querySelector('button[type="submit"]').disabled = true;
+    });
+  });
+  // Brought back by "Back" after saving: fetch a form that can be used.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && sent) location.reload();
+  });
+
   // --- instrument type-ahead ------------------------------------------------
 
   function typeahead() {
@@ -185,10 +211,16 @@
       active = -1;
     }
 
-    function choose(value) {
+    // What the box says for the instrument that is chosen.
+    function shown() {
+      if (select.value === "new") return field("new_name").value.trim();
+      return select.value ? optionFor(select.value).dataset.name : "";
+    }
+
+    function choose(value, name) {
       select.value = value;
       if (value === "new") {
-        field("new_name").value = search.value.trim();
+        field("new_name").value = name;
       } else if (value) {
         search.value = optionFor(value).dataset.name;
       }
@@ -211,17 +243,17 @@
       }
       item.addEventListener("click", () => {
         close();
-        choose(entry.value);
+        choose(entry.value, entry.name);
       });
       return item;
     }
 
     async function find() {
       const mine = ++turn;
-      const query = search.value.trim();
-      // With one already chosen, offer the others rather than just itself.
-      const chosen = select.value && select.value !== "new";
-      const url = form.dataset.searchUrl + "?q=" + encodeURIComponent(chosen ? "" : query);
+      const typed = search.value.trim();
+      // While the box only names the chosen one, offer the others too.
+      const query = select.value && typed === shown() ? "" : typed;
+      const url = form.dataset.searchUrl + "?q=" + encodeURIComponent(query);
       let found = [];
       try {
         const response = await fetch(url);
@@ -235,30 +267,44 @@
         const market = option ? option.textContent.split(" · ").pop().trim() : hit.market_code;
         return { value: String(hit.id), label: hit.name, note: market + " · " + hit.units + " held" };
       });
-      const typed = chosen ? "" : query;
-      items.push({ value: "new", label: typed ? "+ Add “" + typed + "”" : "+ Add a new instrument" });
+      items.push({
+        value: "new",
+        name: query,
+        label: query ? "+ Add “" + query + "”" : "+ Add a new instrument",
+      });
       list.replaceChildren(...items.map(line));
       list.hidden = false;
       search.setAttribute("aria-expanded", "true");
       active = -1;
     }
 
-    function move(step) {
-      if (!items.length) return;
-      active = (active + step + items.length) % items.length;
-      Array.from(list.children).forEach((item, index) => {
-        item.setAttribute("aria-selected", String(index === active));
+    function highlight(index) {
+      active = index;
+      Array.from(list.children).forEach((item, at) => {
+        item.setAttribute("aria-selected", String(at === active));
       });
+      if (active < 0) {
+        search.removeAttribute("aria-activedescendant");
+        return;
+      }
       search.setAttribute("aria-activedescendant", list.children[active].id);
       list.children[active].scrollIntoView({ block: "nearest" });
+    }
+
+    function move(step) {
+      if (!items.length) return;
+      // From nothing highlighted, "up" goes to the last entry.
+      const from = active < 0 && step < 0 ? 0 : active;
+      highlight((from + step + items.length) % items.length);
     }
 
     search.addEventListener("focus", () => {
       search.select();
       find();
     });
+    // Typing changes nothing by itself: only picking an entry does.
     search.addEventListener("input", () => {
-      if (select.value) choose("");
+      highlight(-1); // it was for the list of what was typed before
       find();
     });
     search.addEventListener("keydown", (event) => {
@@ -268,12 +314,13 @@
         else move(event.key === "ArrowDown" ? 1 : -1);
       } else if (event.key === "Enter" && !list.hidden) {
         event.preventDefault();
-        const query = search.value.trim().toLowerCase();
-        const pick = items[active] || (query ? items[0] : null);
+        const pick = items[active]; // only one the user has highlighted
+        if (!pick) return;
         close();
-        if (pick) choose(pick.value);
+        choose(pick.value, pick.name);
       } else if (event.key === "Escape") {
         close();
+        if (select.value) search.value = shown();
       }
     });
     // Keeps the focus (and so the list) while an entry is being tapped.
@@ -281,11 +328,13 @@
     search.addEventListener("blur", () => {
       close();
       const typed = search.value.trim().toLowerCase();
-      if (select.value || !typed) return;
+      if (select.value && typed === shown().toLowerCase()) return;
       const same = Array.from(select.options).filter(
-        (o) => (o.dataset.name || "").toLowerCase() === typed,
+        (o) => typed && (o.dataset.name || "").toLowerCase() === typed,
       );
+      // A name typed in full picks it; anything less leaves the choice alone.
       if (same.length === 1) choose(same[0].value);
+      else if (select.value) search.value = shown();
     });
 
     if (select.value === "new") search.value = field("new_name").value;

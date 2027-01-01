@@ -59,6 +59,12 @@ class Site:
     url: str
     database: Path
 
+    def transaction_count(self) -> int:
+        """All of them: the list page shows only its first fifty."""
+        with closing(connect(self.database)) as conn:
+            found = conn.execute("SELECT COUNT(*) FROM transactions").fetchone()
+        return int(found[0])
+
     def instrument_id(self, market_code: str, name: str) -> int:
         with closing(connect(self.database)) as conn:
             found = instruments.find_by_name(conn, market_code, name)
