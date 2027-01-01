@@ -20,7 +20,9 @@ from routes import (
     holdings_routes,
     instrument_routes,
     summary_routes,
+    transaction_routes,
 )
+from routes.portfolio import split_terms
 from setup.auth import LoginLimiter, make_local_only_guard, require_login
 from setup.config import Config, ConfigError
 from setup.db import DB_FILENAME, close_db, connect, migrate
@@ -76,6 +78,7 @@ def create_app(config: Config) -> Flask:
     for helper in (fmt_money, fmt_pct, fmt_price, fmt_share, fmt_units, trend):
         app.add_template_global(helper)
     app.add_template_global(_fmt_date, "fmt_date")
+    app.add_template_global(split_terms)
 
     for module in (
         auth_routes,
@@ -83,6 +86,7 @@ def create_app(config: Config) -> Flask:
         summary_routes,
         holdings_routes,
         instrument_routes,
+        transaction_routes,
     ):
         app.register_blueprint(module.bp)
     return app

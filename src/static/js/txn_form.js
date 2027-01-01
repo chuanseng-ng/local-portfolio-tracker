@@ -1,0 +1,301 @@
+// The add/edit form: instrument type-ahead, live preview, "Sell all" and the
+// units held for a dividend. Saving works without any of it.
+(function () {
+  "use strict";
+
+  const form = document.getElementById("txn-form");
+  if (!form) return;
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const field = (name) => form.elements.namedItem(name);
+  const part = (name) => form.querySelector('[data-p="' + name + '"]');
+  const units = field("units");
+  const panel = document.getElementById("preview");
+  const select = document.getElementById("instrument_id"); // absent when editing
+
+  // --- dates, in the browser's own time zone --------------------------------
+
+  const now = new Date();
+  const two = (number) => String(number).padStart(2, "0");
+  const today = now.getFullYear() + "-" + two(now.getMonth() + 1) + "-" + two(now.getDate());
+  field("client_today").value = today;
+  field("date").max = today;
+  if (form.hasAttribute("data-fresh")) field("date").value = today;
+
+  // --- preview --------------------------------------------------------------
+
+  let latest = 0;
+  let timer = 0;
+
+  function values() {
+    const body = Object.fromEntries(new FormData(form));
+    delete body.csrf_token;
+    return body;
+  }
+
+  async function ask() {
+    const response = await fetch(form.dataset.previewUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+      body: JSON.stringify(values()),
+    });
+    if (!response.ok) throw new Error("preview failed");
+    return response.json();
+  }
+
+  // An error is worth showing once the field it is about has been typed in.
+  function problem(errors) {
+    const name = Object.keys(errors).find((key) => {
+      if (key === "form") return true;
+      const input = field(key);
+      return input && input.value !== "";
+    });
+    return name ? errors[name] : "";
+  }
+
+  function average(data, figures) {
+    if (!figures || figures.avg_cost === "–") return "–";
+    return data.symbol + " " + figures.avg_cost;
+  }
+
+  function show(data) {
+    part("hint").hidden = Boolean(data.before);
+    part("table").hidden = !data.before;
+    const message = problem(data.errors);
+    part("error").textContent = message;
+    part("error").hidden = !message;
+    part("before_units").textContent = data.before ? data.before.units : "";
+    part("after_units").textContent = data.after ? data.after.units : "–";
+    part("before_avg").textContent = average(data, data.before);
+    part("after_avg").textContent = average(data, data.after);
+    part("realised_row").hidden = !data.realised;
+    part("realised").textContent = data.realised || "";
+    part("realised_way").className = "figure-change " + (data.realised_trend || "");
+    part("total_row").hidden = !data.total;
+    part("total_label").textContent = data.total_label;
+    part("total").textContent = data.total || "";
+    part("held_hint").textContent = data.held === null ? "" : "Held on this date: " + data.held;
+    // Also beside the field: on a phone the panel may be off the screen.
+    const tooMany = units.value && !document.getElementById("units-error") ? data.errors.units : "";
+    part("units_live").textContent = tooMany || "";
+    part("units_live").hidden = !tooMany;
+    units.classList.toggle("is-invalid", Boolean(data.errors.units && units.value));
+  }
+
+  // A dividend is usually paid on everything held, so offer that figure.
+  function offerUnits(held) {
+    if (field("type").value !== "Div" || (units.value && !units.dataset.auto)) return false;
+    const offered = held && held !== "0" ? held : "";
+    if (units.value === offered) return false;
+    units.value = offered;
+    units.dataset.auto = "1";
+    return true;
+  }
+
+  async function refresh() {
+    const turn = ++latest;
+    try {
+      const data = await ask();
+      if (turn !== latest) return;
+      if (offerUnits(data.held)) {
+        refresh();
+        return;
+      }
+      show(data);
+      panel.hidden = false;
+    } catch (e) {
+      if (turn === latest) panel.hidden = true; // saving still checks everything
+    }
+  }
+
+  function later() {
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 200);
+  }
+
+  function currency() {
+    if (!select) return;
+    let symbol = "";
+    if (select.value === "new") {
+      symbol = field("new_market").selectedOptions[0].dataset.symbol;
+    } else if (select.value) {
+      symbol = select.selectedOptions[0].dataset.symbol;
+    }
+    form.querySelectorAll(".cur").forEach((span) => {
+      span.textContent = symbol ? "(" + symbol + ")" : "";
+    });
+  }
+
+  form.addEventListener("input", (event) => {
+    const input = event.target;
+    if (input.id === "instrument-search") return;
+    if (input === units) delete units.dataset.auto;
+    // The message from the last save is about what was there before.
+    input.classList.remove("is-invalid");
+    document.getElementById(input.id + "-error")?.remove();
+    later();
+  });
+
+  form.addEventListener("change", (event) => {
+    if (event.target.name === "type" && units.dataset.auto) {
+      units.value = "";
+      delete units.dataset.auto;
+    }
+    currency();
+    later();
+  });
+
+  // --- sell all -------------------------------------------------------------
+
+  const sellAll = document.getElementById("sell-all");
+  sellAll.hidden = false;
+  sellAll.addEventListener("click", async () => {
+    try {
+      const data = await ask(); // for the date as it is now
+      if (data.held !== null) {
+        units.value = data.held;
+        document.getElementById("units-error")?.remove();
+        refresh();
+      } else {
+        part("error").textContent = "Choose an instrument and a date first";
+        part("error").hidden = false;
+        panel.hidden = false;
+      }
+    } catch (e) {
+      panel.hidden = true;
+    }
+  });
+
+  // --- instrument type-ahead ------------------------------------------------
+
+  function typeahead() {
+    const box = form.querySelector(".typeahead");
+    const search = document.getElementById("instrument-search");
+    const list = document.getElementById("instrument-options");
+    let items = []; // what is listed: {value, name}
+    let active = -1;
+    let turn = 0;
+
+    const optionFor = (value) => Array.from(select.options).find((o) => o.value === value);
+
+    function close() {
+      turn += 1; // drop any answer still on its way
+      list.hidden = true;
+      search.setAttribute("aria-expanded", "false");
+      search.removeAttribute("aria-activedescendant");
+      active = -1;
+    }
+
+    function choose(value) {
+      select.value = value;
+      if (value === "new") {
+        field("new_name").value = search.value.trim();
+      } else if (value) {
+        search.value = optionFor(value).dataset.name;
+      }
+      search.classList.remove("is-invalid");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function line(entry, index) {
+      const item = document.createElement("li");
+      item.id = "instrument-option-" + index;
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", "false");
+      const name = document.createElement("span");
+      name.textContent = entry.label;
+      item.append(name);
+      if (entry.note) {
+        const note = document.createElement("small");
+        note.textContent = entry.note;
+        item.append(note);
+      }
+      item.addEventListener("click", () => {
+        close();
+        choose(entry.value);
+      });
+      return item;
+    }
+
+    async function find() {
+      const mine = ++turn;
+      const query = search.value.trim();
+      // With one already chosen, offer the others rather than just itself.
+      const chosen = select.value && select.value !== "new";
+      const url = form.dataset.searchUrl + "?q=" + encodeURIComponent(chosen ? "" : query);
+      let found = [];
+      try {
+        const response = await fetch(url);
+        if (response.ok) found = await response.json();
+      } catch (e) {
+        // offline: only "add new" is offered
+      }
+      if (mine !== turn || document.activeElement !== search) return;
+      items = found.map((hit) => {
+        const option = optionFor(String(hit.id));
+        const market = option ? option.textContent.split(" · ").pop().trim() : hit.market_code;
+        return { value: String(hit.id), label: hit.name, note: market + " · " + hit.units + " held" };
+      });
+      const typed = chosen ? "" : query;
+      items.push({ value: "new", label: typed ? "+ Add “" + typed + "”" : "+ Add a new instrument" });
+      list.replaceChildren(...items.map(line));
+      list.hidden = false;
+      search.setAttribute("aria-expanded", "true");
+      active = -1;
+    }
+
+    function move(step) {
+      if (!items.length) return;
+      active = (active + step + items.length) % items.length;
+      Array.from(list.children).forEach((item, index) => {
+        item.setAttribute("aria-selected", String(index === active));
+      });
+      search.setAttribute("aria-activedescendant", list.children[active].id);
+      list.children[active].scrollIntoView({ block: "nearest" });
+    }
+
+    search.addEventListener("focus", () => {
+      search.select();
+      find();
+    });
+    search.addEventListener("input", () => {
+      if (select.value) choose("");
+      find();
+    });
+    search.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (list.hidden) find();
+        else move(event.key === "ArrowDown" ? 1 : -1);
+      } else if (event.key === "Enter" && !list.hidden) {
+        event.preventDefault();
+        const query = search.value.trim().toLowerCase();
+        const pick = items[active] || (query ? items[0] : null);
+        close();
+        if (pick) choose(pick.value);
+      } else if (event.key === "Escape") {
+        close();
+      }
+    });
+    // Keeps the focus (and so the list) while an entry is being tapped.
+    list.addEventListener("mousedown", (event) => event.preventDefault());
+    search.addEventListener("blur", () => {
+      close();
+      const typed = search.value.trim().toLowerCase();
+      if (select.value || !typed) return;
+      const same = Array.from(select.options).filter(
+        (o) => (o.dataset.name || "").toLowerCase() === typed,
+      );
+      if (same.length === 1) choose(same[0].value);
+    });
+
+    if (select.value === "new") search.value = field("new_name").value;
+    else if (select.value) search.value = optionFor(select.value).dataset.name;
+    select.hidden = true;
+    box.hidden = false;
+    document.getElementById("instrument-label").htmlFor = search.id;
+  }
+
+  if (select) typeahead();
+  currency();
+  refresh();
+})();

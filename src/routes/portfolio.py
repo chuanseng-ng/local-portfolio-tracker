@@ -6,8 +6,9 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from fractions import Fraction
 
-from domain.ledger import Valuation, compute_position, value
+from domain.ledger import Txn, Valuation, compute_position, value
 from repository import instruments, prices, transactions
 from repository.instruments import Instrument
 
@@ -32,6 +33,38 @@ class Holding:
     @property
     def unpriced(self) -> bool:
         return not self.closed and self.valuation.last_price is None
+
+
+def trade_total(txn: Txn) -> Decimal | None:
+    """The money that changed hands; a split moves none."""
+    match txn.type:
+        case "Buy":
+            return txn.units * txn.price + txn.fees
+        case "Sell":
+            return txn.units * txn.price - txn.fees
+        case "Div":
+            return txn.units * txn.price
+        case _:
+            return None
+
+
+def plain(number: Decimal) -> str:
+    """Plain digits with nothing rounded, fit to be typed back into a field."""
+    text = format(number, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def split_terms(ratio: Decimal) -> tuple[str, str]:
+    """A stored split ratio as (new units, for every old units).
+
+    A third is stored as 0.333…, so look for the small fraction that gives back
+    exactly the same ratio; failing that, it is "ratio for 1".
+    """
+    fraction = Fraction(ratio).limit_denominator(1_000_000)
+    new, old = Decimal(fraction.numerator), Decimal(fraction.denominator)
+    if new / old == ratio:
+        return plain(new), plain(old)
+    return plain(ratio), "1"
 
 
 def load_holding(

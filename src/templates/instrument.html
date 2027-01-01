@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, price, gain, price_tag %}
+{% from "_macros.html" import money, price, gain, price_tag, txn_detail %}
 {% block title %}{{ instrument.name }} — Portfolio{% endblock %}
+{% block add_url %}{{ url_for("transaction.new", instrument=instrument.id) }}{% endblock %}
 
 {% macro field(name, label, hint="", mode="text") %}
   <div class="col-sm-6">
@@ -79,22 +80,17 @@
           {% else %}
             <ul class="row-list">
               {% for txn, total in history %}
-                <li class="txn-row">
-                  <span class="row-main">
-                    <span class="tag tag-type">{{ txn.type }}</span>
-                    <span class="row-name">{{ fmt_date(txn.date) }}</span>
-                  </span>
-                  <span class="row-figure">
-                    {% if total is not none %}{{ money(total, symbol) }}{% endif %}
-                  </span>
-                  <span class="row-detail">
-                    {% if txn.type == "Split" %}<span>Ratio {{ fmt_units(txn.split_ratio) }}</span>
-                    {% else %}
-                      <span>{{ fmt_units(txn.units) }} × {{ price(txn.price, symbol) }}</span>
-                      {% if txn.fees %}<span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}
-                    {% endif %}
-                    {% if txn.remarks %}<span>{{ txn.remarks }}</span>{% endif %}
-                  </span>
+                <li>
+                  <a class="row-link txn-row" href="{{ url_for('transaction.edit', txn_id=txn.id) }}">
+                    <span class="row-main">
+                      <span class="tag tag-type">{{ txn.type }}</span>
+                      <span class="row-name">{{ fmt_date(txn.date) }}</span>
+                    </span>
+                    <span class="row-figure">
+                      {% if total is not none %}{{ money(total, symbol) }}{% endif %}
+                    </span>
+                    <span class="row-detail">{{ txn_detail(txn, symbol) }}</span>
+                  </a>
                 </li>
               {% endfor %}
             </ul>

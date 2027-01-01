@@ -810,3 +810,167 @@ a.btn {
     font-weight: 600;
     cursor: pointer;
 }
+
+/* ----------------------------------------------------------------------------
+ * Transactions list and entry form
+ * ------------------------------------------------------------------------- */
+.flash {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    overflow-wrap: anywhere;
+}
+
+.filter-card summary {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    line-height: 1.5rem;
+}
+
+.type-picker {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.type-picker .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    margin: 0;
+}
+
+.type-picker .btn-check:checked + .btn {
+    border-color: var(--ft-accent);
+    color: var(--ft-accent-contrast);
+    background-color: var(--ft-accent);
+}
+
+/* Each type shows only its own fields, with or without script. */
+.txn-form:has(#type-Buy:checked) [data-for]:not([data-for~="Buy"]),
+.txn-form:has(#type-Sell:checked) [data-for]:not([data-for~="Sell"]),
+.txn-form:has(#type-Div:checked) [data-for]:not([data-for~="Div"]),
+.txn-form:has(#type-Split:checked) [data-for]:not([data-for~="Split"]) {
+    display: none !important;
+}
+
+.txn-form:not(:has(#instrument_id option[value="new"]:checked)) .new-instrument {
+    display: none;
+}
+
+/* Bootstrap floats legends and makes them heading-sized. */
+.txn-form legend {
+    float: none;
+    font-size: 1rem;
+}
+
+.txn-form .form-control,
+.txn-form .form-select {
+    background-color: var(--ft-surface);
+}
+
+.fixed-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.5rem;
+    margin: 0;
+}
+
+.units-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.units-row .btn {
+    flex: none;
+}
+
+.typeahead {
+    position: relative;
+}
+
+.typeahead-list {
+    position: absolute;
+    z-index: 1040;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    left: 0;
+    max-height: 18rem;
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    border: 1px solid var(--ft-border);
+    border-radius: 10px;
+    background-color: var(--ft-surface);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    list-style: none;
+}
+
+.typeahead-list li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.typeahead-list li:hover,
+.typeahead-list li[aria-selected="true"] {
+    background-color: rgba(var(--ft-accent-rgb), 0.14);
+}
+
+.typeahead-list small {
+    color: var(--ft-muted);
+}
+
+.preview-table {
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+}
+
+.preview-table th,
+.preview-table td {
+    padding: 0.4rem 0 0.4rem 0.75rem;
+    border-bottom: 1px solid var(--ft-border);
+    text-align: right;
+}
+
+.preview-table thead th,
+.preview-table tbody th {
+    color: var(--ft-muted);
+    font-weight: 400;
+}
+
+.preview-table tbody th {
+    padding-left: 0;
+    text-align: left;
+}
+
+.preview-table td {
+    font-weight: 600;
+}
+
+.preview-extra > div:first-child {
+    padding-top: 0.75rem;
+}
+
+.preview-error {
+    padding: 0.6rem 0.75rem;
+    border-radius: 8px;
+    color: var(--ft-loss);
+    border: 1px solid var(--ft-loss);
+    font-weight: 500;
+}
+
+@media (min-width: 992px) {
+    .form-side {
+        position: sticky;
+        top: 5rem;
+    }
+}

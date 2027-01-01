@@ -20,8 +20,7 @@ from flask.typing import ResponseReturnValue
 
 from repository import instruments, markets, transactions
 from repository.instruments import Instrument
-from repository.transactions import TxnRow
-from routes.portfolio import MARKET_LABELS, load_holding
+from routes.portfolio import MARKET_LABELS, load_holding, trade_total
 from setup.auth import login_required
 from setup.db import get_db
 from setup.money import parse_decimal
@@ -96,19 +95,6 @@ def _stored_form(instrument: Instrument) -> dict[str, str]:
     }
 
 
-def _total(txn: TxnRow) -> Decimal | None:
-    """The money that changed hands; a split moves none."""
-    match txn.type:
-        case "Buy":
-            return txn.units * txn.price + txn.fees
-        case "Sell":
-            return txn.units * txn.price - txn.fees
-        case "Div":
-            return txn.units * txn.price
-        case _:
-            return None
-
-
 def _page(
     instrument: Instrument, form: Mapping[str, str], errors: dict[str, str]
 ) -> str:
@@ -124,7 +110,7 @@ def _page(
         market=market,
         market_label=MARKET_LABELS.get(market.code, market.code),
         holding=load_holding(conn, instrument, date.today()),
-        history=[(txn, _total(txn)) for txn in history],
+        history=[(txn, trade_total(txn)) for txn in history],
         categories=CATEGORIES,
         form=form,
         errors=errors,

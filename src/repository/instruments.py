@@ -90,6 +90,16 @@ def create(
     return cursor.lastrowid
 
 
+def delete_if_unused(conn: sqlite3.Connection, id: int) -> None:
+    """Remove an instrument that has no transactions and no prices."""
+    conn.execute(
+        "DELETE FROM instruments WHERE id = ? "
+        "AND NOT EXISTS (SELECT 1 FROM transactions WHERE instrument_id = ?) "
+        "AND NOT EXISTS (SELECT 1 FROM prices WHERE instrument_id = ?)",
+        (id, id, id),
+    )
+
+
 def update_details(
     conn: sqlite3.Connection,
     id: int,

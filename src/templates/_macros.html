@@ -30,6 +30,17 @@
   {%- endif -%}
 {%- endmacro %}
 
+{#- What was traded, under a transaction's headline. -#}
+{% macro txn_detail(txn, symbol) -%}
+  {%- if txn.type == "Split" %}
+    {%- set new, old = split_terms(txn.split_ratio) %}<span>Ratio {{ new }} for {{ old }}</span>
+  {%- else %}
+    <span>{{ fmt_units(txn.units) }} × {{ price(txn.price, symbol) }}</span>
+    {%- if txn.fees %}<span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}
+  {%- endif %}
+  {%- if txn.remarks %}<span>{{ txn.remarks }}</span>{% endif %}
+{%- endmacro %}
+
 {% macro empty_state(title, text) %}
   <div class="card empty-state">
     <div class="card-body">

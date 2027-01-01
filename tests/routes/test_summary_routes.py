@@ -114,7 +114,7 @@ def test_amounts_are_marked_for_hiding(
     assert "js/hide_amounts.js" in html
 
 
-@pytest.mark.parametrize("path", ["/", "/holdings/SGD"])
+@pytest.mark.parametrize("path", ["/", "/holdings/SGD", "/transactions"])
 def test_pages_render_with_empty_database(auth_client: FlaskClient, path: str) -> None:
     response = auth_client.get(path)
     assert response.status_code == 200
