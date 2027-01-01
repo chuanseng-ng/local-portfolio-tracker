@@ -35,8 +35,9 @@ def bucket_for_market(
     """Add up one market.
 
     A holding without a price is counted in ``unpriced_count`` and left out of
-    cost, value and unrealised alike, so that value - cost == unrealised. Its
-    realised gain and dividends do not depend on a price and stay in.
+    cost, value, unrealised and expected annual dividends alike, so that
+    value - cost == unrealised and yield (expected / cost) compares like with
+    like. Its realised gain and dividends collected are history and stay in.
 
     Provisional: one latest rate converts every figure, including cost,
     realised gains and dividends. The importer plan checks this against the
@@ -56,9 +57,7 @@ def bucket_for_market(
         unrealised=to_base(v.unrealised for v in priced if v.unrealised is not None),
         realised=to_base(v.position.realised for v in valuations),
         dividends=to_base(v.position.dividends for v in valuations),
-        expected_annual_dividends=to_base(
-            v.expected_annual_dividends for v in valuations
-        ),
+        expected_annual_dividends=to_base(v.expected_annual_dividends for v in priced),
         unpriced_count=len(unpriced),
     )
 

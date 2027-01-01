@@ -27,12 +27,14 @@ CREATE TABLE instruments (
     manual_price             TEXT,
     annual_dividend_per_unit TEXT,
     archived                 INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
-    UNIQUE (market_code, name)
+    UNIQUE (market_code, name COLLATE NOCASE)
 );
 
 CREATE TABLE transactions (
     id            INTEGER PRIMARY KEY,
-    date          TEXT NOT NULL,
+    date          TEXT NOT NULL CHECK (
+        date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    ),
     type          TEXT NOT NULL CHECK (type IN ('Buy', 'Sell', 'Div', 'Split')),
     instrument_id INTEGER NOT NULL REFERENCES instruments (id),
     units         TEXT NOT NULL,
@@ -40,7 +42,8 @@ CREATE TABLE transactions (
     fees          TEXT NOT NULL DEFAULT '0',
     split_ratio   TEXT,
     remarks       TEXT,
-    created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (type <> 'Split' OR split_ratio IS NOT NULL)
 );
 
 CREATE INDEX transactions_by_instrument ON transactions (instrument_id, date, id);
@@ -48,7 +51,9 @@ CREATE INDEX transactions_by_date ON transactions (date, id);
 
 CREATE TABLE prices (
     instrument_id INTEGER NOT NULL REFERENCES instruments (id),
-    date          TEXT NOT NULL,
+    date          TEXT NOT NULL CHECK (
+        date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    ),
     price         TEXT NOT NULL,
     source        TEXT NOT NULL CHECK (source IN ('feed', 'manual')),
     PRIMARY KEY (instrument_id, date)
@@ -56,14 +61,18 @@ CREATE TABLE prices (
 
 CREATE TABLE fx_rates (
     pair TEXT NOT NULL, -- for example 'USD-SGD'
-    date TEXT NOT NULL,
+    date TEXT NOT NULL CHECK (
+        date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    ),
     rate TEXT NOT NULL,
     PRIMARY KEY (pair, date)
 );
 
 CREATE TABLE cash_entries (
     id               INTEGER PRIMARY KEY,
-    date             TEXT NOT NULL,
+    date             TEXT NOT NULL CHECK (
+        date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    ),
     flow             TEXT NOT NULL CHECK (flow IN ('Inflow', 'Outflow')),
     sub_flow         TEXT NOT NULL,
     amount           TEXT NOT NULL, -- in the base currency
@@ -79,7 +88,9 @@ CREATE TABLE manual_holdings (
     name          TEXT NOT NULL,
     cost          TEXT NOT NULL,
     current_value TEXT NOT NULL,
-    as_of_date    TEXT NOT NULL
+    as_of_date    TEXT NOT NULL CHECK (
+        as_of_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    )
 );
 
 CREATE TABLE retirement_balances (
@@ -87,11 +98,15 @@ CREATE TABLE retirement_balances (
     account    TEXT NOT NULL, -- a CPF account or SRS
     amount     TEXT NOT NULL,
     remarks    TEXT,
-    as_of_date TEXT NOT NULL
+    as_of_date TEXT NOT NULL CHECK (
+        as_of_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    )
 );
 
 CREATE TABLE snapshots (
-    date                      TEXT PRIMARY KEY,
+    date                      TEXT PRIMARY KEY CHECK (
+        date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    ),
     cost                      TEXT NOT NULL,
     value                     TEXT NOT NULL,
     cash                      TEXT NOT NULL,

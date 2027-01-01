@@ -1,7 +1,7 @@
 """Position maths for one instrument: weighted average cost.
 
-Pure functions over Decimals, in the instrument's own currency. Nothing is
-rounded here.
+Pure functions over Decimals, in the instrument's own currency. The only
+rounding is of the units left by a split.
 """
 
 from __future__ import annotations
@@ -9,12 +9,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Literal
 
 from setup.money import fmt_units
 
 _ZERO = Decimal(0)
+_UNIT_STEP = Decimal("0.00000001")  # the finest amount that can be entered
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,13 @@ def _sell(position: Position, txn: Txn) -> Position:
     )
 
 
+def _split_units(units: Decimal, ratio: Decimal) -> Decimal:
+    """Units after a split, to 8 places so that what is shown can be sold."""
+    with localcontext() as context:
+        context.prec = 100  # a large holding must not overflow the rounding
+        return (units * ratio).quantize(_UNIT_STEP, rounding=ROUND_HALF_UP)
+
+
 def apply(position: Position, txn: Txn) -> Position:
     """Return the position after one more transaction."""
     match txn.type:
@@ -106,7 +114,9 @@ def apply(position: Position, txn: Txn) -> Position:
         case "Split":
             if txn.split_ratio is None or txn.split_ratio <= 0:
                 raise LedgerError("Split ratio must be more than 0")
-            return replace(position, units=position.units * txn.split_ratio)
+            return replace(
+                position, units=_split_units(position.units, txn.split_ratio)
+            )
         case _:
             raise LedgerError(f"Unknown transaction type: {txn.type}")
 

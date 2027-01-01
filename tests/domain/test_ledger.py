@@ -82,6 +82,35 @@ def test_split_without_a_positive_ratio_raises(ratio: str | None) -> None:
         apply(position("2", "10"), txn("Split", "2024-05-01", ratio=ratio))
 
 
+def test_split_rounds_units_to_8_places_so_they_can_all_be_sold() -> None:
+    history = [
+        buy("2024-01-02", "13.9951", "10"),
+        txn("Split", "2024-02-01", ratio="0.33333333"),
+    ]
+    held = compute_position(history).units
+    assert held == held.quantize(D("0.00000001"))
+    p = compute_position([*history, sell("2024-03-01", str(held), "31")])
+    assert (p.units, p.cost) == (D("0"), D("0"))
+
+
+def test_split_by_a_third_gives_whole_units() -> None:
+    history = [
+        buy("2024-01-02", "30000", "1"),
+        txn("Split", "2024-02-01", ratio=str(D(1) / D(3))),
+    ]
+    assert compute_position(history).units == D("10000")
+    p = compute_position([*history, sell("2024-03-01", "10000", "3")])
+    assert (p.units, p.cost) == (D("0"), D("0"))
+
+
+def test_huge_split_does_not_overflow() -> None:
+    p = apply(
+        position("999999999999", "1"),
+        txn("Split", "2024-05-01", ratio="999999999999"),
+    )
+    assert p.units == D("999999999999") * D("999999999999")
+
+
 def test_fractional_units() -> None:
     p = compute_position(
         [buy("2024-01-02", "13.9951", "71.45"), sell("2024-02-02", "0.0001", "72")]

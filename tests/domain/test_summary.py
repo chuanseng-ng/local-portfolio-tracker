@@ -48,6 +48,21 @@ def test_bucket_converts_with_rate() -> None:
     )
 
 
+def test_unpriced_holding_adds_no_expected_dividends() -> None:
+    bucket = bucket_for_market(
+        "SGD securities",
+        "SGD",
+        [
+            valuation("10", "1000", "100", per_unit="4"),
+            valuation("90", "9000", None, realised="3", dividends="5", per_unit="5"),
+        ],
+        D("1"),
+    )
+    assert bucket.expected_annual_dividends == D("40")
+    assert (bucket.cost, bucket.realised, bucket.dividends) == (D("1000"), D(3), D(5))
+    assert bucket.unpriced_count == 1
+
+
 def test_empty_bucket_is_all_zero() -> None:
     bucket = bucket_for_market("TWD securities", "TWD", [], D("0.04"))
     assert (bucket.cost, bucket.value, bucket.unpriced_count) == (D("0"), D("0"), 0)

@@ -66,6 +66,16 @@ def test_fmt_pct(ratio: D | None, expected: str) -> None:
     assert fmt_pct(ratio) == expected
 
 
+def test_formatters_never_raise_for_huge_figures() -> None:
+    assert fmt_units(D("1e20")) == "100" + ",000" * 6
+    assert fmt_money(D("1e26"), "S$") == "S$ 100" + ",000" * 8 + ".00"
+    assert fmt_price(D("-1e30")) == "−1" + ",000" * 10 + ".00"
+    assert fmt_pct(D("1e24")) == "+100" + ",000" * 8 + ".00%"
+    long = "123456789012345678901234567890.125"
+    assert fmt_money(D(long), "S$") == "S$ 123,456,789,012,345,678,901,234,567,890.13"
+    assert fmt_money(D("1E-999999999"), "S$") == "S$ 0.00"
+
+
 def test_parse_decimal_accepts_plain_numbers() -> None:
     assert parse_decimal(" 13.9951 ", max_dp=8) == D("13.9951")
     assert parse_decimal("0", max_dp=2, allow_zero=True) == D("0")

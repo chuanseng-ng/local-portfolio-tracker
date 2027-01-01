@@ -6,7 +6,15 @@ Values are only ever rounded here (half up), never while being calculated.
 from __future__ import annotations
 
 import re
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import (
+    MAX_EMAX,
+    MAX_PREC,
+    MIN_EMIN,
+    ROUND_HALF_UP,
+    Context,
+    Decimal,
+    localcontext,
+)
 
 # U+2212, which lines up with "+" in tabular figures.
 MINUS = "−"
@@ -15,6 +23,9 @@ MINUS = "−"
 MAX_INTEGER_DIGITS = 12
 
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
+
+# For formatting only: no figure is too long or too large to be shown.
+_WIDE = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)
 
 
 def parse_decimal(text: str, *, max_dp: int, allow_zero: bool = False) -> Decimal:
@@ -56,26 +67,30 @@ def _sign(number: Decimal) -> str:
 
 def fmt_money(amount: Decimal, symbol: str) -> str:
     """Two decimal places with its currency, for example "−S$ 13.75"."""
-    rounded = _round(amount, 2)
-    return f"{_sign(rounded)}{symbol} {_grouped(rounded, 2)}"
+    with localcontext(_WIDE):
+        rounded = _round(amount, 2)
+        return f"{_sign(rounded)}{symbol} {_grouped(rounded, 2)}"
 
 
 def fmt_price(price: Decimal) -> str:
     """Two to four decimal places."""
-    rounded = _round(price, 4)
-    return f"{_sign(rounded)}{_grouped(rounded, 2)}"
+    with localcontext(_WIDE):
+        rounded = _round(price, 4)
+        return f"{_sign(rounded)}{_grouped(rounded, 2)}"
 
 
 def fmt_units(units: Decimal) -> str:
     """Up to eight decimal places, without trailing zeros."""
-    rounded = _round(units, 8)
-    return f"{_sign(rounded)}{_grouped(rounded, 0)}"
+    with localcontext(_WIDE):
+        rounded = _round(units, 8)
+        return f"{_sign(rounded)}{_grouped(rounded, 0)}"
 
 
 def fmt_pct(ratio: Decimal | None) -> str:
     """A ratio as a signed percentage; "–" when there is none."""
     if ratio is None:
         return "–"
-    percent = _round(ratio * 100, 2)
-    sign = "+" if percent > 0 else _sign(percent)
-    return f"{sign}{_grouped(percent, 2)}%"
+    with localcontext(_WIDE):
+        percent = _round(ratio * 100, 2)
+        sign = "+" if percent > 0 else _sign(percent)
+        return f"{sign}{_grouped(percent, 2)}%"
