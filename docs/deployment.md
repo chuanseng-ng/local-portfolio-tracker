@@ -120,6 +120,23 @@ replace the container with one that has the same port, folder and environment.
 Until the first release, the database layout may change without an upgrade
 step: after updating such a version, an older database may not work.
 
+## Importing the spreadsheet
+
+The steps are in the [README](../README.md#coming-from-the-spreadsheet). Make
+sure the container is not the demo one: demo data counts as data, and would
+have to be deleted by the import.
+
+The copy taken before an import deletes the data is
+`backups/before-import-YYYYMMDD-HHMMSS.sqlite3` in the data folder. These are
+never removed or replaced by the app, unlike the daily backups; delete them
+yourself when you no longer want them. Restore one as you would a daily backup
+(below).
+
+The image's command gives waitress `--inbuf-overflow=12582912`, so that an
+uploaded workbook is held in memory rather than written to a temporary file. If
+you replace the command, keep that option. A proxy in front of the app must
+allow uploads of 10 MB.
+
 ## Prices from the internet
 
 The app works without internet access, except for fetching prices. For that the

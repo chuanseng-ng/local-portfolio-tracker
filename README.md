@@ -22,6 +22,32 @@ The third line asks for a password twice. Then open <http://127.0.0.1:7171> and
 log in. Everything shown is invented; it is kept in `data/demo`, apart from any
 data of your own. For your own records, use `make run` (data in `data/`).
 
+## Coming from the spreadsheet
+
+The app reads the old spreadsheet once, from an .xlsx download.
+
+1. In Google Sheets, choose File, Download, Microsoft Excel (.xlsx).
+2. In the app, open More, then Import from spreadsheet. Choose the file and
+   press "Check this file". Nothing is written yet: you see what would be
+   imported, or a list of the rows to put right first.
+3. Choose the same file again and press the import button.
+4. Read the report. It compares the app's own units, cost, realised gain and
+   dividends with the figures the spreadsheet had worked out, for each
+   instrument and each transaction row. A difference is listed with both
+   figures and the first row where they part. It also lists the formulas that
+   show how the spreadsheet converts currencies and totals cash; send those to
+   whoever maintains the app.
+
+The file is read and not stored. The limit is 10 MB. Tickers come in unchecked
+and are checked on the first price refresh.
+
+To import again (say after correcting the spreadsheet), do the same and tick
+"Delete everything in the app and import again". This removes all that the app
+holds, including what you entered in it since, after first saving a backup as
+`backups/before-import-<date>-<time>.sqlite3` in the data folder.
+
+The `Yrly` tab and the bonus splitting table are not imported.
+
 ## Documentation
 
 - [Deployment](docs/deployment.md): Docker, Synology, Tailscale
@@ -45,12 +71,12 @@ data of your own. For your own records, use `make run` (data in `data/`).
 - A daily record of the totals (skipped, and said so, while a market has no
   exchange rate), and daily backups
 - Light and dark theme, hiding of amounts, phone layout
+- A one-time import of the existing spreadsheet, with a reconciliation report
 - Demo data, Docker image
 
 **Planned, not built**
 
-- Importer for the existing spreadsheet, with reconciliation
-- Cash ledger
+- Cash ledger (the import keeps the cash register's entries already)
 - Other assets
 - History page (the daily record is kept already)
 - Yearly view

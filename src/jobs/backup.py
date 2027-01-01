@@ -25,6 +25,31 @@ def write_backup(
     """
     backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = backup_dir / f"portfolio-{today.isoformat()}.sqlite3"
+    _copy(db_path, target)
+    _rotate(backup_dir, keep)
+    return target
+
+
+def write_backup_before_import(
+    db_path: Path, backup_dir: Path, now: dt.datetime
+) -> Path:
+    """Copy the database before an import deletes what it holds.
+
+    Each copy has a name of its own, which the daily backups neither replace
+    nor delete.
+    """
+    backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    stem = f"before-import-{now:%Y%m%d-%H%M%S}"
+    target = backup_dir / f"{stem}.sqlite3"
+    number = 2
+    while target.exists():
+        target = backup_dir / f"{stem}-{number}.sqlite3"
+        number += 1
+    _copy(db_path, target)
+    return target
+
+
+def _copy(db_path: Path, target: Path) -> None:
     # Written aside and then renamed, so that a copy cut short replaces nothing.
     part = target.with_name(f"{target.name}.part")
     part.unlink(missing_ok=True)
@@ -42,8 +67,6 @@ def write_backup(
         part.replace(target)
     finally:
         part.unlink(missing_ok=True)
-    _rotate(backup_dir, keep)
-    return target
 
 
 def _rotate(backup_dir: Path, keep: int) -> None:

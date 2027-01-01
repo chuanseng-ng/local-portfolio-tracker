@@ -64,4 +64,4 @@ ENTRYPOINT ["python", "/app/docker/entrypoint.py"]
 # The address is fixed here: PORTFOLIO_PORT does not apply in the container.
 # Publish another host port instead. Without PORTFOLIO_ALLOW_REMOTE=true, what
 # comes through a published port is refused.
-CMD ["waitress-serve", "--host=0.0.0.0", "--port=7171", "--call", "main:app_from_env"]
+CMD ["waitress-serve", "--host=0.0.0.0", "--port=7171", "--inbuf-overflow=12582912", "--call", "main:app_from_env"]
