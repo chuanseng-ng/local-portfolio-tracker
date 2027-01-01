@@ -12,6 +12,7 @@ from urllib.request import Request
 
 import pytest
 
+from feed import yahoo
 from feed.base import FeedUnavailable, UnknownSymbol, fx_symbol
 from feed.yahoo import YahooFeed
 
@@ -61,6 +62,12 @@ class Opener:
 
 def http_error(code: int) -> HTTPError:
     return HTTPError("https://example.invalid", code, "no", Message(), io.BytesIO())
+
+
+@pytest.fixture(autouse=True)
+def on_the_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The day the canned answers are read on: a quote must not be from long ago."""
+    monkeypatch.setattr(yahoo, "_utc_today", lambda: dt.date(2027, 1, 1))
 
 
 def test_an_sgx_quote() -> None:
@@ -130,10 +137,8 @@ def test_a_large_price_keeps_every_digit() -> None:
     [
         '{"chart":{"result":null,"error":{"code":"Not Found",'
         '"description":"No data found, symbol may be delisted"}}}',
-        '{"chart":{"result":null,"error":null}}',
-        '{"chart":{"result":[],"error":null}}',
     ],
-    ids=["error", "null result", "empty result"],
+    ids=["error"],
 )
 def test_a_symbol_the_feed_does_not_know(body: str) -> None:
     with pytest.raises(UnknownSymbol):
@@ -180,6 +185,9 @@ def test_a_feed_that_cannot_be_reached(failure: BaseException) -> None:
         b'{"chart":{"result":[null],"error":null}}',
         b'{"chart":{"result":[{}],"error":null}}',
         b'{"chart":{"result":null,"error":"odd"}}',
+        # No result and no "Not Found": not a verdict on the symbol.
+        b'{"chart":{"result":null,"error":null}}',
+        b'{"chart":{"result":[],"error":null}}',
         answer(currency=...),
         answer(currency="dollars"),
         answer(currency="ZAc"),

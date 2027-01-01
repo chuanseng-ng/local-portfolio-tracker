@@ -871,11 +871,23 @@ main.page {
 }
 
 @media (min-width: 768px) {
+    /* Beside the others, its button starts and ends where theirs do. */
     .tools > .refresh {
         flex: 0 0 auto;
         align-items: flex-end;
         margin-left: auto;
+        padding-block: 0;
     }
+}
+
+/* Tags stand clear of the price before them and of each other. The space is
+   after each, so that one that wraps still starts where the line does. */
+.holding-row .row-sub .amount {
+    margin-right: 0.25rem;
+}
+
+.row-sub .tag {
+    margin: 0.125rem 0.25rem 0.125rem 0;
 }
 
 /* --- components: the instrument form and its ticker check ------------------- */

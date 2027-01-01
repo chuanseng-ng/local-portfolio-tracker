@@ -145,6 +145,9 @@ def _read(
     ticker = _typed_ticker(form.get("ticker", ""))
     if len(ticker) > MAX_LENGTHS["ticker"]:
         errors["ticker"] = f"At most {MAX_LENGTHS['ticker']} characters"
+    # Which rules out "." and "..", that a URL would read as a folder.
+    elif ticker and not any(c.isalnum() for c in ticker):
+        errors["ticker"] = "A ticker needs at least one letter or number"
 
     numbers: dict[str, Decimal | None] = {}
     for key, allow_zero in (

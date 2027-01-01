@@ -25,6 +25,10 @@ class FeedUnavailable(Exception):
     """The feed gave no usable answer; the message says briefly why."""
 
 
+class BadQuote(FeedUnavailable):
+    """The feed answered, but not with a price to believe for this symbol."""
+
+
 class Feed(Protocol):
     def quote(self, symbol: str) -> Quote:
         """The latest price; raises ``UnknownSymbol`` or ``FeedUnavailable``."""

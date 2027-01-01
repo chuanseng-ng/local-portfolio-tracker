@@ -1,24 +1,28 @@
 """Yahoo Finance's chart endpoint. It is unofficial and may change or stop.
 
-Nothing is sent but the symbol and a generic user agent. Whatever comes back
-is distrusted: anything unexpected is ``FeedUnavailable``.
+Nothing is sent but the symbol and a generic user agent, and no redirect is
+followed, so this is the only host ever asked. Whatever comes back is
+distrusted: anything unexpected is ``FeedUnavailable``.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import json
+import queue
 import re
+import threading
+import time
 from collections.abc import Callable
 from decimal import Decimal
 from http.client import HTTPException
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import quote as url_quote
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
-from feed.base import FeedUnavailable, Quote, UnknownSymbol
+from feed.base import BadQuote, FeedUnavailable, Quote, UnknownSymbol
 
 _URL = "https://query1.finance.yahoo.com/v8/finance/chart/{}?range=5d&interval=1d"
 _USER_AGENT = "Mozilla/5.0"
@@ -28,28 +32,55 @@ _CURRENCY = re.compile(r"[A-Z]{3}")
 _PENCE = ("GBp", "GBX")
 # Five days of one symbol is a few kilobytes.
 _MAX_BYTES = 1_000_000
-# A price outside these powers of ten is a fault, not a price.
-_EXPONENTS = range(-12, 13)
+_CHUNK_BYTES = 65_536
+# A price outside these powers of ten, or with more digits, is a fault.
+_EXPONENTS = range(-10, 13)
+_MAX_DIGITS = 20
+# How far from today a quote may be dated. A day ahead allows for exchanges east
+# of the owner; a month back is longer than any market stays shut.
+_AHEAD = dt.timedelta(days=1)
+_BEHIND = dt.timedelta(days=30)
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *_args: Any, **_kwargs: Any) -> None:
+        return None  # the redirect is then raised as an HTTPError
+
+
+def _utc_today() -> dt.date:
+    return dt.datetime.now(dt.UTC).date()
+
+
+def usable_symbol(symbol: str) -> bool:
+    """Whether the symbol could be one at all; "." and ".." never are."""
+    return bool(_SYMBOL.fullmatch(symbol)) and any(c.isalnum() for c in symbol)
 
 
 class YahooFeed:
     def __init__(
-        self, opener: Callable[..., Any] = urlopen, timeout: float = 10
+        self,
+        opener: Callable[..., Any] | None = None,
+        timeout: float = 10,
+        today: Callable[[], dt.date] | None = None,
     ) -> None:
-        self._opener = opener
-        self._timeout = timeout
+        self._opener = opener or build_opener(_NoRedirect()).open
+        self._timeout = timeout  # for the whole of one request
+        self._today = today
 
     def quote(self, symbol: str) -> Quote:
-        if not _SYMBOL.fullmatch(symbol):
+        if not usable_symbol(symbol):
             raise UnknownSymbol(symbol)
-        return _parse(symbol, self._fetch(symbol))
+        quote = _parse(symbol, self._fetch(symbol))
+        today = self._today() if self._today else _utc_today()
+        if not -_BEHIND <= quote.date - today <= _AHEAD:
+            raise BadQuote(f"dated {quote.date.isoformat()}")
+        return quote
 
     def _fetch(self, symbol: str) -> bytes:
         url = _URL.format(url_quote(symbol, safe=""))
         request = Request(url, headers={"User-Agent": _USER_AGENT})  # noqa: S310
         try:
-            with self._opener(request, timeout=self._timeout) as response:
-                body: bytes = response.read(_MAX_BYTES)
+            return self._within_time(request)
         except HTTPError as error:
             error.close()
             if error.code == 404:
@@ -58,7 +89,43 @@ class YahooFeed:
         # URLError and TimeoutError are kinds of OSError.
         except (OSError, HTTPException) as error:
             raise FeedUnavailable(type(error).__name__) from error
-        return body
+
+    def _within_time(self, request: Request) -> bytes:
+        """The answer, or ``TimeoutError`` if all of it is not here in time.
+
+        A socket's timeout bounds each read only, and one that trickles would
+        pass it for ever; so the request is made on a thread of its own.
+        """
+        end = time.monotonic() + self._timeout
+        outcome: queue.Queue[bytes | BaseException] = queue.Queue(1)
+
+        def work() -> None:
+            try:
+                outcome.put(self._read(request, end))
+            except BaseException as error:  # handed to the caller, below
+                outcome.put(error)
+
+        threading.Thread(target=work, daemon=True).start()
+        try:
+            found = outcome.get(timeout=self._timeout)
+        except queue.Empty:
+            raise TimeoutError("no answer in time") from None
+        if isinstance(found, BaseException):
+            raise found
+        return found
+
+    def _read(self, request: Request, end: float) -> bytes:
+        body = bytearray()
+        with self._opener(request, timeout=self._timeout) as response:
+            while len(body) < _MAX_BYTES:
+                if time.monotonic() > end:
+                    raise TimeoutError("no answer in time")
+                # read1 returns what has arrived, without waiting for the rest.
+                chunk = response.read1(min(_CHUNK_BYTES, _MAX_BYTES - len(body)))
+                if not chunk:
+                    break
+                body += chunk
+        return bytes(body)
 
 
 def _parse(symbol: str, body: bytes) -> Quote:
@@ -68,13 +135,12 @@ def _parse(symbol: str, body: bytes) -> Quote:
         chart = answer["chart"]
         error = chart.get("error")
         if error is not None:
-            if not isinstance(error, dict):
-                raise FeedUnavailable("unexpected answer")
-            raise UnknownSymbol(symbol)
-        result = chart["result"]
-        if result is None or result == []:
-            raise UnknownSymbol(symbol)
-        return _quote(symbol, result[0]["meta"])
+            # Only "Not Found" says anything about the symbol: being limited or
+            # refused comes back this way too.
+            if str(error.get("code")).lower() == "not found":
+                raise UnknownSymbol(symbol)
+            raise FeedUnavailable("the feed reported an error")
+        return _quote(symbol, chart["result"][0]["meta"])
     # Not JSON, not this shape, or a number or time zone beyond reason.
     except (
         ArithmeticError,
@@ -107,8 +173,10 @@ def _quote(symbol: str, meta: dict[str, Any]) -> Quote:
 
 def _price(found: object) -> Decimal:
     if isinstance(found, bool) or not isinstance(found, int | Decimal):
-        raise FeedUnavailable("no price")
+        raise BadQuote("no price")
     price = Decimal(found)
-    if not price.is_finite() or price <= 0 or price.adjusted() not in _EXPONENTS:
-        raise FeedUnavailable("no price")
+    if not price.is_finite() or price <= 0:
+        raise BadQuote("no price")
+    if price.adjusted() not in _EXPONENTS or len(price.as_tuple().digits) > _MAX_DIGITS:
+        raise BadQuote("price beyond reason")
     return price

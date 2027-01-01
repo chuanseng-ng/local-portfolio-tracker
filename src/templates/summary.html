@@ -60,7 +60,7 @@
         {% if stale_count == 1 %}
           <p>1 price is stale since {{ fmt_date(stale_since) }}.</p>
         {% elif stale_count %}
-          <p>{{ stale_count }} prices are stale since {{ fmt_date(stale_since) }}.</p>
+          <p>{{ stale_count }} prices are stale. The oldest is from {{ fmt_date(stale_since) }}.</p>
         {% endif %}
         {% if old_count == 1 %}
           <p>1 price is from {{ fmt_date(old_since) }}.</p>

@@ -190,7 +190,9 @@ def test_a_form_sent_twice_refreshes_once(
         "Prices were refreshed less than a minute ago. Try again in 60 seconds."
     ]
     now[0] += dt.timedelta(minutes=5)
-    assert flashes(press(auth_client, "the-same-submission")) == []
+    assert flashes(press(auth_client, "the-same-submission")) == [
+        "This page was already submitted. Press Refresh prices again."
+    ]
     assert feed.calls == ["ALP"]
 
 
@@ -335,7 +337,7 @@ def test_the_summary_says_how_many_prices_are_stale(
     held(portfolio, "Bravo", "BRV", age_days=9, checked=True, failed=True)
     day = today() - dt.timedelta(days=9)
     text = visible_text(auth_client.get("/").text)
-    assert f"2 prices are stale since {day.day} {day:%b %Y}." in text
+    assert f"2 prices are stale. The oldest is from {day.day} {day:%b %Y}." in text
     # Said once: not also as prices that are merely old.
     assert "price is from" not in text
     assert "out of date" not in text

@@ -35,17 +35,29 @@ def _say(result: RefreshResult) -> None:
             "The price feed could not be reached. Your prices are unchanged.", "error"
         )
         return
-    if not (result.updated or result.failed or result.other_currency):
+    asked = result.updated or result.failed or result.other_currency or result.older
+    if asked:
+        unit = "price" if result.updated == 1 else "prices"
+        sentence = f"{result.updated} {unit} updated."
+    elif result.rates_updated:
+        unit = "rate" if result.rates_updated == 1 else "rates"
+        sentence = f"{result.rates_updated} exchange {unit} updated."
+    elif result.rates_failed:
+        sentence = ""
+    else:
         flash("No holdings have a ticker, so there is nothing to refresh.")
         return
-    unit = "price" if result.updated == 1 else "prices"
-    sentence = f"{result.updated} {unit} updated."
     if result.failed:
         names = ", ".join(result.failed[:_NAMED])
         if len(result.failed) > _NAMED:
             names += f" and {len(result.failed) - _NAMED} more"
         sentence += f" {len(result.failed)} could not be fetched: {names}."
-    flash(sentence)
+    if result.rates_failed:
+        count = len(result.rates_failed)
+        unit = "rate" if count == 1 else "rates"
+        pairs = ", ".join(result.rates_failed)
+        sentence += f" {count} exchange {unit} could not be fetched: {pairs}."
+    flash(sentence.strip())
 
 
 def _claim(conn: sqlite3.Connection, sent: str, back: str) -> bool:
@@ -65,6 +77,8 @@ def _say_how_it_stands(conn: sqlite3.Connection) -> None:
         flash("A refresh is already running.")
     elif wait := refreshing.seconds_until_next_manual(conn, clock.utc_now()):
         flash(_too_soon(wait))
+    else:
+        flash("This page was already submitted. Press Refresh prices again.")
 
 
 def _refresh(conn: sqlite3.Connection) -> None:
@@ -78,6 +92,10 @@ def _refresh(conn: sqlite3.Connection) -> None:
         flash("A refresh is already running.")
     except RefreshTooSoon as error:
         flash(_too_soon(error.seconds))
+    # Whatever went wrong, the owner is told in words and the log has the rest.
+    except Exception:
+        current_app.logger.exception("The refresh failed")
+        flash("The refresh failed. Your prices are unchanged.", "error")
     else:
         _say(result)
 

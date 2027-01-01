@@ -82,7 +82,7 @@ def _feed(config: Config) -> Feed | None:
     if config.demo:
         # Demo data never goes to the network.
         return FakeFeed(demo_quotes(clock.today(config)))
-    return YahooFeed()
+    return YahooFeed(today=lambda: clock.today(config))
 
 
 def create_app(config: Config, feed: Feed | None = None) -> Flask:

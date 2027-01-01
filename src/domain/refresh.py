@@ -10,17 +10,20 @@ import datetime as dt
 import math
 import sqlite3
 import threading
+import time
 from dataclasses import dataclass
 
-from feed.base import Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
+from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
 from repository import feed_state, instruments, markets, prices
 from repository.feed_state import Kind
 from setup import clock
 
 BASE_CURRENCY = "SGD"
 MANUAL_INTERVAL_S = 60
-# This many requests in a row, from the first, with no answer: stop asking.
+# This many requests in a row with no answer: stop asking.
 _GIVE_UP_AFTER = 3
+# Nor is anything more asked once a run has taken this long.
+RUN_LIMIT_S = 60
 
 _RUNNING = threading.Lock()
 
@@ -34,6 +37,7 @@ class RefreshResult:
     unavailable: bool  # the feed could not be reached at all
     # Answered in another currency, accepted by the owner: no price to store.
     other_currency: int = 0
+    older: int = 0  # answered with less than is already stored
 
 
 class RefreshRunning(Exception):
@@ -64,31 +68,41 @@ def seconds_until_next_manual(conn: sqlite3.Connection, now: dt.datetime) -> int
     return max(0, math.ceil(MANUAL_INTERVAL_S - passed))
 
 
+def _seconds() -> float:
+    return time.monotonic()
+
+
 class _Asker:
-    """The feed for one run, which stops asking one that never answers."""
+    """The feed for one run, which stops asking one that does not answer, and
+    any feed once the run has gone on too long."""
 
     def __init__(self, feed: Feed) -> None:
         self._feed = feed
-        self._unanswered = 0
-        self.answered = False
+        self._in_a_row = 0  # requests with no answer
+        self._unanswered = False
+        self._answered = False
+        self._end = _seconds() + RUN_LIMIT_S
 
     @property
     def unreachable(self) -> bool:
-        return bool(self._unanswered) and not self.answered
+        return self._unanswered and not self._answered
 
     def quote(self, symbol: str) -> Quote | None:
         """The quote, or None when there is none to be had."""
-        if not self.answered and self._unanswered >= _GIVE_UP_AFTER:
+        if self._in_a_row >= _GIVE_UP_AFTER or _seconds() >= self._end:
             return None
+        found = None
         try:
             found = self._feed.quote(symbol)
+        # These two are answers, about this symbol alone.
+        except (BadQuote, UnknownSymbol):
+            pass
         except FeedUnavailable:
-            self._unanswered += 1
+            self._in_a_row += 1
+            self._unanswered = True
             return None
-        except UnknownSymbol:
-            self.answered = True
-            return None
-        self.answered = True
+        self._in_a_row = 0
+        self._answered = True
         return found
 
 
@@ -126,50 +140,58 @@ def _run(
     run_id = feed_state.start_run(conn, kind, clock.utc_now())
     conn.commit()
 
-    updated = other_currency = 0
+    updated = other_currency = older = rates_updated = 0
     failed: list[str] = []
-    for instrument in listed:
-        ticker = instrument.ticker
-        assert ticker  # noqa: S101 - only those with one are listed
-        quote = feed.quote(ticker)
-        # A price in another currency than the market's is never stored.
-        differs = (
-            None
-            if quote is None
-            else quote.currency != currencies[instrument.market_code]
-        )
-        accepted = instrument.ticker_currency
-        # A currency that has changed from the accepted one is a failed fetch.
-        if (
-            quote is None
-            or (accepted and quote.currency != accepted)
-            or (differs and not accepted)
-        ):
-            feed_state.mark_failed(conn, instrument.id, ticker, today, differs=differs)
-            failed.append(instrument.name)
-        elif differs:
-            # The owner has been warned of this and has said to use the ticker.
-            feed_state.mark_fetched(
-                conn, instrument.id, ticker, quote.currency, differs=True
-            )
-            other_currency += 1
-        elif feed_state.mark_fetched(conn, instrument.id, ticker, quote.currency):
-            prices.set_feed_price(conn, instrument.id, quote.date, quote.price)
-            updated += 1
-        conn.commit()
-
-    rates_updated = 0
     rates_failed: list[str] = []
-    for pair in pairs:
-        quote = feed.quote(fx_symbol(pair))
-        if quote and quote.currency == BASE_CURRENCY:
-            prices.set_rate(conn, pair, quote.date, quote.price)
-            rates_updated += 1
-        else:
-            rates_failed.append(pair)
+    try:
+        for instrument in listed:
+            ticker = instrument.ticker
+            assert ticker  # noqa: S101 - only those with one are listed
+            quote = feed.quote(ticker)
+            # A price in another currency than the market's is never stored.
+            differs = (
+                None
+                if quote is None
+                else quote.currency != currencies[instrument.market_code]
+            )
+            accepted = instrument.ticker_currency
+            # A currency that has changed from the accepted one is a failed fetch.
+            if (
+                quote is None
+                or (accepted and quote.currency != accepted)
+                or (differs and not accepted)
+            ):
+                feed_state.mark_failed(
+                    conn, instrument.id, ticker, today, differs=differs
+                )
+                failed.append(instrument.name)
+            elif differs:
+                # The owner has been warned of this and has said to use the ticker.
+                feed_state.mark_fetched(
+                    conn, instrument.id, ticker, quote.currency, differs=True
+                )
+                other_currency += 1
+            elif _older(conn, instrument.id, quote):
+                # Nothing newer to be had: price, stale flag and all stay.
+                older += 1
+            elif feed_state.mark_fetched(conn, instrument.id, ticker, quote.currency):
+                prices.set_feed_price(conn, instrument.id, quote.date, quote.price)
+                updated += 1
+            conn.commit()
 
-    feed_state.finish_run(conn, run_id, clock.utc_now(), updated, len(failed))
-    conn.commit()
+        for pair in pairs:
+            quote = feed.quote(fx_symbol(pair))
+            if quote and quote.currency == BASE_CURRENCY:
+                prices.set_rate(conn, pair, quote.date, quote.price)
+                conn.commit()
+                rates_updated += 1
+            else:
+                rates_failed.append(pair)
+    finally:
+        # Whatever happened, the run is over. What was being written is not kept.
+        conn.rollback()
+        feed_state.finish_run(conn, run_id, clock.utc_now(), updated, len(failed))
+        conn.commit()
     return RefreshResult(
         updated,
         tuple(failed),
@@ -177,4 +199,10 @@ def _run(
         tuple(rates_failed),
         feed.unreachable,
         other_currency,
+        older,
     )
+
+
+def _older(conn: sqlite3.Connection, instrument_id: int, quote: Quote) -> bool:
+    latest = prices.latest_feed_price(conn, instrument_id)
+    return latest is not None and quote.date < latest[1]

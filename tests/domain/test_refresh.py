@@ -332,7 +332,7 @@ def test_an_answer_among_the_first_three_keeps_the_run_going(
 ) -> None:
     for n in range(5):
         add(conn, f"Name {n}", f"N{n}")
-    feed = Broken({"N0": first, "N4": quote("N4", "4")})
+    feed = Broken({"N2": first, "N4": quote("N4", "4")})
     result = refresh_prices(conn, feed, TODAY, "manual")
     assert len(feed.calls) == 5
     assert not result.unavailable
