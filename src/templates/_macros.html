@@ -144,10 +144,13 @@
 {%- endmacro %}
 
 {#- A sheet that has nothing on it yet. -#}
-{% macro empty_sheet(text, action="Add your first buy", also=none) %}
+{% macro empty_sheet(text, action="Add your first buy", also=none, after=none) %}
   <div class="sheet">
     <div class="part">
       <p class="statement">{{ text }}</p>
+      {%- if after %}
+      <p class="second-line"><a class="line-link" href="{{ after[0] }}">{{ after[1] }}</a></p>
+      {%- endif %}
       <a class="btn btn-primary" href="/transactions/new">{{ action }}</a>
       {%- if also %}
       <a class="line-link" href="{{ also[0] }}">{{ also[1] }}</a>
@@ -179,6 +182,7 @@
     <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown"
             data-bs-display="static" aria-expanded="false">More</button>
     <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="dropdown-item" href="{{ url_for('imports.show') }}">Import from spreadsheet</a></li>
       <li>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

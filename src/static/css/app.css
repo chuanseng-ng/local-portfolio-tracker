@@ -1706,6 +1706,154 @@ main.page {
     }
 }
 
+/* --- pages: import --------------------------------------------------------- */
+
+.import-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.import-form > div {
+    align-self: stretch;
+}
+
+.import-form > .flash {
+    margin: 0;
+}
+
+.wipe .check-line {
+    margin-top: 0.5rem;
+}
+
+/* The second line of an empty statement. */
+.statement + .second-line {
+    margin-top: 0.25rem;
+}
+
+.second-line + .btn {
+    margin-top: 0.75rem;
+}
+
+/* Names, cells and file names come from the file, and may have no spaces. */
+.file-name,
+.problems,
+.report .aside,
+.report .difference,
+.import-notes {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.file-name {
+    font-weight: 600;
+}
+
+.change-list {
+    margin: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+    list-style: none;
+}
+
+.change-list li {
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.change-list .soft {
+    display: block;
+    font-size: var(--text-small);
+}
+
+.change-list + .difference {
+    margin-top: 1rem;
+}
+
+.import-notes {
+    margin-top: 0.75rem;
+}
+
+.problems {
+    color: var(--ink);
+}
+
+.problems ul {
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+.problems li {
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.problems-end {
+    color: var(--red-ink);
+    font-weight: 600;
+}
+
+/* One instrument's figures, ruled off from the next. */
+.difference + .difference {
+    margin-top: 1rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--ink-soft);
+}
+
+.difference h3 {
+    margin: 0;
+    font-size: var(--text-large);
+    font-weight: 600;
+}
+
+.difference .where {
+    margin: 0.25rem 0;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.difference .lines {
+    margin-bottom: 0.75rem;
+}
+
+.difference h3 + .lines {
+    margin-top: 0.5rem;
+}
+
+/* A figure of the sheet's can be of any length. */
+.report .difference .amount,
+.report .difference dd {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* It scrolls in its own box: a formula is one long line. */
+.formulas {
+    max-width: 100%;
+    margin: 0.75rem 0 0;
+    padding: 0.75rem;
+    overflow: auto;
+    max-height: 24rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: var(--text-small);
+    line-height: 1.7;
+}
+
+.formulas-masked,
+.amounts-hidden .formulas {
+    display: none;
+}
+
+.amounts-hidden .formulas-masked {
+    display: block;
+}
+
 /* --- pages: login ---------------------------------------------------------- */
 
 .wordmark {

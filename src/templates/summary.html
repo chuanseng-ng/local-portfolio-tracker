@@ -4,7 +4,8 @@
 {% block content %}
   <h1 class="visually-hidden">Summary</h1>
   {% if not rows %}
-    {{ empty_sheet("Nothing recorded yet. Add your first buy to start the ledger.") }}
+    {{ empty_sheet("Nothing recorded yet. Add your first buy to start the ledger.",
+                   after=(url_for("imports.show"), "Coming from the spreadsheet? Import it.") if offer_import else none) }}
   {% else %}
   <div class="sheet">
     <div class="part">

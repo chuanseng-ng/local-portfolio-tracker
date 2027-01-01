@@ -212,9 +212,59 @@ def test_sell_more_than_held_is_refused(
 ) -> None:
     response = auth_client.post(NEW, data=form(orchid, type="Sell", units="101"))
     assert response.status_code == 200
-    assert "Cannot sell 101 units: only 100 held on 1 Mar 2024" in response.text
+    assert "You hold 100 on this date. You cannot sell 101." in response.text
     assert 'value="101"' in response.text
     assert len(rows(portfolio)) == 1
+
+
+@pytest.mark.parametrize("price", ["", "abc"])
+def test_an_oversale_is_said_whatever_else_is_wrong(
+    auth_client: FlaskClient, portfolio: Portfolio, orchid: int, price: str
+) -> None:
+    data = form(orchid, type="Sell", units="101", price=price)
+    response = auth_client.post(NEW, data=data)
+    assert "You hold 100 on this date. You cannot sell 101." in response.text
+    assert len(rows(portfolio)) == 1
+
+
+def test_a_sale_dated_before_anything_was_held_is_refused(
+    auth_client: FlaskClient, portfolio: Portfolio, orchid: int
+) -> None:
+    data = form(orchid, type="Sell", units="1", date="2023-12-31")
+    response = auth_client.post(NEW, data=data)
+    assert "You hold 0 on this date. You cannot sell 1." in response.text
+    assert len(rows(portfolio)) == 1
+
+
+def test_editing_a_sale_past_what_is_held_is_refused(
+    auth_client: FlaskClient, portfolio: Portfolio, orchid: int
+) -> None:
+    portfolio.txn(orchid, "Sell", "80", "2", day="2024-02-01")
+    before = rows(portfolio)
+    sale = next(row for row in before if row.type == "Sell")
+    data = form(orchid, type="Sell", units="101", date="2024-02-01")
+    data |= stamp(auth_client, sale.id)
+    response = auth_client.post(f"/transactions/{sale.id}/edit", data=data)
+    assert response.status_code == 200
+    assert "You hold 100 on this date. You cannot sell 101." in response.text
+    assert rows(portfolio) == before
+
+
+@pytest.mark.parametrize(
+    ("kind", "units", "oversold"),
+    [("Sell", "101", True), ("Sell", "100", False), ("Buy", "101", False)],
+)
+def test_the_preview_says_whether_it_is_an_oversale(
+    auth_client: FlaskClient,
+    orchid: int,
+    kind: str,
+    units: str,
+    oversold: bool,
+) -> None:
+    # Before a price is typed, which is when the warning is first of use.
+    data = form(orchid, type=kind, units=units, price="")
+    found = auth_client.post("/api/transactions/preview", json=data).get_json()
+    assert found["oversell"] is oversold
 
 
 def test_split_is_stored_from_new_and_old_units(
@@ -305,6 +355,8 @@ def test_delete_that_breaks_later_sale_is_refused(
         follow_redirects=True,
     )
     assert "would break a later transaction" in response.text
+    # The later sale, named by its units and date.
+    assert "Cannot sell 80 units: only 0 held on 1 Feb 2024" in response.text
     assert len(rows(portfolio)) == 2
 
 

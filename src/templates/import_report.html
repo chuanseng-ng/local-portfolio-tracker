@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Import report — Portfolio{% endblock %}
+
+{#- A figure as text; money is what "Hide" masks. -#}
+{% macro shown(text, money) -%}
+  {%- if money -%}<span class="amount"><span class="amount-value">{{ text }}</span></span>
+  {%- else -%}{{ text }}{%- endif -%}
+{%- endmacro %}
+
+{% macro three(figure) %}
+  <dl class="lines">
+    <div>
+      <dt>App</dt>
+      <dd>{{ shown(figure.app, figure.money) }}</dd>
+    </div>
+    <div>
+      <dt>Spreadsheet</dt>
+      <dd>{{ shown(figure.sheet_value, figure.money) }}</dd>
+    </div>
+    <div>
+      <dt>Difference</dt>
+      <dd>{{ shown(figure.difference, figure.money) }}</dd>
+    </div>
+  </dl>
+{% endmacro %}
+
+{#- One instrument's differences. -#}
+{% macro instrument(item) %}
+  <h3><a class="name-link" href="{{ url_for('instrument.show', instrument_id=item.instrument_id) }}">{{ item.name }}</a></h3>
+  {% for figure in item.figures %}
+    <p class="where">{{ figure.field }}, {{ figure.sheet }} row {{ figure.row }}</p>
+    {{ three(figure) }}
+  {% endfor %}
+  {% if item.parted %}
+    <p class="where">They first part at {{ item.parted.sheet }} row {{ item.parted.row }}.
+      {{ item.parted.note }}</p>
+    {{ three(item.parted) }}
+  {% endif %}
+{% endmacro %}
+
+{#- One market's total of one figure. -#}
+{% macro total(label, figure) %}
+  <h3>{{ label }} total, {{ figure.field|lower }}</h3>
+  {% if figure.note %}<p class="where">{{ figure.note }}</p>{% endif %}
+  {{ three(figure) }}
+{% endmacro %}
+
+{% block content %}
+  <div class="sheet report">
+    <div class="part">
+      <h1>Import report</h1>
+      {% if run is none %}
+        <p class="statement">Nothing has been imported yet.</p>
+        <a class="btn btn-primary" href="{{ url_for('imports.show') }}">Import from spreadsheet</a>
+      {% else %}
+        <p class="statement">{{ opening }}</p>
+        <p class="aside">{{ run.file_name }}, imported {{ fmt_date(run.imported_at.date()) }}.
+          This compares the app as it is now, so a change made since shows here.</p>
+        {% if not_compared %}<p class="aside">{{ not_compared }}</p>{% endif %}
+        {% if not_available %}
+          <p class="aside">{{ "{:,}".format(not_available) }} {{ "figure was" if not_available == 1 else "figures were" }} not available in the spreadsheet and {{ "was" if not_available == 1 else "were" }} not compared.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if run %}
+      {% for section in sections %}
+        <section class="part differences">
+          <h2>{{ section.label }}</h2>
+          {% for figure in section.totals %}
+            <div class="difference">
+              {{ total(section.label, figure) }}
+            </div>
+          {% endfor %}
+          {% for item in section.instruments %}
+            <div class="difference">
+              {{ instrument(item) }}
+            </div>
+          {% endfor %}
+          {% if section.more %}
+            <p>And {{ "{:,}".format(section.more) }} more {{ "difference" if section.more == 1 else "differences" }} in {{ section.label }}.</p>
+          {% endif %}
+        </section>
+      {% endfor %}
+
+      {% if changes %}
+        <section class="part changes">
+          <h2>Changed on import</h2>
+          <ul class="change-list">
+            {% for change in changes %}
+              <li>{{ change.message }} <span class="soft">{{ change.sheet }} row {{ change.row }}</span></li>
+            {% endfor %}
+          </ul>
+          {% if more_changes %}
+            <p>And {{ "{:,}".format(more_changes) }} more {{ "change" if more_changes == 1 else "changes" }}.</p>
+          {% endif %}
+          {% for item in changed if item.figures or item.parted %}
+            <div class="difference">
+              {{ instrument(item) }}
+            </div>
+          {% endfor %}
+          {% for label, figure in changed_totals %}
+            <div class="difference">
+              {{ total(label, figure) }}
+            </div>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      <section class="part">
+        <h2>What was imported</h2>
+        <dl class="lines">
+          {% for label, count in counts %}
+            <div>
+              <dt>{{ label }}</dt>
+              <dd>{{ "{:,}".format(count) }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+        <div class="import-notes">
+          {% if skipped %}
+            <p>Blank template rows skipped: {% for sheet, count in skipped.items() %}{{ sheet }} {{ "{:,}".format(count) }}{{ ", " if not loop.last }}{% endfor %}.</p>
+          {% endif %}
+          {% if replaced %}
+            <p>{{ replaced }} history {{ "row was" if replaced == 1 else "rows were" }} replaced by a later one of the same date.</p>
+          {% endif %}
+          <p>Tickers are checked on the first price refresh.</p>
+        </div>
+      </section>
+
+      {% if formulas %}
+        <section class="part">
+          <h2 id="formulas-title">Formulas from your spreadsheet</h2>
+          <p>These show how the spreadsheet converts currencies and totals cash. Send them to whoever maintains this app so its figures can be matched.</p>
+          <pre class="formulas" tabindex="0" role="region" aria-labelledby="formulas-title">{{ formulas }}</pre>
+          <p class="formulas-masked">The formulas are hidden while amounts are hidden, since they may hold figures.</p>
+        </section>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endblock %}

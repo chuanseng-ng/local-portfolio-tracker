@@ -12,6 +12,7 @@ from flask.typing import ResponseReturnValue
 from domain.bars import Bar, layout
 from domain.holdings import OLD_AFTER, load_market, rate_to_base
 from domain.summary import Bucket, bucket_for_market, totals
+from importer.service import database_is_empty
 from repository import markets, snapshots
 from repository.markets import Market
 from routes.portfolio import MARKET_LABELS, refresh_panel, today
@@ -111,6 +112,7 @@ def summary() -> ResponseReturnValue:
     }
     return render_template(
         "summary.html",
+        offer_import=not rows and database_is_empty(conn),
         rows=rows,
         labels=MARKET_LABELS,
         total=total,

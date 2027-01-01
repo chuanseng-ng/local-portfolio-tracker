@@ -324,7 +324,7 @@ def test_an_edited_row_keeps_its_place_among_that_days_rows(
     assert result["held"] == "100"
     too_many = data | {"units": "101"} | stamp(auth_client, sale.id)
     response = auth_client.post(f"/transactions/{sale.id}/edit", data=too_many)
-    assert "only 100 held" in response.text
+    assert "You hold 100 on this date." in response.text
     ok = data | stamp(auth_client, sale.id)
     assert auth_client.post(f"/transactions/{sale.id}/edit", data=ok).status_code == 302
     assert [row.id for row in rows(portfolio)] == [later.id, sale.id, 1]

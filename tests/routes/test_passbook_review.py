@@ -228,7 +228,7 @@ def test_an_oversale_is_refused_once_by_the_units_field(
         "remarks": "",
     }
     html = auth_client.post("/transactions/new", data=sale).text
-    assert html.count("Cannot sell 11 units") == 1
+    assert html.count("You hold 10 on this date. You cannot sell 11.") == 1
     error = re.search(r'<div[^>]*id="units-error"[^>]*>', html)
     assert error
     assert 'role="alert"' in error[0]

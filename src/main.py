@@ -13,7 +13,7 @@ from flask.typing import ResponseReturnValue
 from flask_wtf import CSRFProtect
 from flask_wtf.csrf import CSRFError
 from waitress import serve
-from werkzeug.exceptions import Forbidden, NotFound
+from werkzeug.exceptions import Forbidden, NotFound, RequestEntityTooLarge
 
 from demo.seed import demo_quotes, seed
 from feed.base import Feed
@@ -24,6 +24,7 @@ from routes import (
     auth_routes,
     health_routes,
     holdings_routes,
+    import_routes,
     instrument_routes,
     refresh_routes,
     summary_routes,
@@ -47,6 +48,9 @@ from setup.security_headers import init_security_headers
 
 # Not in every system's table, and the manifest is served as a plain file.
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+
+# Above the largest upload the app accepts; the Dockerfile says the same.
+INBUF_OVERFLOW = 12 * 1024 * 1024
 
 
 def _fmt_date(day: date) -> str:
@@ -90,6 +94,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
     """``feed`` stands in for the configured one, in tests."""
     _prepare_database(config)
     app = Flask(__name__)
+    app.request_class = import_routes.UploadRequest
     app.secret_key = config.secret_key
     app.config.update(
         # Browsers share cookies across ports of one host, so the default name
@@ -111,7 +116,10 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
     init_security_headers(app)
     # Order matters: refuse remote clients before anything else looks at them.
     app.before_request(make_local_only_guard(config.allow_remote))
+    # Before CSRF protection, which reads the form.
+    app.before_request(import_routes.admit_upload)
     CSRFProtect(app)
+    app.register_error_handler(RequestEntityTooLarge, import_routes.too_large)
     app.register_error_handler(CSRFError, _csrf_failed)
     app.register_error_handler(NotFound, _not_found)
     app.register_error_handler(Forbidden, _forbidden)
@@ -138,6 +146,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
         instrument_routes,
         transaction_routes,
         refresh_routes,
+        import_routes,
     ):
         app.register_blueprint(module.bp)
     return app
@@ -164,7 +173,9 @@ def main() -> None:
     app = app_from_env()
     config: Config = app.extensions["portfolio_config"]
     host = "0.0.0.0" if config.allow_remote else "127.0.0.1"  # noqa: S104
-    serve(app, host=host, port=config.port)
+    # A request up to this size is held in memory, so that a workbook to import
+    # is never written to disk.
+    serve(app, host=host, port=config.port, inbuf_overflow=INBUF_OVERFLOW)
 
 
 if __name__ == "__main__":

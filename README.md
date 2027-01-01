@@ -22,6 +22,50 @@ The third line asks for a password twice. Then open <http://127.0.0.1:7171> and
 log in. Everything shown is invented; it is kept in `data/demo`, apart from any
 data of your own. For your own records, use `make run` (data in `data/`).
 
+## Coming from the spreadsheet
+
+The app reads the old spreadsheet once, from an .xlsx download.
+
+1. In Google Sheets, choose File, Download, Microsoft Excel (.xlsx).
+2. In the app, open More, then Import from spreadsheet. Choose the file and
+   press "Check this file". Nothing is written yet: you see what would be
+   imported, or a list of the rows to put right first.
+3. Choose the same file again and press the import button.
+4. Read the report. It compares the app's own units, cost, realised gain and
+   dividends with the figures the spreadsheet had worked out: for each
+   instrument, for each transaction row (running units and cost, each sale's
+   gain, each dividend's amount) and for each market's totals. A difference is
+   listed with both figures and the first row where they part. An instrument
+   the spreadsheet shows no figures for is counted as not compared. The report
+   also lists the formulas that show how the spreadsheet converts currencies
+   and totals cash; send those to whoever maintains the app.
+
+Some rows are not copied as they stand. They are listed before you confirm,
+and on the report:
+
+- Crypto is left out: a Stock Summary row whose `Category` (the sector) is
+  Crypto, its transactions, and the Cash Register rows that name it. You can
+  still add crypto instruments by hand.
+- A sell of more units than were held sells what was held.
+- A `Cumulative Units` figure that does not follow from the one above it (a
+  running total typed over) is not used: the Buy, Sell and Split rows are.
+
+After either of the last two, differences in units, cost and realised gain, on
+that row, on later ones and in the instrument's and market's figures, are shown
+under "Changed on import". Anything else, such as dividends or an earlier row,
+counts as a difference.
+
+The file is read and not stored. The limit is 10 MB. Tickers come in unchecked
+and are checked on the first price refresh.
+
+To import again (say after correcting the spreadsheet), do the same and, before
+you press the import button, tick "Delete everything in the app and import
+again". Checking the file needs no tick. Ticking it removes all that the app
+holds, including what you entered in it since, after first saving a backup as
+`backups/before-import-<date>-<time>.sqlite3` in the data folder.
+
+The `Yrly` tab and the bonus splitting table are not imported.
+
 ## Documentation
 
 - [Deployment](docs/deployment.md): Docker, Synology, Tailscale
@@ -45,12 +89,12 @@ data of your own. For your own records, use `make run` (data in `data/`).
 - A daily record of the totals (skipped, and said so, while a market has no
   exchange rate), and daily backups
 - Light and dark theme, hiding of amounts, phone layout
+- A one-time import of the existing spreadsheet, with a reconciliation report
 - Demo data, Docker image
 
 **Planned, not built**
 
-- Importer for the existing spreadsheet, with reconciliation
-- Cash ledger
+- Cash ledger (the import keeps the cash register's entries already)
 - Other assets
 - History page (the daily record is kept already)
 - Yearly view

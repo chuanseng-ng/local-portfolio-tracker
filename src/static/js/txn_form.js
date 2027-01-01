@@ -11,6 +11,16 @@
   const units = field("units");
   const panel = document.getElementById("preview");
   const select = document.getElementById("instrument_id"); // absent when editing
+  const save = form.querySelector('button[type="submit"]');
+  let sent = false; // the form has been sent
+
+  // A sale of more than is held cannot be sent; the server refuses it too.
+  function block(oversold) {
+    if (sent) return; // stays disabled, as one save to a click
+    save.disabled = oversold;
+    if (oversold) save.setAttribute("aria-disabled", "true");
+    else save.removeAttribute("aria-disabled");
+  }
 
   // --- preview --------------------------------------------------------------
 
@@ -23,14 +33,38 @@
     return body;
   }
 
+  // A preview not answered in this long counts as failed.
+  const PREVIEW_WAIT = 4000;
+
   async function ask() {
-    const response = await fetch(form.dataset.previewUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
-      body: JSON.stringify(values()),
-    });
-    if (!response.ok) throw new Error("preview failed");
-    return response.json();
+    const stop = new AbortController();
+    const waiting = setTimeout(() => stop.abort(), PREVIEW_WAIT);
+    try {
+      const response = await fetch(form.dataset.previewUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        body: JSON.stringify(values()),
+        signal: stop.signal,
+      });
+      if (!response.ok) throw new Error("preview failed");
+      return await response.json();
+    } finally {
+      clearTimeout(waiting);
+    }
+  }
+
+  // Without an answer, say nothing of what is held and let the form be sent:
+  // saving still checks everything.
+  function forget() {
+    panel.hidden = true;
+    const live = part("units_live");
+    live.textContent = "";
+    live.hidden = true;
+    if (!document.getElementById("units-error")) {
+      describe(units, "");
+      units.classList.remove("is-invalid");
+    }
+    block(false);
   }
 
   // An error is worth showing once the field it is about has been typed in, and
@@ -83,6 +117,7 @@
     live.hidden = !tooMany;
     if (!refused) describe(units, tooMany ? live.id : "");
     units.classList.toggle("is-invalid", Boolean(data.errors.units && units.value));
+    block(data.oversell);
   }
 
   // Mark a field as wrong, and say where it is explained; or neither.
@@ -125,7 +160,8 @@
       show(data);
       panel.hidden = false;
     } catch (e) {
-      if (turn === latest) panel.hidden = true; // saving still checks everything
+      if (turn !== latest) return;
+      forget();
     }
   }
 
@@ -192,14 +228,13 @@
         panel.hidden = false;
       }
     } catch (e) {
-      panel.hidden = true;
+      forget();
     }
   });
 
   // --- one save to a click --------------------------------------------------
 
   // The server ignores a repeat too: this only saves sending it.
-  let sent = false;
   document.querySelectorAll('input[name="submission_id"]').forEach((input) => {
     input.form.addEventListener("submit", () => {
       sent = true;

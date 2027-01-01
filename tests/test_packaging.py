@@ -17,6 +17,9 @@ from urllib.request import urlopen
 import pytest
 from tests.conftest import PASSWORD_HASH
 
+from importer.archive import MAX_BYTES
+from main import INBUF_OVERFLOW
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -39,6 +42,11 @@ def test_dockerfile_uses_port_7171_only() -> None:
     assert "--host=0.0.0.0" in container_command()
     for name in ("Dockerfile", "docker/entrypoint.py"):
         assert "7070" not in read(name), name
+
+
+def test_the_container_holds_an_upload_in_memory() -> None:
+    assert f"--inbuf-overflow={INBUF_OVERFLOW}" in container_command()
+    assert INBUF_OVERFLOW > MAX_BYTES
 
 
 def test_dockerignore_excludes_data_and_env() -> None:

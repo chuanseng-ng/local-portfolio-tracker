@@ -270,6 +270,8 @@ def test_menus_work_from_the_keyboard(page: Page, site: Site) -> None:
     log_in(page, site)
     page.locator(".bottom-nav").get_by_role("button", name="More").press("Enter")
     page.keyboard.press("ArrowDown")
+    expect(page.get_by_role("link", name="Import from spreadsheet")).to_be_focused()
+    page.keyboard.press("ArrowDown")
     expect(page.get_by_role("button", name="Log out")).to_be_focused()
 
 

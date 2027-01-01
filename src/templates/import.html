@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Import from spreadsheet — Portfolio{% endblock %}
+
+{% macro wipe_box() %}
+  <div class="wipe">
+    <p class="warning">The app already holds data. A backup is taken first, in the
+      backups folder inside the data folder. Its name starts with before-import-.</p>
+    <label class="check-line">
+      <input type="checkbox" name="wipe" value="yes" required>
+      <span>Delete everything in the app and import again</span>
+    </label>
+  </div>
+{% endmacro %}
+
+{% block content %}
+  <div class="sheet sheet-form">
+    <div class="part">
+      <h1>Import from spreadsheet</h1>
+      {% if stage == "form" %}
+        <p>Download your spreadsheet from Google Sheets as an .xlsx file.
+          Choose that file here and check it.
+          Once it is imported, read the report, which compares the app's figures with the spreadsheet's.</p>
+        <p class="aside">Nothing is imported until you confirm. The file is read and not kept.</p>
+        {% if holds_data %}
+          <p class="warning">The app already holds data. Checking a file changes nothing. Importing it deletes what is in the app, after a backup: you are asked to confirm that first.</p>
+        {% endif %}
+        {% if imported %}
+          <a class="line-link" href="{{ url_for('imports.report') }}">Read the last report</a>
+        {% endif %}
+      {% elif stage == "problems" %}
+        <p class="problems-end" role="alert">Nothing was imported. Put right what is listed below in the spreadsheet, download it again and check it.</p>
+      {% endif %}
+    </div>
+
+    {% if stage == "confirm" %}
+      <div class="part">
+        <p class="file-name">{{ summary.file_name }}</p>
+        <p class="aside">File fingerprint {{ summary.digest[:12] }}</p>
+      </div>
+      <div class="part">
+        <h2>What would be imported</h2>
+        <dl class="lines">
+          {% for label, count in summary.counts %}
+            <div>
+              <dt>{{ label }}</dt>
+              <dd>{{ "{:,}".format(count) }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+        <div class="import-notes">
+          {% if summary.traded %}
+            <p>Transactions run from {{ fmt_date(summary.traded[0]) }} to {{ fmt_date(summary.traded[1]) }}.</p>
+          {% endif %}
+          {% if summary.history %}
+            <p>History runs from {{ fmt_date(summary.history[0]) }} to {{ fmt_date(summary.history[1]) }}.</p>
+          {% endif %}
+          <p>Manual prices and balances are dated {{ fmt_date(summary.as_of) }}.</p>
+          {% if summary.skipped %}
+            <p>{{ "{:,}".format(summary.skipped) }} blank template {{ "row" if summary.skipped == 1 else "rows" }} will be skipped.</p>
+          {% endif %}
+          {% if summary.replaced %}
+            <p>{{ summary.replaced }} history {{ "row shares" if summary.replaced == 1 else "rows share" }} a date with a later row, which is the one kept.</p>
+          {% endif %}
+        </div>
+      </div>
+      {% if summary.changes %}
+        <div class="part changes">
+          <h2>What will be changed</h2>
+          <ul class="change-list">
+            {% for change in summary.changes %}
+              <li>{{ change.message }} <span class="soft">{{ change.sheet }} row {{ change.row }}</span></li>
+            {% endfor %}
+          </ul>
+          {% if summary.more_changes %}
+            <p>And {{ "{:,}".format(summary.more_changes) }} more {{ "change" if summary.more_changes == 1 else "changes" }}.</p>
+          {% endif %}
+        </div>
+      {% endif %}
+      <form class="part import-form" method="post" action="{{ url_for('imports.send') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_id" value="{{ submission_id }}">
+        <input type="hidden" name="step" value="confirm">
+        <input type="hidden" name="digest" value="{{ summary.digest }}">
+        <div>
+          <label class="form-label" for="workbook">Choose the same file again</label>
+          <input class="form-control" type="file" id="workbook" name="workbook" accept=".xlsx" required>
+        </div>
+        {% if holds_data %}{{ wipe_box() }}{% endif %}
+        <button type="submit" class="btn btn-primary">{{ summary.button }}</button>
+        <a class="line-link" href="{{ url_for('imports.show') }}">Choose a different file</a>
+      </form>
+    {% else %}
+      <form class="part import-form" method="post" action="{{ url_for('imports.send') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_id" value="{{ submission_id }}">
+        <input type="hidden" name="step" value="check">
+        {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+        <div>
+          <label class="form-label" for="workbook">Spreadsheet file (.xlsx, up to 10 MB)</label>
+          <input class="form-control" type="file" id="workbook" name="workbook" accept=".xlsx" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Check this file</button>
+      </form>
+      {% if stage == "problems" %}
+        <div class="part problems">
+          {% for sheet, found in sheets.items() %}
+            <section>
+              <h2>{{ sheet }}</h2>
+              <ul>
+                {% for row, message in found %}
+                  <li>{% if row %}Row {{ row }}: {% endif %}{{ message }}</li>
+                {% endfor %}
+              </ul>
+            </section>
+          {% endfor %}
+          {% if more %}<p>{{ more }}</p>{% endif %}
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endblock %}
