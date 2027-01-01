@@ -47,10 +47,14 @@ every screen.
 
 ## Review Focus
 
-- Yahoo returns HTTP 200 with `chart.error` set, or `result: null`, for an
-  unknown symbol: that is "unknown ticker", not "feed unreachable".
-- Yahoo returns HTTP 429, 401, 5xx, times out, or returns non-JSON: that is
+- Yahoo returns HTTP 404, or HTTP 200 with `chart.error.code` "Not Found",
+  for an unknown symbol: that is "unknown ticker", not "feed unreachable".
+- Yahoo returns HTTP 429, 401, 5xx, any other `chart.error` (rate limiting
+  arrives this way too), a redirect, times out, or returns non-JSON: that is
   "feed unreachable"; nothing is written and the old price stays.
+- A quote in a currency other than the market's is never stored as a price,
+  whatever was accepted before (amended after review).
+- A quote dated more than a day ahead or more than 30 days back is rejected.
 - A quote whose `regularMarketPrice` is missing, zero or negative is treated
   as a failed fetch for that instrument.
 - London quotes in pence (`currency` `GBp`): never stored as pounds or
