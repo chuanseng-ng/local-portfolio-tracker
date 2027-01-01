@@ -522,13 +522,21 @@ main.page {
     min-width: 0;
 }
 
+/* The marker is as wide as its item, so that it stands squarely over a label
+   that fills the column. */
+.bottom-nav .nav-item:has(> .active)::before {
+    right: 0;
+    left: 0;
+}
+
 .bottom-nav .nav-link {
     width: 100%;
     height: 59px;
-    padding-inline: 0.125rem;
+    padding-inline: 0;
     font-size: var(--text-small);
-    /* Condensed, so that "Transactions" has air on both sides at 360 px. */
-    font-stretch: 88%;
+    /* Condensed, so that "Transactions", heavier when current, still fits its
+       column at 360 px. */
+    font-stretch: 82%;
     white-space: nowrap;
 }
 
