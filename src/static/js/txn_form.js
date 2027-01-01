@@ -11,6 +11,16 @@
   const units = field("units");
   const panel = document.getElementById("preview");
   const select = document.getElementById("instrument_id"); // absent when editing
+  const save = form.querySelector('button[type="submit"]');
+  let sent = false; // the form has been sent
+
+  // A sale of more than is held cannot be sent; the server refuses it too.
+  function block(oversold) {
+    if (sent) return; // stays disabled, as one save to a click
+    save.disabled = oversold;
+    if (oversold) save.setAttribute("aria-disabled", "true");
+    else save.removeAttribute("aria-disabled");
+  }
 
   // --- preview --------------------------------------------------------------
 
@@ -83,6 +93,7 @@
     live.hidden = !tooMany;
     if (!refused) describe(units, tooMany ? live.id : "");
     units.classList.toggle("is-invalid", Boolean(data.errors.units && units.value));
+    block(data.oversell);
   }
 
   // Mark a field as wrong, and say where it is explained; or neither.
@@ -125,7 +136,9 @@
       show(data);
       panel.hidden = false;
     } catch (e) {
-      if (turn === latest) panel.hidden = true; // saving still checks everything
+      if (turn !== latest) return;
+      panel.hidden = true; // saving still checks everything
+      block(false);
     }
   }
 
@@ -199,7 +212,6 @@
   // --- one save to a click --------------------------------------------------
 
   // The server ignores a repeat too: this only saves sending it.
-  let sent = false;
   document.querySelectorAll('input[name="submission_id"]').forEach((input) => {
     input.form.addEventListener("submit", () => {
       sent = true;

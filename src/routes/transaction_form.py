@@ -63,6 +63,7 @@ class Change:
     remarks: str | None = None
     market: Market | None = None
     held: Decimal | None = None  # units just before this one, on its date
+    oversell: bool = False  # a sale of more than that
     before: Position | None = None
     after: Position | None = None
     realised: Decimal | None = None  # by this sale alone
@@ -245,6 +246,13 @@ def evaluate(
         change.errors["type"] = "Choose Buy, Sell, Div or Split"
         return change
     txn = _read_txn(change, form, kind, day or now, editing.id if editing else None)
+    # Said whatever else is wrong, so that it shows as soon as it is typed.
+    if kind == "Sell" and earlier is not None and txn.units > earlier.units:
+        change.oversell = True
+        change.errors["units"] = (
+            f"You hold {fmt_units(earlier.units)} on this date. "
+            f"You cannot sell {fmt_units(txn.units)}."
+        )
     if change.errors or change.before is None:
         return change
 
@@ -295,6 +303,7 @@ def preview_payload(change: Change) -> dict[str, Any]:
     return {
         "ok": not change.errors,
         "errors": change.errors,
+        "oversell": change.oversell,
         "symbol": symbol,
         "held": None if change.held is None else plain(change.held),
         "before": None if change.before is None else _figures(change.before),

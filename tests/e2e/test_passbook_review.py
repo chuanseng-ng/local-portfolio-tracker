@@ -237,9 +237,11 @@ def test_an_oversale_is_said_once_while_typing_and_after_saving(
     expect(units).to_have_attribute("aria-invalid", "true")
     described = units.get_attribute("aria-describedby")
     assert described
-    expect(page.locator(f"#{described.split()[0]}")).to_contain_text("Cannot sell")
+    expect(page.locator(f"#{described.split()[0]}")).to_contain_text("cannot sell")
 
-    page.get_by_role("button", name="Save").click()
+    # The button is disabled; this is the form sent regardless, as it can be.
+    with page.expect_navigation():
+        page.evaluate("document.getElementById('txn-form').requestSubmit()")
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(500)
     assert page.evaluate(_SHOWN_ERRORS) == ["units-error"]
