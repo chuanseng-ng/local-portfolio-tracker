@@ -38,7 +38,7 @@ def test_instrument_page_shows_position_and_transactions(
     assert "Average cost S$ 10.00" in text
     assert "Cost S$ 800.00" in text
     assert "S$ 960.00" in text  # market value
-    assert "▲ +S$ 160.00 +20.00%" in text
+    assert "▲ +S$ 160.00 (+20.00%)" in text
     assert "Realised gain ▲ +S$ 20.00" in text
     assert "Dividends collected S$ 50.00" in text
     assert "Yield on cost 4.00%" in text
@@ -127,9 +127,9 @@ def test_gain_markup_has_arrow_and_sign(
     auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     for name, price, markup, text in (
-        ("Up", "2", "gain", "▲ +S$ 10.00 +100.00%"),
-        ("Down", "0.5", "loss", "▼ −S$ 5.00 −50.00%"),
-        ("Level", "1", "flat", "S$ 0.00 0.00%"),
+        ("Up", "2", "gain", "▲ +S$ 10.00 (+100.00%)"),
+        ("Down", "0.5", "loss", "▼ −S$ 5.00 (−50.00%)"),
+        ("Level", "1", "flat", "S$ 0.00 (0.00%)"),
     ):
         held = portfolio.instrument(name, price=price)
         portfolio.txn(held, "Buy", "10", "1")

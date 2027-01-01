@@ -125,7 +125,7 @@ def test_a_losing_bar_is_hatched_and_named_in_the_key(
     assert rects(html) == [
         [("bar-ink", "0", "60.00%"), ("bar-loss", "60.00%", "40.00%")]
     ]
-    assert "What is lost" in visible_text(html)
+    assert "Loss" in visible_text(html)
     assert 'id="hatch"' in html
 
 

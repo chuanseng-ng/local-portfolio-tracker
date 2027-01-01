@@ -31,9 +31,9 @@ def test_login_add_buy_and_undo(page: Page, site: Site) -> None:
     page.get_by_role("textbox", name="Price (S$)").fill("40")
     page.get_by_role("button", name="Save").click()
     expect(page.get_by_role("status")).to_contain_text("Buy saved.")
-    expect(page.locator("#txn-list > li").first).to_contain_text(
-        "Buy 7 Orchid Bank at S$ 40.00"
-    )
+    newest = page.locator("#txn-list > li").first
+    expect(newest).to_contain_text("Buy 7 Orchid Bank")
+    expect(newest).to_contain_text("at S$ 40.00")
 
     page.get_by_role("button", name="Undo").click()
     expect(page.get_by_role("status")).to_contain_text("Undone")

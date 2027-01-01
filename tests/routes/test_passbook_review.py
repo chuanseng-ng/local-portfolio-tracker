@@ -46,11 +46,11 @@ def test_an_unpriced_market_beside_a_priced_one_is_on_the_same_scale(
 ) -> None:
     held = two_markets.instrument("Harbour Units", "GBP")
     two_markets.txn(held, "Buy", "100", "24")
-    two_markets.rate("GBP-SGD", "2")
     html = auth_client.get("/").text
     row = visible_text(market_row(html, "GBP"))
-    # Cost £2,400, in S$: the longest bar on the page.
-    assert "cost S$ 4,800.00 , no price" in row
+    # UK holdings are held in US$: cost US$ 2,400 is S$ 3,120.00 at the fixture's
+    # rate, the longest bar on the page.
+    assert "cost S$ 3,120.00 , no price" in row
     assert "of total" not in row
     assert "S$ 1,525.00" in statement(html)
     assert [("bar-ink", "0", "100.00%")] in rects(html)

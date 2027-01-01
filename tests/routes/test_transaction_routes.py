@@ -85,7 +85,7 @@ def test_add_buy_updates_position(
     page = auth_client.get("/transactions").text
     assert "Buy saved." in page
     assert "Undo" in page
-    assert "Buy 100 Orchid Bank at S$ 2.00" in visible_text(page)
+    assert "Buy 100 Orchid Bank S$ 205.00 at S$ 2.00" in visible_text(page)
 
 
 @pytest.mark.parametrize(
@@ -426,7 +426,8 @@ def test_list_filters_by_year_and_type(
     def listed(query: str) -> list[str]:
         html = auth_client.get(f"/transactions?{query}").text
         body = html.split('id="txn-list"')[1] if 'id="txn-list"' in html else ""
-        return re.findall(r"\d{1,2} [A-Z][a-z]{2} \d{4}", body.split("</ul>")[0])
+        shown = visible_text(body.split("</ul>")[0])
+        return re.findall(r"\d{1,2} [A-Z][a-z]{2} \d{4}", shown)
 
     assert listed("") == ["2 Jan 2024", "1 Jul 2023", "1 Jun 2023"]
     assert listed("year=2023") == ["1 Jul 2023", "1 Jun 2023"]
@@ -446,7 +447,7 @@ def test_list_is_paged(
         portfolio.txn(orchid, "Buy", "1", "1", day="2023-01-01")
     first = auth_client.get("/transactions").text
     assert "page=2" in first
-    assert "1 Jan 2023" in auth_client.get("/transactions?page=2").text
+    assert "1 Jan 2023" in visible_text(auth_client.get("/transactions?page=2").text)
 
 
 def test_new_form_preselects_the_instrument(
