@@ -165,7 +165,7 @@ def test_a_repeated_add_writes_once(
     )
     assert len(rows(portfolio)) == 1
     page = auth_client.get("/transactions").text
-    assert "Added Buy 100 Cobalt Cloud" in page
+    assert "Buy saved." in page
     undo(auth_client, page)
     assert rows(portfolio) == []
 
@@ -217,7 +217,7 @@ def test_a_repeated_edit_or_delete_is_not_an_error(
     response = auth_client.post(path, data=data, follow_redirects=True)
     assert response.status_code == 200
     assert CHANGED not in response.text
-    assert ("Saved Buy 150" if action == "edit" else "Deleted Buy 100") in response.text
+    assert ("Buy updated." if action == "edit" else "Buy deleted.") in response.text
     assert rows(portfolio) == after
 
 

@@ -1,148 +1,430 @@
 /*
- * Portfolio: the Finance_Track_Web look (Bootstrap 5.3, Inter + Space Grotesk)
- * with every asset served locally.
+ * Portfolio: the passbook. A dated ledger in ink on green paper
+ * (docs/superpowers/specs/2027-01-01-visual-direction.md). Bootstrap supplies
+ * the grid, the dropdown and the form reset; everything seen is set here.
+ * Every asset is served locally.
+ *
+ * In order: tokens, base, Bootstrap's variables, layout, components, pages.
  */
 
 @font-face {
-    font-family: "Inter";
+    font-family: "Archivo";
     font-style: normal;
-    font-weight: 400;
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
     font-display: swap;
-    src: url("../vendor/fonts/inter/inter-latin-400-normal.woff2") format("woff2");
+    src: url("../vendor/fonts/archivo/archivo-latin-wdth-normal.woff2") format("woff2");
 }
 
-@font-face {
-    font-family: "Inter";
-    font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-    src: url("../vendor/fonts/inter/inter-latin-500-normal.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: "Inter";
-    font-style: normal;
-    font-weight: 600;
-    font-display: swap;
-    src: url("../vendor/fonts/inter/inter-latin-600-normal.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: "Space Grotesk";
-    font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-    src: url("../vendor/fonts/space-grotesk/space-grotesk-latin-500-normal.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: "Space Grotesk";
-    font-style: normal;
-    font-weight: 600;
-    font-display: swap;
-    src: url("../vendor/fonts/space-grotesk/space-grotesk-latin-600-normal.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: "Space Grotesk";
-    font-style: normal;
-    font-weight: 700;
-    font-display: swap;
-    src: url("../vendor/fonts/space-grotesk/space-grotesk-latin-700-normal.woff2") format("woff2");
-}
+/* --- tokens ---------------------------------------------------------------- */
 
 :root,
 [data-bs-theme="light"] {
-    --ft-bg: #f6f7f9;
-    --ft-surface: #ffffff;
-    --ft-text: #0f172a;
-    --ft-muted: #5b6779;
-    --ft-border: #e5e7eb;
-    --ft-accent: #047857;
-    --ft-accent-hover: #065f46;
-    --ft-accent-rgb: 4, 120, 87;
-    --ft-accent-contrast: #ffffff;
-    --ft-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+    color-scheme: light;
+    --paper: #EEF3EC;
+    --sheet: #FFFFFF;
+    --ink: #16202E;
+    --ink-rgb: 22, 32, 46;
+    --ink-soft: #4A5768;
+    --rule: #C5D0C3;
+    --green-ink: #0B6B3A;
+    --red-ink: #C22F2F;
+    --ochre: #8A5A00;
 }
 
 [data-bs-theme="dark"] {
-    --ft-bg: #0b1120;
-    --ft-surface: #111827;
-    --ft-text: #e5e7eb;
-    --ft-muted: #94a3b8;
-    --ft-border: rgba(255, 255, 255, 0.08);
-    --ft-accent: #34d399;
-    --ft-accent-hover: #6ee7b7;
-    --ft-accent-rgb: 52, 211, 153;
-    --ft-accent-contrast: #062014;
-    --ft-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.4);
+    color-scheme: dark;
+    --paper: #14201B;
+    --sheet: #1B2A24;
+    --ink: #E9EFE9;
+    --ink-rgb: 233, 239, 233;
+    --ink-soft: #A9B8AE;
+    --rule: #2F4239;
+    --green-ink: #6FD39A;
+    --red-ink: #FF8A80;
+    --ochre: #E7B95A;
 }
 
-/* Bootstrap's own variables, pointed at the tokens above. */
-:root,
-[data-bs-theme="light"],
-[data-bs-theme="dark"] {
-    --bs-body-bg: var(--ft-bg);
-    --bs-body-color: var(--ft-text);
-    --bs-emphasis-color: var(--ft-text);
-    --bs-secondary-color: var(--ft-muted);
-    --bs-border-color: var(--ft-border);
-    --bs-border-radius: 10px;
-    --bs-primary: var(--ft-accent);
-    --bs-primary-rgb: var(--ft-accent-rgb);
-    --bs-success: var(--ft-accent);
-    --bs-success-rgb: var(--ft-accent-rgb);
-    --bs-link-color: var(--ft-accent);
-    --bs-link-color-rgb: var(--ft-accent-rgb);
-    --bs-link-hover-color: var(--ft-accent-hover);
-    --bs-body-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+:root {
+    --font: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --wide: 110%;
+    --narrow: 82%;
+    --text-small: 0.8125rem;
+    --text: 0.9375rem;
+    --text-large: 1.0625rem;
+    --head: 1.25rem;
+    --head-large: 1.625rem;
+    --head-largest: 2.25rem;
+    /* Space between a sheet's edge and its writing. */
+    --pad: 1rem;
+    /* The ledger's margin column, up to its ruled line. */
+    --margin: 3.75rem;
+    --gutter: 0.5rem;
+    /* The bottom bar, where there is one. */
+    --nav-height: calc(60px + env(safe-area-inset-bottom));
 }
+
+/* --- base ------------------------------------------------------------------ */
 
 body {
+    font-stretch: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
-h1, h2, h3, h4, h5, h6,
-.card-title,
-.navbar-brand {
-    font-family: "Space Grotesk", var(--bs-body-font-family);
-    letter-spacing: -0.015em;
-    font-weight: 600;
+h1,
+h2 {
+    margin: 0;
+    font-stretch: var(--wide);
+    font-weight: 650;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+h1 {
+    font-size: var(--head-large);
+}
+
+h2 {
+    margin-bottom: 0.625rem;
+    font-size: var(--text-large);
+}
+
+p {
+    margin: 0;
 }
 
 /* One focus ring for everything reached by keyboard. "!important" because
    Bootstrap takes the outline off buttons and fields with stronger selectors. */
 :focus-visible {
-    outline: 2px solid var(--ft-accent) !important;
+    outline: 2px solid var(--ink) !important;
     outline-offset: 2px;
 }
 
 /* While the day or month of a date is being typed, the field itself is not
    ":focus-visible". */
 input[type="date"]:focus-within {
-    outline: 2px solid var(--ft-accent) !important;
+    outline: 2px solid var(--ink) !important;
     outline-offset: 2px;
-}
-
-/* Whatever is tabbed to is scrolled clear of the header, and of the bottom bar
-   and the "+" button (WCAG 2.4.11, focus not obscured). */
-html:has(body.signed-in) {
-    scroll-padding-top: 5rem;
-    scroll-padding-bottom: 5.5rem;
-}
-
-@media (max-width: 767.98px) {
-    html:has(body.signed-in) {
-        scroll-padding-bottom: 9rem;
-    }
 }
 
 /* A radio drawn as a button: the ring goes round what is seen. */
 .btn-check:focus-visible + .btn {
-    outline: 2px solid var(--ft-accent) !important;
+    position: relative;
+    z-index: 1;
+    outline: 2px solid var(--ink) !important;
     outline-offset: 2px;
 }
+
+/* --- Bootstrap's variables, pointed at the tokens --------------------------- */
+
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+    --bs-body-bg: var(--paper);
+    --bs-body-color: var(--ink);
+    --bs-body-font-family: var(--font);
+    --bs-body-font-size: var(--text);
+    --bs-body-line-height: 1.45;
+    --bs-emphasis-color: var(--ink);
+    --bs-heading-color: var(--ink);
+    --bs-secondary-color: var(--ink-soft);
+    --bs-secondary-bg: var(--paper);
+    --bs-tertiary-bg: var(--paper);
+    --bs-border-color: var(--rule);
+    --bs-border-radius: 6px;
+    --bs-border-radius-sm: 4px;
+    --bs-border-radius-lg: 6px;
+    --bs-box-shadow: none;
+    --bs-box-shadow-sm: none;
+    --bs-box-shadow-lg: none;
+    --bs-primary: var(--ink);
+    --bs-primary-rgb: var(--ink-rgb);
+    --bs-success: var(--ink);
+    --bs-success-rgb: var(--ink-rgb);
+    --bs-link-color: var(--ink);
+    --bs-link-color-rgb: var(--ink-rgb);
+    --bs-link-hover-color: var(--ink);
+    --bs-link-hover-color-rgb: var(--ink-rgb);
+    --bs-focus-ring-color: transparent;
+    --bs-form-invalid-color: var(--red-ink);
+    --bs-form-invalid-border-color: var(--red-ink);
+    --bs-form-valid-color: var(--ink);
+    --bs-form-valid-border-color: var(--ink);
+}
+
+.btn {
+    --bs-btn-color: var(--ink);
+    --bs-btn-hover-color: var(--ink);
+    --bs-btn-active-color: var(--ink);
+    --bs-btn-disabled-color: var(--ink-soft);
+    --bs-btn-disabled-border-color: var(--rule);
+    --bs-btn-focus-box-shadow: none;
+    --bs-btn-box-shadow: none;
+    --bs-btn-active-shadow: none;
+    --bs-btn-font-size: var(--text);
+    --bs-btn-font-weight: 600;
+    --bs-btn-border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.btn-primary {
+    --bs-btn-color: var(--sheet);
+    --bs-btn-bg: var(--ink);
+    --bs-btn-border-color: var(--ink);
+    --bs-btn-hover-color: var(--sheet);
+    --bs-btn-hover-bg: var(--ink-soft);
+    --bs-btn-hover-border-color: var(--ink-soft);
+    --bs-btn-active-color: var(--sheet);
+    --bs-btn-active-bg: var(--ink-soft);
+    --bs-btn-active-border-color: var(--ink-soft);
+    --bs-btn-disabled-color: var(--sheet);
+    --bs-btn-disabled-bg: var(--ink-soft);
+    --bs-btn-disabled-border-color: var(--ink-soft);
+}
+
+.btn-secondary {
+    --bs-btn-color: var(--ink);
+    --bs-btn-bg: var(--sheet);
+    --bs-btn-border-color: var(--ink);
+    --bs-btn-hover-color: var(--ink);
+    --bs-btn-hover-bg: var(--paper);
+    --bs-btn-hover-border-color: var(--ink);
+    --bs-btn-active-color: var(--ink);
+    --bs-btn-active-bg: var(--paper);
+    --bs-btn-active-border-color: var(--ink);
+}
+
+/* A button that is only its words, until pointed at. */
+.btn-quiet {
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-bg: transparent;
+    --bs-btn-hover-border-color: var(--ink);
+    --bs-btn-active-bg: transparent;
+    --bs-btn-active-border-color: var(--ink);
+}
+
+.btn-danger {
+    --bs-btn-color: var(--red-ink);
+    --bs-btn-bg: var(--sheet);
+    --bs-btn-border-color: var(--red-ink);
+    --bs-btn-hover-color: var(--sheet);
+    --bs-btn-hover-bg: var(--red-ink);
+    --bs-btn-hover-border-color: var(--red-ink);
+    --bs-btn-active-color: var(--sheet);
+    --bs-btn-active-bg: var(--red-ink);
+    --bs-btn-active-border-color: var(--red-ink);
+}
+
+.form-control,
+.form-select {
+    min-height: 44px;
+    border: 1px solid var(--ink-soft);
+    border-radius: 4px;
+    background-color: var(--sheet);
+    font-size: var(--text-large);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--ink);
+    background-color: var(--sheet);
+    box-shadow: none;
+}
+
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus {
+    box-shadow: none;
+}
+
+.form-control::placeholder {
+    color: var(--ink-soft);
+}
+
+.form-label,
+legend {
+    float: none;
+    margin-bottom: 0.25rem;
+    font-size: var(--text);
+    font-weight: 600;
+}
+
+.form-text {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.dropdown-menu {
+    --bs-dropdown-bg: var(--sheet);
+    --bs-dropdown-color: var(--ink);
+    --bs-dropdown-border-color: var(--ink);
+    --bs-dropdown-border-radius: 4px;
+    --bs-dropdown-inner-border-radius: 3px;
+    --bs-dropdown-font-size: var(--text);
+    --bs-dropdown-link-color: var(--ink);
+    --bs-dropdown-link-hover-color: var(--ink);
+    --bs-dropdown-link-hover-bg: var(--paper);
+    --bs-dropdown-link-active-color: var(--sheet);
+    --bs-dropdown-link-active-bg: var(--ink);
+    --bs-dropdown-box-shadow: none;
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+/* --- layout ---------------------------------------------------------------- */
+
+/* Against the left, not centred: a ledger begins at its left edge. */
+.page {
+    max-width: calc(65rem + 2 * var(--gutter));
+    padding-inline: var(--gutter);
+}
+
+main.page {
+    padding-block: 0.75rem 1.5rem;
+}
+
+.masthead {
+    border-bottom: 1px solid var(--rule);
+}
+
+.masthead-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.5rem;
+}
+
+.masthead-tools {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: auto;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-left: 0.5rem;
+    font-size: var(--head);
+    font-stretch: 118%;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+.sheet {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background-color: var(--sheet);
+}
+
+/* Whatever follows a part of a sheet is ruled off from it. */
+.sheet > .part ~ :not(input),
+.sheet > .disclosure ~ * {
+    border-top: 1px solid var(--rule);
+}
+
+.part {
+    padding: var(--pad);
+}
+
+.part-head {
+    padding-bottom: 0.5rem;
+}
+
+.part > h1 ~ p,
+.part > h1 ~ .btn {
+    margin-top: 0.75rem;
+}
+
+.sheet-columns > section {
+    border-top: 1px solid var(--rule);
+}
+
+.sheet-columns > div > * + * {
+    border-top: 1px solid var(--rule);
+}
+
+.sheet-small {
+    max-width: 24rem;
+    margin-top: 1.5rem;
+}
+
+.sheet-small .flash {
+    margin: 0.75rem 0 0;
+}
+
+.page-head {
+    margin: 0.25rem 0 0.75rem;
+    padding-left: 0.5rem;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.25rem calc(var(--pad) - 0.75rem);
+}
+
+@media (min-width: 768px) {
+    :root {
+        --pad: 1.5rem;
+        --margin: 5.5rem;
+        --gutter: clamp(1.5rem, 5vw, 4rem);
+    }
+
+    main.page {
+        padding-top: 1.5rem;
+    }
+
+    .brand {
+        margin-right: 1rem;
+        padding-left: 0;
+    }
+
+    .page-head {
+        padding-left: 0;
+    }
+}
+
+@media (min-width: 992px) {
+    :root {
+        --pad: 2rem;
+        --margin: 8.5rem;
+    }
+
+    .sheet-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        /* An instrument's margin holds only a type mark. */
+        --margin: 5rem;
+    }
+
+    .sheet-columns > section {
+        border-top: 0;
+        border-left: 1px solid var(--rule);
+    }
+}
+
+/* --- components: navigation ------------------------------------------------ */
 
 /* Off screen until it is tabbed to. */
 .skip-link {
@@ -154,9 +436,9 @@ html:has(body.signed-in) {
     align-items: center;
     min-height: 44px;
     padding: 0 1rem;
-    border: 1px solid var(--ft-border);
-    border-radius: 8px;
-    background-color: var(--ft-surface);
+    border: 1px solid var(--ink);
+    border-radius: 6px;
+    background-color: var(--sheet);
     transform: translateY(-200%);
 }
 
@@ -164,47 +446,51 @@ html:has(body.signed-in) {
     transform: none;
 }
 
-/* Room for the bottom bar and the floating button. */
-body.signed-in main {
-    padding-bottom: 9rem !important;
-}
-
-.app-header {
-    background-color: var(--ft-surface);
-    border-bottom: 1px solid var(--ft-border);
-    box-shadow: var(--ft-shadow);
-    padding: 0.4rem 0;
-}
-
-.app-header .navbar-brand {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--ft-text);
-}
-
-/* One row: the full-width links below would otherwise wrap "More". */
 .app-nav {
     flex-wrap: nowrap;
+}
+
+/* The current page: an ink bar above its label, and heavier writing. */
+.app-nav .nav-item {
+    position: relative;
+}
+
+.app-nav .nav-item:has(> .active)::before {
+    position: absolute;
+    top: 0;
+    right: 0.75rem;
+    left: 0.75rem;
+    height: 3px;
+    background-color: var(--ink);
+    content: "";
 }
 
 .app-nav .nav-link {
     display: flex;
     align-items: center;
     justify-content: center;
+    min-width: 44px;
     min-height: 44px;
-    width: 100%;
-    padding: 0.4rem 0.6rem;
+    padding: 0.25rem 0.6rem;
     border: 0;
-    border-radius: 8px;
     background: none;
-    color: var(--ft-muted);
+    color: var(--ink-soft);
     font-weight: 500;
 }
 
 .app-nav .nav-link.active {
-    color: var(--ft-accent);
-    background-color: rgba(var(--ft-accent-rgb), 0.1);
+    color: var(--ink);
+    font-weight: 750;
+}
+
+/* On a desktop the bar stands on the masthead's rule, under its label. */
+.top-nav .nav-item:has(> .active)::before {
+    top: auto;
+    bottom: -0.4375rem;
+}
+
+.masthead .btn {
+    white-space: nowrap;
 }
 
 .app-nav .dropdown-menu-end {
@@ -212,8 +498,10 @@ body.signed-in main {
     left: auto;
 }
 
-.dropdown-item {
-    min-height: 44px;
+.moon {
+    width: 1.125rem;
+    height: 1.125rem;
+    fill: currentColor;
 }
 
 .bottom-nav {
@@ -222,73 +510,984 @@ body.signed-in main {
     right: 0;
     bottom: 0;
     left: 0;
-    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
-    background-color: var(--ft-surface);
-    border-top: 1px solid var(--ft-border);
+    height: var(--nav-height);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--rule);
+    background-color: var(--sheet);
 }
 
-/* Four equal columns, however long each label is. */
+/* Five equal columns, however long each label is. */
 .bottom-nav .nav-item {
     flex: 1 1 0;
     min-width: 0;
 }
 
 .bottom-nav .nav-link {
-    padding-right: 0.125rem;
-    padding-left: 0.125rem;
-    font-size: 0.8125rem;
+    width: 100%;
+    height: 59px;
+    padding-inline: 0.125rem;
+    font-size: var(--text-small);
+    /* Condensed, so that "Transactions" has air on both sides at 360 px. */
+    font-stretch: 88%;
     white-space: nowrap;
 }
 
-#add-transaction {
-    position: fixed;
-    z-index: 1029;
-    right: 1rem;
-    bottom: 5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    font-size: 1.75rem;
-    box-shadow: var(--ft-shadow);
+.bottom-nav .dropdown-toggle::after {
+    display: none;
 }
 
-@media (min-width: 768px) {
-    #add-transaction {
-        bottom: 1.5rem;
+.bottom-nav .nav-link.nav-add {
+    width: calc(100% - 0.75rem);
+    height: 44px;
+    margin: 8px auto 0;
+    border-radius: 6px;
+    background-color: var(--ink);
+    color: var(--sheet);
+    font-size: var(--text);
+    font-weight: 700;
+}
+
+@media (max-width: 767.98px) {
+    body.signed-in main.page {
+        padding-bottom: calc(var(--nav-height) + 0.75rem);
+    }
+
+    /* Whatever is tabbed to is scrolled clear of the bottom bar (WCAG 2.4.11,
+       focus not obscured). */
+    html:has(body.signed-in) {
+        scroll-padding-bottom: calc(var(--nav-height) + 1rem);
     }
 }
 
-.card {
-    background-color: var(--ft-surface);
-    border-radius: 14px;
-    box-shadow: var(--ft-shadow);
+/* --- components: writing --------------------------------------------------- */
+
+/* Figures: narrower, and all of one width, so that long amounts fit and
+   columns line up. */
+.lines dd,
+.row-figure,
+.row-sub,
+.row-end,
+.row-detail,
+.market-value,
+.market-change,
+.market-note,
+.margin,
+.ledger-table td,
+.preview,
+.preview-table,
+.footnote {
+    font-stretch: var(--narrow);
+    font-variant-numeric: tabular-nums;
 }
 
-.btn,
-.form-control,
-.form-select {
-    min-height: 44px;
+.amount,
+.figure-pct {
+    white-space: nowrap;
 }
 
-.btn {
-    min-width: 44px;
+/* The "Hide" toggle: the figure goes altogether, so its length says nothing. */
+.amounts-hidden .amount-value {
+    display: none;
+}
+
+.amounts-hidden .amount::after {
+    content: "•••";
+}
+
+/* A typed amount is masked too, except while it is being typed. */
+.amounts-hidden .amount-input:not(:focus) {
+    -webkit-text-security: disc;
+}
+
+/* What the user typed may have no spaces: break it rather than the page. */
+.aside,
+.flash,
+.row-name,
+.row-detail,
+.entry,
+.note,
+.cell-sub,
+.name-link,
+.fixed-field,
+.typeahead-list li {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Green for a gain and red for a loss. Each also says which in words, or with
+   an arrow and a sign. Green is used for nothing else. */
+.gain {
+    color: var(--green-ink);
+}
+
+.loss {
+    color: var(--red-ink);
+}
+
+.figure-change {
     font-weight: 600;
 }
 
-.btn-success,
-.btn-primary {
-    --bs-btn-color: var(--ft-accent-contrast);
-    --bs-btn-bg: var(--ft-accent);
-    --bs-btn-border-color: var(--ft-accent);
-    --bs-btn-hover-color: var(--ft-accent-contrast);
-    --bs-btn-hover-bg: var(--ft-accent-hover);
-    --bs-btn-hover-border-color: var(--ft-accent-hover);
-    --bs-btn-active-color: var(--ft-accent-contrast);
-    --bs-btn-active-bg: var(--ft-accent-hover);
-    --bs-btn-active-border-color: var(--ft-accent-hover);
+.statement {
+    max-width: 26em;
+    font-size: var(--head-large);
+    font-stretch: 104%;
+    line-height: 1.15;
+    text-wrap: pretty;
+}
+
+.statement strong {
+    font-weight: 750;
+}
+
+.statement + .btn {
+    margin-top: 1rem;
+}
+
+@media (min-width: 992px) {
+    .statement {
+        font-size: var(--head-largest);
+    }
+}
+
+.aside,
+.soft,
+.footnote {
+    color: var(--ink-soft);
+}
+
+.aside {
+    margin-top: 0.5rem;
+}
+
+.warning,
+.warnings {
+    color: var(--ochre);
+}
+
+.warning {
+    margin-top: 0.5rem;
+}
+
+.footnote {
+    margin-top: 0.75rem;
+    font-size: var(--text-small);
+}
+
+.tag {
+    display: inline-block;
+    padding: 0 0.3rem;
+    border: 1px solid var(--ochre);
+    border-radius: 2px;
+    color: var(--ochre);
+    font-size: var(--text-small);
+    font-stretch: var(--narrow);
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+/* Label on the left, figure on the right, a ruled line under each. */
+.lines {
+    max-width: 34rem;
+    margin: 0;
+}
+
+.lines > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.lines > div:first-child {
+    padding-top: 0;
+}
+
+.lines > div:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.lines dt {
+    color: var(--ink-soft);
+    font-weight: 400;
+}
+
+.lines dd {
+    margin: 0 0 0 auto;
+    font-size: var(--text-large);
+    font-weight: 500;
+    text-align: right;
+}
+
+.lines .line-lead dt {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.lines .line-lead dd {
+    font-size: var(--head-large);
+    font-weight: 650;
+}
+
+.dt-note {
+    display: block;
+    font-size: var(--text-small);
+}
+
+.flash {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    max-width: 65rem;
+    margin-bottom: 0.75rem;
+    padding: 0.5rem var(--pad);
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    background-color: var(--sheet);
+    font-weight: 600;
+}
+
+.flash-error {
+    border-color: var(--red-ink);
+    color: var(--red-ink);
+}
+
+.back-link,
+.name-link,
+.sort-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+.back-link {
+    margin-left: 0.5rem;
+    font-weight: 500;
+}
+
+.disclosure summary {
+    min-height: 44px;
+    padding: 0.7rem var(--pad);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.disclosure-body {
+    padding: 0 var(--pad) var(--pad);
+}
+
+/* --- components: the bars -------------------------------------------------- */
+
+.svg-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+
+.bar {
+    display: block;
+}
+
+.bar-drawing {
+    display: block;
+    width: 100%;
+    height: 14px;
+    overflow: visible;
+}
+
+.bar-ink {
+    fill: var(--ink);
+}
+
+.bar-gain {
+    fill: var(--green-ink);
+}
+
+.bar-loss {
+    stroke: var(--red-ink);
+    stroke-width: 1px;
+}
+
+.hatch-line {
+    stroke: var(--red-ink);
+    stroke-width: 2px;
+}
+
+.bar-marker {
+    stroke: var(--ink);
+    stroke-width: 2px;
+}
+
+/* Once, as the page opens, the bars are drawn from the left. */
+@media (prefers-reduced-motion: no-preference) {
+    .bar-grow {
+        transform-origin: 0 0;
+        animation: bar-grow 600ms ease-out both;
+    }
+}
+
+@keyframes bar-grow {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+/* --- components: ledger rows ----------------------------------------------- */
+
+.ledger,
+.market-list,
+.holding-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ledger > li + li,
+.market-list > li + li,
+.holding-list > li + li {
+    border-top: 1px solid var(--rule);
+}
+
+.ledger-row,
+.market-row,
+.holding-row {
+    display: grid;
+    align-items: baseline;
+    min-height: 44px;
+    text-decoration: none;
+}
+
+.ledger-row:hover .entry,
+.market-row:hover .margin,
+.holding-row:hover .row-name {
+    text-decoration: underline;
+}
+
+/* The margin's ruled line runs the whole height of the row. */
+.ledger-row,
+.market-row {
+    position: relative;
+}
+
+.ledger-row::after,
+.market-row::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--margin) - 1px);
+    border-left: 1px solid var(--rule);
+    content: "";
+}
+
+.margin {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    padding-left: var(--pad);
+    padding-right: 0.35rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.ledger-row {
+    grid-template-columns: var(--margin) minmax(0, 1fr) auto;
+    padding: 0.625rem 0;
+}
+
+.entry {
+    grid-column: 2;
+    padding-left: 0.75rem;
+}
+
+.ledger-row .row-figure {
+    grid-column: 3;
+    padding: 0 var(--pad) 0 0.75rem;
+}
+
+.ledger-row .row-detail {
+    grid-column: 2 / -1;
+    padding: 0 var(--pad) 0 0.75rem;
+}
+
+.row-name {
+    font-weight: 600;
+}
+
+.row-figure {
+    font-size: var(--text-large);
+    font-weight: 500;
+    text-align: right;
+}
+
+.row-sub,
+.row-detail {
+    color: var(--ink-soft);
+}
+
+.row-end {
+    text-align: right;
+}
+
+.row-detail {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1rem;
+}
+
+/* --- pages: summary -------------------------------------------------------- */
+
+.bar-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    margin-left: calc(var(--margin) - 1px);
+    padding: 0.75rem var(--pad) 0 0.75rem;
+    border-left: 1px solid var(--rule);
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.key-swatch {
+    width: 1rem;
+    height: 0.6rem;
+}
+
+/* The cost marker, as it stands in the bars. */
+.key-marker {
+    width: 2px;
+    height: 0.9rem;
+    align-self: center;
+    background-color: var(--ink);
+}
+
+/* One set of columns for every market, so that the bars share a scale. */
+.market-list {
+    display: grid;
+    grid-template-columns: var(--margin) minmax(0, 1fr) auto;
+}
+
+.market-list > li,
+.market-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+}
+
+.market-row {
+    align-items: center;
+    padding: 0.75rem 0;
+}
+
+.market-row .margin {
+    color: var(--ink);
+    font-size: var(--text);
+    font-weight: 700;
+}
+
+.market-bar {
+    grid-column: 2;
+    grid-row: 1;
+    padding-left: 0.75rem;
+}
+
+.market-bar .bar-drawing {
+    height: 22px;
+}
+
+.market-missing {
+    grid-column: 2 / -1;
+    color: var(--ochre);
+}
+
+.market-value {
+    grid-column: 3;
+    grid-row: 1;
+    padding: 0 var(--pad) 0 0.75rem;
+    font-size: var(--text-large);
+    font-weight: 600;
+    text-align: right;
+}
+
+.market-note {
+    align-self: start;
+    grid-column: 2;
+    grid-row: 2;
+    padding-left: 0.75rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.market-change {
+    align-self: start;
+    grid-column: 3;
+    grid-row: 2;
+    padding-right: var(--pad);
+    text-align: right;
+}
+
+@media (min-width: 992px) {
+    .market-bar .bar-drawing {
+        height: 28px;
+    }
+}
+
+/* --- pages: holdings ------------------------------------------------------- */
+
+.market-tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.market-tabs a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 3.75rem;
+    min-height: 44px;
+    border-top: 3px solid transparent;
+    color: var(--ink-soft);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.market-tabs a.active {
+    border-top-color: var(--ink);
+    color: var(--ink);
+    font-weight: 750;
+}
+
+.holding-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    padding: 0.75rem var(--pad);
+}
+
+.row-bar {
+    grid-column: 1 / -1;
+    margin-top: 0.35rem;
+}
+
+.holding-row .row-name {
+    grid-column: 1;
+}
+
+.holding-row .row-figure {
+    grid-column: 2;
+}
+
+.holding-row .row-sub {
+    grid-column: 1;
+}
+
+.holding-row .row-end {
+    grid-column: 2;
+}
+
+.ledger-table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--ink);
+    --bs-table-border-color: var(--rule);
+    margin: 0;
+}
+
+.ledger-table > :not(caption) > * > * {
+    padding: 0.5rem;
+    box-shadow: none;
+}
+
+.ledger-table > :not(caption) > * > :first-child {
+    padding-left: var(--pad);
+}
+
+.ledger-table > :not(caption) > * > :last-child {
+    padding-right: var(--pad);
+}
+
+.ledger-table > thead th {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    font-weight: 500;
+    vertical-align: middle;
+}
+
+.ledger-table > tbody > tr > * {
+    vertical-align: middle;
+}
+
+.ledger-table > tbody > tr:last-child > * {
+    border-bottom: 0;
+}
+
+.ledger-table tbody th {
+    width: 24%;
+    font-weight: 600;
+}
+
+.ledger-table .num {
+    text-align: right;
+}
+
+.ledger-table .figure-pct,
+.ledger-table .cell-sub {
+    display: block;
+}
+
+.ledger-table .bar-cell {
+    width: 16%;
+    min-width: 7rem;
+}
+
+.cell-sub {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.sort-link {
+    min-width: 44px;
+    gap: 0.2rem;
+    color: var(--ink-soft);
+    text-decoration: none;
+}
+
+.ledger-table .num .sort-link {
+    justify-content: flex-end;
+}
+
+.name-link {
+    margin-right: 0.35rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.name-link:hover {
+    text-decoration: underline;
+}
+
+/* --- pages: the contract note ---------------------------------------------- */
+
+.txn-form,
+.sheet-note {
+    max-width: 58rem;
+}
+
+.note-head {
+    padding-bottom: 0.75rem;
+}
+
+.note-columns {
+    border-top: 1px solid var(--rule);
+}
+
+.note-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.note-fields .flash {
+    margin: 0;
+}
+
+.type-picker {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.type-picker .btn {
+    --bs-btn-border-color: var(--ink);
+    --bs-btn-hover-border-color: var(--ink);
+    --bs-btn-hover-bg: var(--paper);
+    min-height: 48px;
+    margin: 0 0 0 -1px;
+    border-radius: 0;
+}
+
+.type-picker .btn:first-of-type {
+    margin-left: 0;
+    border-radius: 6px 0 0 6px;
+}
+
+.type-picker .btn:last-of-type {
+    border-radius: 0 6px 6px 0;
+}
+
+.type-picker .btn-check:checked + .btn {
+    border-color: var(--ink);
+    background-color: var(--ink);
+    color: var(--sheet);
+}
+
+/* Each type shows only its own fields and words, with or without script. */
+.txn-form:has(#type-Buy:checked) [data-for]:not([data-for~="Buy"]),
+.txn-form:has(#type-Sell:checked) [data-for]:not([data-for~="Sell"]),
+.txn-form:has(#type-Div:checked) [data-for]:not([data-for~="Div"]),
+.txn-form:has(#type-Split:checked) [data-for]:not([data-for~="Split"]) {
+    display: none !important;
+}
+
+.txn-form:not(:has(#instrument_id option[value="new"]:checked)) .new-instrument {
+    display: none;
+}
+
+.fixed-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.5rem;
+}
+
+.units-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.units-row .btn {
+    flex: none;
+}
+
+.typeahead {
+    position: relative;
+}
+
+.typeahead-list {
+    position: absolute;
+    z-index: 1040;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    left: 0;
+    max-height: 18rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    background-color: var(--sheet);
+    list-style: none;
+}
+
+.typeahead-list li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+}
+
+.typeahead-list li + li {
+    border-top: 1px solid var(--rule);
+}
+
+.typeahead-list li:hover,
+.typeahead-list li[aria-selected="true"] {
+    background-color: var(--paper);
+}
+
+.typeahead-list small {
+    color: var(--ink-soft);
+}
+
+.form-side {
+    padding: var(--pad);
+}
+
+.btn-save {
+    width: 100%;
+    min-height: 48px;
+}
+
+.preview {
+    margin-bottom: 0.75rem;
+}
+
+.preview-title {
+    font-stretch: var(--wide);
+}
+
+/* The effect as a two-line entry, with its own margin: "Now" and "After". */
+.preview-line {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    font-size: var(--text-large);
+}
+
+.preview-line > * {
+    padding-block: 0.2rem;
+}
+
+.preview-line > :last-child {
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--rule);
+}
+
+.preview-when {
+    color: var(--ink-soft);
+}
+
+.preview-money {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 1rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--rule);
+    font-size: var(--text-large);
+    font-weight: 600;
+}
+
+.preview-entry + .preview-money {
+    margin-top: 0.35rem;
+}
+
+/* A gain or loss is never its colour alone. */
+.preview-way.gain::before {
+    content: "▲ " / "";
+}
+
+.preview-way.loss::before {
+    content: "▼ " / "";
+}
+
+.preview-error {
+    margin-bottom: 0.5rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--red-ink);
+    border-radius: 4px;
+    color: var(--red-ink);
+    font-weight: 500;
+}
+
+.preview-table {
+    width: 100%;
+    margin: 0.5rem 0 1rem;
+}
+
+.preview-table th,
+.preview-table td {
+    padding: 0.4rem 0 0.4rem 0.75rem;
+    border-bottom: 1px solid var(--rule);
+    text-align: right;
+}
+
+.preview-table thead th,
+.preview-table tbody th {
+    color: var(--ink-soft);
+    font-weight: 400;
+}
+
+.preview-table tbody th {
+    padding-left: 0;
+    text-align: left;
+}
+
+@media (min-width: 992px) {
+    .note-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+
+    .form-column {
+        border-left: 1px solid var(--rule);
+    }
+
+    .form-side {
+        position: sticky;
+        top: 0;
+    }
+}
+
+/* Below that the form is one column: the effect and the save button stay just
+   above the bottom bar while the fields are typed in, drawn small. */
+@media (max-width: 991.98px) {
+    /* A field scrolled to must not end up under the panel. */
+    html:has(#txn-form) {
+        scroll-padding-bottom: 19rem;
+    }
+
+    .form-column {
+        position: sticky;
+        z-index: 1020;
+        bottom: var(--nav-height);
+        border-top: 1px solid var(--ink);
+        border-radius: 0 0 4px 4px;
+        background-color: var(--sheet);
+    }
+
+    .form-side {
+        padding-block: 0.5rem;
+    }
+
+    .preview {
+        margin-bottom: 0.5rem;
+    }
+
+    .preview-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .preview-hint {
+        font-size: var(--text-small);
+    }
+
+    .preview-line,
+    .preview-money {
+        font-size: var(--text);
+    }
+
+    .preview-line > * {
+        padding-block: 0.05rem;
+    }
+
+    .preview-error {
+        margin-bottom: 0.25rem;
+        padding-block: 0.25rem;
+        font-size: var(--text-small);
+    }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+    :root {
+        --nav-height: 0px;
+    }
+}
+
+/* Too short a screen to give up part of it (a phone on its side). */
+@media (max-width: 991.98px) and (max-height: 500px) {
+    .form-column {
+        position: static;
+    }
+
+    html:has(#txn-form) {
+        scroll-padding-bottom: 0;
+    }
+}
+
+/* --- pages: login ---------------------------------------------------------- */
+
+.wordmark {
+    font-size: var(--head-largest);
+    font-stretch: 118%;
+    font-weight: 750;
 }
 
 /* ----------------------------------------------------------------------------
@@ -358,6 +1557,14 @@ body.signed-in main {
     --bs-form-select-bg-icon: url("/static/icons/ui/invalid.svg");
 }
 
+[data-bs-theme=dark] .form-control.is-invalid {
+    background-image: url("/static/icons/ui/invalid-dark.svg");
+}
+
+[data-bs-theme=dark] .form-select.is-invalid {
+    --bs-form-select-bg-icon: url("/static/icons/ui/invalid-dark.svg");
+}
+
 .navbar {
     --bs-navbar-toggler-icon-bg: url("/static/icons/ui/menu.svg");
 }
@@ -391,777 +1598,4 @@ body.signed-in main {
 
 .carousel-control-next-icon {
     background-image: url("/static/icons/ui/chevron-right.svg");
-}
-
-/* ----------------------------------------------------------------------------
- * Figures
- * ------------------------------------------------------------------------- */
-:root,
-[data-bs-theme="light"] {
-    --ft-gain: #047857;
-    --ft-loss: #b91c1c;
-    --ft-warn: #92400e;
-    --ft-warn-bg: #fef3c7;
-    --series-1: #047857;
-    --series-2: #2563eb;
-    --series-3: #d97706;
-    --series-4: #7c3aed;
-}
-
-[data-bs-theme="dark"] {
-    --ft-gain: #34d399;
-    --ft-loss: #f87171;
-    --ft-warn: #fcd34d;
-    --ft-warn-bg: rgba(251, 191, 36, 0.14);
-    --series-1: #34d399;
-    --series-2: #60a5fa;
-    --series-3: #fbbf24;
-    --series-4: #a78bfa;
-}
-
-.card-body {
-    padding: 1.25rem;
-}
-
-@media (min-width: 768px) {
-    .card-body {
-        padding: 1.5rem;
-    }
-}
-
-.card-title {
-    margin-bottom: 0.75rem;
-    font-size: 1.05rem;
-}
-
-.metric-label {
-    margin-bottom: 0.25rem;
-    color: var(--ft-muted);
-    font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-}
-
-.metric-value {
-    margin-bottom: 0.25rem;
-    font-family: "Space Grotesk", var(--bs-body-font-family);
-    font-size: clamp(1.9rem, 9vw, 2.75rem);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-}
-
-.metric-change {
-    margin-bottom: 0.25rem;
-    font-size: 1.05rem;
-}
-
-.metric-value,
-.metric-change,
-.stat-list dd,
-.row-list,
-.holding-cards,
-.holdings-table,
-.footnote,
-.notice {
-    font-variant-numeric: tabular-nums;
-}
-
-.amount,
-.figure-pct {
-    white-space: nowrap;
-}
-
-/* The "Hide" toggle: the figure goes altogether, so its length says nothing. */
-.amounts-hidden .amount-value {
-    display: none;
-}
-
-.amounts-hidden .amount::after {
-    content: "•••";
-}
-
-/* A typed amount is masked too, except while it is being typed. */
-.amounts-hidden .amount-input:not(:focus) {
-    -webkit-text-security: disc;
-}
-
-/* What the user typed may have no spaces: break it rather than the page. */
-.page-head p,
-.row-name,
-.row-detail,
-.cell-sub,
-.name-link,
-.fixed-field,
-.typeahead-list li {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.figure-change {
-    font-weight: 600;
-}
-
-.figure-change.gain {
-    color: var(--ft-gain);
-}
-
-.figure-change.loss {
-    color: var(--ft-loss);
-}
-
-.tag {
-    display: inline-block;
-    padding: 0.05rem 0.45rem;
-    border: 1px solid var(--ft-border);
-    border-radius: 999px;
-    color: var(--ft-muted);
-    font-family: var(--bs-body-font-family);
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    line-height: 1.5;
-    vertical-align: 0.08em;
-    white-space: nowrap;
-}
-
-.tag-warn {
-    border-color: transparent;
-    color: var(--ft-warn);
-    background-color: var(--ft-warn-bg);
-}
-
-.tag-type {
-    min-width: 3.2rem;
-    text-align: center;
-}
-
-.notice {
-    margin: 0.75rem 0 0;
-    padding: 0.5rem 0.75rem;
-    border-radius: 8px;
-    color: var(--ft-warn);
-    background-color: var(--ft-warn-bg);
-    font-size: 0.875rem;
-}
-
-.footnote {
-    margin: 0.75rem 0 0;
-    color: var(--ft-muted);
-    font-size: 0.8125rem;
-}
-
-/* Label on the left, figure on the right. */
-.stat-list {
-    margin: 0;
-}
-
-.stat-list > div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
-    padding: 0.6rem 0;
-    border-bottom: 1px solid var(--ft-border);
-}
-
-.stat-list > div:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
-}
-
-.stat-list dt {
-    color: var(--ft-muted);
-    font-weight: 400;
-}
-
-.stat-list dd {
-    margin: 0 0 0 auto;
-    font-weight: 600;
-    text-align: right;
-}
-
-.stat-rule {
-    margin-top: 1rem;
-    border-top: 1px solid var(--ft-border);
-}
-
-.dt-note {
-    display: block;
-    font-size: 0.8125rem;
-}
-
-/* ----------------------------------------------------------------------------
- * Lists: name and figure, then the supporting detail underneath
- * ------------------------------------------------------------------------- */
-.row-list,
-.holding-cards {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.row-list > li {
-    border-top: 1px solid var(--ft-border);
-}
-
-.row-link,
-.txn-row {
-    display: grid;
-    /* Three columns, so that a long gain underneath does not squeeze the name. */
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-        "main main figure"
-        "sub end end"
-        "detail detail detail";
-    align-items: baseline;
-    gap: 0.2rem 0.75rem;
-    min-height: 44px;
-}
-
-.row-link {
-    color: inherit;
-    text-decoration: none;
-}
-
-.row-link:hover .row-name {
-    color: var(--ft-accent);
-}
-
-.row-list .row-link,
-.row-list .txn-row {
-    padding: 0.8rem 0;
-}
-
-.row-main {
-    grid-area: main;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.row-name {
-    font-weight: 600;
-}
-
-.row-figure {
-    grid-area: figure;
-    font-size: 1.05rem;
-    font-weight: 600;
-    text-align: right;
-}
-
-.row-sub,
-.row-detail {
-    color: var(--ft-muted);
-    font-size: 0.875rem;
-}
-
-.row-sub {
-    grid-area: sub;
-}
-
-.row-end {
-    grid-area: end;
-    text-align: right;
-}
-
-.row-detail {
-    display: flex;
-    grid-area: detail;
-    flex-wrap: wrap;
-    gap: 0.1rem 1rem;
-}
-
-.holding-cards {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.holding-cards .row-link {
-    padding: 1rem;
-}
-
-/* A phone: the "+" is small, just above the bottom bar, in a strip at the right
-   edge that no column of figures reaches into. */
-@media (max-width: 767.98px) {
-    #add-transaction {
-        right: 0.25rem;
-        bottom: calc(53px + env(safe-area-inset-bottom) + 0.5rem);
-        width: 48px;
-        height: 48px;
-        font-size: 1.5rem;
-    }
-
-    .row-list .row-link,
-    .row-list .txn-row,
-    .stat-list {
-        padding-right: 1.75rem;
-    }
-
-    .holding-cards .row-link {
-        padding-right: 3rem;
-    }
-}
-
-.swatch {
-    display: inline-block;
-    width: 0.7rem;
-    height: 0.7rem;
-    margin-right: 0.5rem;
-    border-radius: 3px;
-}
-
-.series-1 {
-    background-color: var(--series-1);
-}
-
-.series-2 {
-    background-color: var(--series-2);
-}
-
-.series-3 {
-    background-color: var(--series-3);
-}
-
-.series-4 {
-    background-color: var(--series-4);
-}
-
-.chart-ring {
-    position: relative;
-    height: 13rem;
-}
-
-/* The ring's key: which colour is which market, and its share. */
-.chart-legend {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.4rem 1.25rem;
-    margin: 0.75rem 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.chart-legend .swatch {
-    margin-right: 0.35rem;
-}
-
-.chart-share {
-    margin-left: 0.25rem;
-    font-weight: 600;
-}
-
-.empty-state {
-    max-width: 30rem;
-    margin: 2rem auto;
-    text-align: center;
-}
-
-/* ----------------------------------------------------------------------------
- * Holdings and instrument pages
- * ------------------------------------------------------------------------- */
-.page-head {
-    margin: 0.5rem 0 1rem;
-}
-
-.page-head h1 {
-    margin-bottom: 0.15rem;
-    font-size: 1.6rem;
-    overflow-wrap: anywhere;
-}
-
-.page-head p {
-    margin: 0;
-    color: var(--ft-muted);
-}
-
-.market-tabs {
-    display: flex;
-    gap: 0.25rem;
-    margin: 0 0 1rem;
-    padding: 0.25rem;
-    border: 1px solid var(--ft-border);
-    border-radius: 12px;
-    background-color: var(--ft-surface);
-    list-style: none;
-}
-
-.market-tabs li {
-    flex: 1 1 0;
-}
-
-.market-tabs a {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    border-radius: 8px;
-    color: var(--ft-muted);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.market-tabs a.active {
-    color: var(--ft-accent);
-    background-color: rgba(var(--ft-accent-rgb), 0.12);
-}
-
-@media (min-width: 768px) {
-    .market-tabs {
-        max-width: 24rem;
-    }
-}
-
-.list-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-}
-
-/* A link styled as a button does not centre its text by itself. */
-a.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.btn-outline-secondary {
-    --bs-btn-color: var(--ft-muted);
-    --bs-btn-border-color: var(--ft-border);
-    --bs-btn-bg: var(--ft-surface);
-    --bs-btn-hover-color: var(--ft-text);
-    --bs-btn-hover-bg: var(--ft-surface);
-    --bs-btn-hover-border-color: var(--ft-muted);
-    --bs-btn-active-color: var(--ft-text);
-    --bs-btn-active-bg: var(--ft-surface);
-    --bs-btn-active-border-color: var(--ft-muted);
-}
-
-.dropdown-item {
-    display: flex;
-    align-items: center;
-}
-
-.holdings-table {
-    --bs-table-bg: transparent;
-    margin: 0;
-}
-
-.holdings-table > thead th {
-    padding-top: 0;
-    color: var(--ft-muted);
-    font-size: 0.74rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    vertical-align: bottom;
-}
-
-.holdings-table > :not(caption) > * > * {
-    padding-right: 0.4rem;
-    padding-left: 0.4rem;
-}
-
-.holdings-table > tbody > tr > * {
-    vertical-align: middle;
-}
-
-.holdings-table > tbody > tr:last-child > * {
-    border-bottom: 0;
-}
-
-.holdings-table .num {
-    text-align: right;
-}
-
-.holdings-table .figure-pct,
-.holdings-table .cell-sub {
-    display: block;
-}
-
-.cell-sub {
-    color: var(--ft-muted);
-    font-size: 0.75rem;
-}
-
-.sort-link,
-.name-link,
-.back-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    text-decoration: none;
-}
-
-.sort-link {
-    gap: 0.2rem;
-    min-width: 44px;
-    color: inherit;
-}
-
-.holdings-table .num .sort-link {
-    justify-content: flex-end;
-}
-
-.name-link {
-    margin-right: 0.35rem;
-    color: var(--ft-text);
-    font-weight: 600;
-}
-
-.back-link {
-    gap: 0.35rem;
-    font-weight: 500;
-}
-
-.details-card summary {
-    display: list-item;
-    font-family: "Space Grotesk", var(--bs-body-font-family);
-    font-size: 1.05rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-/* ----------------------------------------------------------------------------
- * Transactions list and entry form
- * ------------------------------------------------------------------------- */
-.flash {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    overflow-wrap: anywhere;
-}
-
-.filter-card summary {
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
-    line-height: 1.5rem;
-}
-
-.type-picker {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.5rem;
-}
-
-.type-picker .btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 52px;
-    margin: 0;
-}
-
-.type-picker .btn-check:checked + .btn {
-    border-color: var(--ft-accent);
-    color: var(--ft-accent-contrast);
-    background-color: var(--ft-accent);
-}
-
-/* Each type shows only its own fields, with or without script. */
-.txn-form:has(#type-Buy:checked) [data-for]:not([data-for~="Buy"]),
-.txn-form:has(#type-Sell:checked) [data-for]:not([data-for~="Sell"]),
-.txn-form:has(#type-Div:checked) [data-for]:not([data-for~="Div"]),
-.txn-form:has(#type-Split:checked) [data-for]:not([data-for~="Split"]) {
-    display: none !important;
-}
-
-.txn-form:not(:has(#instrument_id option[value="new"]:checked)) .new-instrument {
-    display: none;
-}
-
-/* Bootstrap floats legends and makes them heading-sized. */
-.txn-form legend {
-    float: none;
-    font-size: 1rem;
-}
-
-.txn-form .form-control,
-.txn-form .form-select {
-    background-color: var(--ft-surface);
-}
-
-.fixed-field {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 0.5rem;
-    margin: 0;
-}
-
-.units-row {
-    display: flex;
-    gap: 0.5rem;
-}
-
-.units-row .btn {
-    flex: none;
-}
-
-.typeahead {
-    position: relative;
-}
-
-.typeahead-list {
-    position: absolute;
-    z-index: 1040;
-    top: calc(100% + 0.25rem);
-    right: 0;
-    left: 0;
-    max-height: 18rem;
-    margin: 0;
-    padding: 0.25rem;
-    overflow-y: auto;
-    border: 1px solid var(--ft-border);
-    border-radius: 10px;
-    background-color: var(--ft-surface);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-    list-style: none;
-}
-
-.typeahead-list li {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0.35rem 0.6rem;
-    border-radius: 8px;
-    cursor: pointer;
-}
-
-.typeahead-list li:hover,
-.typeahead-list li[aria-selected="true"] {
-    background-color: rgba(var(--ft-accent-rgb), 0.14);
-}
-
-.typeahead-list small {
-    color: var(--ft-muted);
-}
-
-.preview-table {
-    width: 100%;
-    font-variant-numeric: tabular-nums;
-}
-
-.preview-table th,
-.preview-table td {
-    padding: 0.4rem 0 0.4rem 0.75rem;
-    border-bottom: 1px solid var(--ft-border);
-    text-align: right;
-}
-
-.preview-table thead th,
-.preview-table tbody th {
-    color: var(--ft-muted);
-    font-weight: 400;
-}
-
-.preview-table tbody th {
-    padding-left: 0;
-    text-align: left;
-}
-
-.preview-table td {
-    font-weight: 600;
-}
-
-.preview-extra > div:first-child {
-    padding-top: 0.75rem;
-}
-
-.preview-error {
-    padding: 0.6rem 0.75rem;
-    border-radius: 8px;
-    color: var(--ft-loss);
-    border: 1px solid var(--ft-loss);
-    font-weight: 500;
-}
-
-@media (min-width: 992px) {
-    .form-side {
-        position: sticky;
-        top: 5rem;
-    }
-}
-
-/* Below that the form is one column: the effect and "Save" stay just above the
-   bottom bar while the fields are typed in, with the panel drawn small. */
-@media (max-width: 991.98px) {
-    :root {
-        /* The height of the bottom bar, where there is one. */
-        --ft-nav-height: calc(53px + env(safe-area-inset-bottom));
-    }
-
-    /* A field scrolled to must not end up under the panel. */
-    html:has(#txn-form) {
-        scroll-padding-bottom: 20rem;
-    }
-
-    .form-column {
-        position: sticky;
-        z-index: 1020;
-        bottom: var(--ft-nav-height);
-        padding-bottom: 0.5rem;
-        background-color: var(--ft-bg);
-    }
-
-    #preview {
-        margin-bottom: 0.5rem !important;
-        font-size: 0.8125rem;
-    }
-
-    #preview .card-body {
-        padding: 0.4rem 0.75rem;
-    }
-
-    #preview .card-title {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-    }
-
-    #preview .preview-table th,
-    #preview .preview-table td {
-        padding-top: 0.15rem;
-        padding-bottom: 0.15rem;
-    }
-
-    #preview .preview-extra > div {
-        padding: 0.15rem 0;
-    }
-
-    #preview .preview-error {
-        margin-bottom: 0.25rem;
-        padding: 0.25rem 0.5rem;
-    }
-}
-
-@media (min-width: 768px) and (max-width: 991.98px) {
-    :root {
-        --ft-nav-height: 0px;
-    }
-}
-
-/* Too short a screen to give up part of it (a phone on its side). */
-@media (max-width: 991.98px) and (max-height: 500px) {
-    .form-column {
-        position: static;
-    }
-
-    html:has(#txn-form) {
-        scroll-padding-bottom: 0;
-    }
 }

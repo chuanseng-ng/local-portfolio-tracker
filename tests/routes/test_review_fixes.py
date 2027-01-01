@@ -8,7 +8,7 @@ import pytest
 from flask.testing import FlaskClient
 from tests.conftest import today
 from tests.routes.conftest import Portfolio
-from tests.routes.test_summary_routes import visible_text
+from tests.routes.test_summary_routes import statement, visible_text
 
 from repository import instruments
 
@@ -52,10 +52,16 @@ def test_a_price_from_before_a_split_is_adjusted(
         assert "S$ 4,000.00" in text, path
         assert "S$ 16,000.00" not in text, path
         assert "+33.33%" in text, path
+    # A fresh feed price goes unnamed; a typed one is named first.
+    named = (
+        r'class="tag[^"]*">manual price</span>\s*<span ' if source == "manual" else ""
+    )
     for path in ("/holdings/SGD", f"/instruments/{held}"):
         html = auth_client.get(path).text
-        tags = rf'class="tag[^"]*">{source}</span>\s*<span class="tag[^"]*">split-'
-        assert re.search(tags, html), path
+        assert re.search(named + r'class="tag[^"]*">split-adjusted<', html), path
+        assert ("manual price" in html.split('id="price"')[0]) == (
+            source == "manual"
+        ), path
 
 
 def test_a_manual_price_without_a_date_is_current(
@@ -98,7 +104,7 @@ def test_each_rate_shows_its_date(
     text = visible_text(auth_client.get("/").text)
     day = long_date(today() - timedelta(days=4))
     assert f"US$ 1 = S$ 1.30 (rate as of {day})" in text
-    assert "Exchange rate for" not in text
+    assert "exchange rate for" not in text.lower()
 
 
 def test_an_old_rate_is_warned_about(
@@ -109,7 +115,7 @@ def test_an_old_rate_is_warned_about(
     portfolio.rate("USD-SGD", "1.30", age_days=5)
     text = visible_text(auth_client.get("/").text)
     day = long_date(today() - timedelta(days=5))
-    assert f"Exchange rate for US$ is from {day}" in text
+    assert f"The exchange rate for US$ is from {day}." in text
 
 
 def test_the_uk_market_converts_at_the_dollar_rate(
@@ -131,11 +137,14 @@ def test_value_cost_and_unrealised_agree_to_the_cent(
 ) -> None:
     held = portfolio.instrument("Orchid Bank", price="10.015")  # shown 10.02
     portfolio.txn(held, "Buy", "1", "10.004")  # shown 10.00
-    text = visible_text(auth_client.get(path).text)
-    assert "▲ +S$ 0.02 +0.11%" in text
-    if path == "/":
-        # The headline and the market row both.
-        assert text.count("▲ +S$ 0.02") == 2
+    html = auth_client.get(path).text
+    who = "it" if path == "/" else "they"
+    assert statement(html).endswith(
+        f"That is S$ 0.02 more than {who} cost you, up 0.11%."
+    )
+    # The market's row on the summary, the holding's on its own page.
+    row = "▲ +0.11%" if path == "/" else "▲ +S$ 0.02 +0.11%"
+    assert row in visible_text(html)
 
 
 def test_closed_rows_sort_by_the_realised_gain_they_show(
@@ -161,7 +170,8 @@ def test_instrument_page_totals_include_fees(
     figures = re.findall(
         r'class="row-figure">(.*?)</span>\s*<span class="row-d', html, re.S
     )
-    assert [visible_text(f) for f in figures] == ["S$ 597.00", "S$ 1,007.00"]
+    # Money received has its "+"; money paid out is plain.
+    assert [visible_text(f) for f in figures] == ["+S$ 597.00", "S$ 1,007.00"]
 
 
 @pytest.mark.parametrize(("field", "limit"), [("sector", 40), ("ticker", 20)])

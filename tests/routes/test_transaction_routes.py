@@ -83,8 +83,48 @@ def test_add_buy_updates_position(
     assert held(portfolio, orchid) == (Decimal(200), Decimal(305))
     assert rows(portfolio)[0].remarks == "top up"
     page = auth_client.get("/transactions").text
-    assert "Added Buy 100 Orchid Bank" in page
+    assert "Buy saved." in page
     assert "Undo" in page
+    assert "Buy 100 Orchid Bank at S$ 2.00" in visible_text(page)
+
+
+@pytest.mark.parametrize(
+    ("kind", "noun", "word"),
+    [
+        ("Buy", "buy", "Buy"),
+        ("Sell", "sale", "Sale"),
+        ("Div", "dividend", "Dividend"),
+        ("Split", "split", "Split"),
+    ],
+)
+def test_the_button_and_the_confirmations_use_the_same_word(
+    auth_client: FlaskClient,
+    portfolio: Portfolio,
+    orchid: int,
+    kind: str,
+    noun: str,
+    word: str,
+) -> None:
+    blank = auth_client.get(NEW).text
+    assert re.search(rf'<span data-for="{kind}">Save {noun}</span>', blank)
+    data = form(orchid, type=kind, units="10", split_new="2", split_old="1")
+    saved = auth_client.post(NEW, data=data, follow_redirects=True)
+    assert f"{word} saved." in saved.text
+    (row,) = [r for r in rows(portfolio) if r.date.isoformat() == "2024-03-01"]
+    edit = auth_client.get(f"/transactions/{row.id}/edit").text
+    assert f"Delete {noun}" in edit
+    updated = auth_client.post(
+        f"/transactions/{row.id}/edit",
+        data=data | {"remarks": "changed"} | stamp(auth_client, row.id),
+        follow_redirects=True,
+    )
+    assert f"{word} updated." in updated.text
+    deleted = auth_client.post(
+        f"/transactions/{row.id}/delete",
+        data=stamp(auth_client, row.id),
+        follow_redirects=True,
+    )
+    assert f"{word} deleted." in deleted.text
 
 
 def test_add_with_new_instrument_creates_both(
@@ -172,7 +212,7 @@ def test_sell_more_than_held_is_refused(
 ) -> None:
     response = auth_client.post(NEW, data=form(orchid, type="Sell", units="101"))
     assert response.status_code == 200
-    assert "Cannot sell 101 units: only 100 held on 2024-03-01" in response.text
+    assert "Cannot sell 101 units: only 100 held on 1 Mar 2024" in response.text
     assert 'value="101"' in response.text
     assert len(rows(portfolio)) == 1
 
@@ -217,7 +257,7 @@ def test_edit_changes_the_row(
     (row,) = rows(portfolio)
     page = auth_client.get(f"/transactions/{row.id}/edit").text
     assert re.search(r'name="units"[^>]*value="100"', page)
-    assert "Delete transaction" in page
+    assert "Delete buy" in page
     data = form(orchid, units="150", price="1", date="2024-01-02")
     data |= stamp(auth_client, row.id)
     response = auth_client.post(f"/transactions/{row.id}/edit", data=data)
@@ -248,7 +288,7 @@ def test_edit_that_breaks_later_sale_is_refused(
     response = auth_client.post(f"/transactions/{buy.id}/edit", data=data)
     assert response.status_code == 200
     assert "This would break a later transaction" in response.text
-    assert "only 50 held on 2024-02-01" in response.text
+    assert "only 50 held on 1 Feb 2024" in response.text
     assert rows(portfolio) == before
 
 

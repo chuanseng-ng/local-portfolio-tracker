@@ -43,24 +43,27 @@
     return name ? errors[name] : "";
   }
 
-  function average(data, figures) {
-    if (!figures || figures.avg_cost === "–") return "–";
-    return data.symbol + " " + figures.avg_cost;
+  // One line of the entry: "Now 400 units at S$ 32.5789".
+  function entry(key, data, figures) {
+    const known = Boolean(figures && figures.avg_cost !== "–");
+    part(key + "_units").textContent = figures ? figures.units : "–";
+    part(key + "_word").textContent = !figures ? "" : figures.units === "1" ? "unit" : "units";
+    part(key + "_at").hidden = !known;
+    part(key + "_avg").textContent = known ? data.symbol + " " + figures.avg_cost : "";
   }
 
   function show(data) {
     part("hint").hidden = Boolean(data.before);
-    part("table").hidden = !data.before;
+    part("lines").hidden = !data.before;
     const message = problem(data.errors);
     part("error").textContent = message;
     part("error").hidden = !message;
-    part("before_units").textContent = data.before ? data.before.units : "";
-    part("after_units").textContent = data.after ? data.after.units : "–";
-    part("before_avg").textContent = average(data, data.before);
-    part("after_avg").textContent = average(data, data.after);
+    entry("before", data, data.before);
+    entry("after", data, data.after);
     part("realised_row").hidden = !data.realised;
     part("realised").textContent = data.realised || "";
-    part("realised_way").className = "figure-change " + (data.realised_trend || "");
+    part("realised_way").className =
+      "figure-change preview-way " + (data.realised_trend || "");
     part("total_row").hidden = !data.total;
     part("total_label").textContent = data.total_label;
     part("total").textContent = data.total || "";
@@ -255,13 +258,13 @@
       if (mine !== turn || document.activeElement !== search) return;
       items = found.map((hit) => {
         const option = optionFor(String(hit.id));
-        const market = option ? option.textContent.split(" · ").pop().trim() : hit.market_code;
-        return { value: String(hit.id), label: hit.name, note: market + " · " + hit.units + " held" };
+        const market = option ? option.dataset.market : hit.market_code;
+        return { value: String(hit.id), label: hit.name, note: market + ", " + hit.units + " held" };
       });
       items.push({
         value: "new",
         name: query,
-        label: query ? "+ Add “" + query + "”" : "+ Add a new instrument",
+        label: query ? "Add “" + query + "” as a new instrument" : "Add a new instrument",
       });
       list.replaceChildren(...items.map(line));
       list.hidden = false;

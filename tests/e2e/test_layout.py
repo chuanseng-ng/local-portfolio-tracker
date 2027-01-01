@@ -85,7 +85,9 @@ def test_long_text_does_not_widen_any_page(page: Page, site: Site) -> None:
     page.locator("#units").fill("1")
     page.locator("#price").fill("1")
     page.get_by_role("button", name="Save").click()
-    expect(page.get_by_role("status")).to_contain_text("NNN")
+    expect(page.get_by_role("status")).to_contain_text("Buy saved.")
+    # The list then repeats the name.
+    expect(page.locator("#txn-list > li").first).to_contain_text("NNN")
     assert width_of(page) <= 360
 
 
@@ -292,6 +294,50 @@ def test_text_contrast_meets_aa(page: Page, site: Site, theme: str) -> None:
     page.get_by_role("button", name="Hide amounts").click()
     check("amounts hidden")
     assert failures == {}
+
+
+# Each ink on each surface it is written on, as the browser resolves the tokens,
+# and the writing on a filled button.
+_INKS = """
+() => {
+  const colour = (name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const found = getComputedStyle(probe).color.match(/[0-9.]+/g).map(Number);
+    probe.remove();
+    return found.slice(0, 3);
+  };
+  const pairs = {};
+  for (const ink of ["--ink", "--ink-soft", "--green-ink", "--red-ink", "--ochre"]) {
+    for (const surface of ["--paper", "--sheet"]) {
+      pairs[`${ink} on ${surface}`] = [colour(ink), colour(surface)];
+    }
+  }
+  const button = getComputedStyle(document.querySelector(".btn-primary"));
+  pairs["filled button"] = [button.color, button.backgroundColor]
+    .map((value) => value.match(/[0-9.]+/g).map(Number).slice(0, 3));
+  return pairs;
+}
+"""
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_every_ink_meets_aa_on_paper_and_sheet(
+    page: Page, site: Site, theme: str
+) -> None:
+    page.emulate_media(color_scheme="dark" if theme == "dark" else "light")
+    log_in(page, site)
+    expect(page.locator("html")).to_have_attribute("data-bs-theme", theme)
+    pairs = page.evaluate(_INKS)
+    assert len(pairs) == 11
+    found = {name: ratio(tuple(a), tuple(b)) for name, (a, b) in pairs.items()}
+    assert {name: r for name, r in found.items() if r < 4.5} == {}
+    # Green is the gain's alone: the filled buttons are ink.
+    green, red = pairs["--green-ink on --sheet"][0], pairs["--red-ink on --sheet"][0]
+    assert max(green) == green[1]
+    assert max(red) == red[0]
+    assert pairs["filled button"][1] == pairs["--ink on --sheet"][0]
 
 
 # --- the preview on a phone -------------------------------------------------

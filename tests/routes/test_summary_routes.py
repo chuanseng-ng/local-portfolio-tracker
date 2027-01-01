@@ -1,9 +1,7 @@
 """The summary page. All figures here are invented."""
 
-import json
 import re
 from datetime import timedelta
-from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
@@ -16,12 +14,20 @@ def visible_text(html: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
-def chart_data(html: str) -> Any:
-    match = re.search(
-        r'<script type="application/json"[^>]*>(.*?)</script>', html, re.S
-    )
-    assert match
-    return json.loads(match[1])
+def statement(html: str) -> str:
+    """The sentence a page opens with, as it reads."""
+    found = re.search(r'<p class="statement">(.*?)</p>', html, re.S)
+    assert found, "no statement"
+    return " ".join(re.sub(r"<[^>]+>", "", found[1]).split())
+
+
+def rects(html: str) -> list[list[tuple[str, str, str]]]:
+    """(class, x, width) of each rect, bar by bar."""
+    bars = re.findall(r'<svg class="bar-drawing".*?</svg>', html, re.S)
+    return [
+        re.findall(r'<rect class="([\w-]+)" x="([^"]+)" y="[^"]+" width="([^"]+)"', bar)
+        for bar in bars
+    ]
 
 
 def test_summary_shows_bucket_totals(
@@ -31,13 +37,12 @@ def test_summary_shows_bucket_totals(
     assert response.status_code == 200
     text = visible_text(response.text)
     assert "S$ 1,525.00" in text  # value
-    assert "▲ +S$ 265.00 +21.03%" in text  # against a cost of S$ 1,260.00
     assert "SGD securities" in text
     assert "S$ 1,200.00" in text
-    assert "78.69%" in text
+    assert "78.69% of total" in text
     assert "USD securities" in text
     assert "S$ 325.00" in text
-    assert "▲ +S$ 65.00 +25.00%" in text
+    assert "▲ +25.00%" in text  # USD, against its cost
     assert "Dividends collected S$ 50.00" in text
     assert "Expected yearly dividends S$ 40.00" in text
     assert "Yield on cost 3.17%" in text
@@ -46,16 +51,82 @@ def test_summary_shows_bucket_totals(
     assert "TWD securities" not in text
 
 
-def test_summary_chart_data_is_strings(
+def test_the_summary_opens_with_a_sentence_about_a_gain(
     auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
     html = auth_client.get("/").text
-    assert chart_data(html) == [
-        {"label": "SGD securities", "slot": 1, "value": "1200", "share": "78.69%"},
-        {"label": "USD securities", "slot": 2, "value": "325.00", "share": "21.31%"},
+    # Against a cost of S$ 1,260.00.
+    assert statement(html) == (
+        "You hold S$ 1,525.00. That is S$ 265.00 more than it cost you, up 21.03%."
+    )
+    assert html.count('<strong class="gain">') == 2
+
+
+def test_the_statement_says_less_for_a_loss(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    held = portfolio.instrument("Orchid Bank", price="0.5")
+    portfolio.txn(held, "Buy", "100", "1")
+    html = auth_client.get("/").text
+    assert statement(html) == (
+        "You hold S$ 50.00. That is S$ 50.00 less than it cost you, down 50.00%."
+    )
+    assert '<strong class="loss">' in html
+    assert "▼ −50.00%" in visible_text(html)
+
+
+def test_the_statement_when_value_equals_cost(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    held = portfolio.instrument("Orchid Bank", price="1")
+    portfolio.txn(held, "Buy", "10", "1")
+    assert statement(auth_client.get("/").text) == (
+        "You hold S$ 10.00. That is what it cost you."
+    )
+
+
+def test_the_statement_with_nothing_priced_or_nothing_held(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    held = portfolio.instrument("Orchid Bank")
+    portfolio.txn(held, "Buy", "10", "1")
+    assert statement(auth_client.get("/").text) == (
+        "None of your holdings has a price yet, so there is no total to show."
+    )
+    portfolio.txn(held, "Sell", "10", "2", day="2024-02-01")
+    assert statement(auth_client.get("/").text) == "You hold nothing at the moment."
+
+
+def test_each_market_has_a_bar_on_one_scale_with_a_text_equivalent(
+    auth_client: FlaskClient, two_markets: Portfolio
+) -> None:
+    html = auth_client.get("/").text
+    # The longest figure, S$ 1,200.00, is the full width.
+    assert rects(html) == [
+        [("bar-ink", "0", "83.33%"), ("bar-gain", "83.33%", "16.67%")],
+        [("bar-ink", "0", "21.67%"), ("bar-gain", "21.67%", "5.41%")],
     ]
-    assert "vendor/chartjs/chart.umd.js" in html
-    assert "js/charts.js" in html
+    text = visible_text(html)
+    assert "cost S$ 1,000.00 , worth S$ 1,200.00" in text
+    assert "cost S$ 260.00 , worth S$ 325.00" in text
+    assert "What you put in" in text
+    assert "What is lost" not in text
+    assert "chart" not in html.lower()
+    assert "<canvas" not in html
+    assert "style=" not in html
+
+
+def test_a_losing_bar_is_hatched_and_named_in_the_key(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    held = portfolio.instrument("Orchid Bank", price="0.6")
+    portfolio.txn(held, "Buy", "100", "1")
+    html = auth_client.get("/").text
+    assert rects(html) == [
+        [("bar-ink", "0", "60.00%"), ("bar-loss", "60.00%", "40.00%")]
+    ]
+    assert "What is lost" in visible_text(html)
+    assert 'id="hatch"' in html
 
 
 def test_summary_flags_unpriced_holdings(
@@ -64,7 +135,7 @@ def test_summary_flags_unpriced_holdings(
     quay = two_markets.instrument("Old Quay", dividend="1")
     two_markets.txn(quay, "Buy", "500", "2")
     text = visible_text(auth_client.get("/").text)
-    assert "1 holding has no price and is left out of totals" in text
+    assert "1 holding has no price and is left out." in text
     assert "S$ 1,525.00" in text
     assert "Yield on cost 3.17%" in text
 
@@ -75,8 +146,19 @@ def test_summary_stale_banner(auth_client: FlaskClient, portfolio: Portfolio) ->
         portfolio.txn(held, "Buy", "1", "1")
     oldest = today() - timedelta(days=12)
     text = visible_text(auth_client.get("/").text)
-    assert f"2 prices stale since {oldest.day} {oldest:%b %Y}" in text
+    day = f"{oldest.day} {oldest:%b %Y}"
+    assert f"2 prices are out of date. The oldest is from {day}." in text
     assert "no price" not in text
+
+
+def test_one_stale_price_is_one_sentence(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    held = portfolio.instrument("Old", price="2", age_days=10)
+    portfolio.txn(held, "Buy", "1", "1")
+    day = today() - timedelta(days=10)
+    text = visible_text(auth_client.get("/").text)
+    assert f"1 price is from {day.day} {day:%b %Y}." in text
 
 
 def test_closed_and_manual_holdings_are_never_stale(
@@ -87,7 +169,9 @@ def test_closed_and_manual_holdings_are_never_stale(
     portfolio.txn(sold, "Sell", "1", "2", day="2024-02-02")
     typed = portfolio.instrument("Typed", price="2", age_days=30, manual="3")
     portfolio.txn(typed, "Buy", "1", "1")
-    assert "stale" not in visible_text(auth_client.get("/").text)
+    text = visible_text(auth_client.get("/").text)
+    assert "price is from" not in text
+    assert "out of date" not in text
 
 
 def test_missing_exchange_rate_leaves_the_market_out_and_says_so(
@@ -99,9 +183,12 @@ def test_missing_exchange_rate_leaves_the_market_out_and_says_so(
     portfolio.txn(cobalt, "Buy", "10", "20")
     html = auth_client.get("/").text
     text = visible_text(html)
-    assert "No exchange rate for US$: USD securities is left out of totals" in text
+    assert (
+        "There is no exchange rate for US$, "
+        "so USD securities are left out of the total."
+    ) in text
     assert "S$ 1,200.00" in text
-    assert [row["label"] for row in chart_data(html)] == ["SGD securities"]
+    assert len(rects(html)) == 1
 
 
 def test_amounts_are_marked_for_hiding(
@@ -119,5 +206,11 @@ def test_amounts_are_marked_for_hiding(
 def test_pages_render_with_empty_database(auth_client: FlaskClient, path: str) -> None:
     response = auth_client.get(path)
     assert response.status_code == 200
-    assert "No transactions yet" in response.text
+    assert "Nothing recorded" in response.text
     assert 'href="/transactions/new"' in response.text
+
+
+def test_the_empty_summary_says_what_to_do(auth_client: FlaskClient) -> None:
+    assert statement(auth_client.get("/").text) == (
+        "Nothing recorded yet. Add your first buy to start the ledger."
+    )

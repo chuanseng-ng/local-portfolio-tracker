@@ -37,7 +37,7 @@ def login() -> ResponseReturnValue:
         return render_template("login.html", error=error), 429
     username = request.form.get("username", "")
     if not check_credentials(config, username, request.form.get("password", "")):
-        error = "Wrong username or password"
+        error = "Wrong username or password. Check both and try again."
         return render_template("login.html", error=error, username=username)
     limiter.reset(client)
     start_session(config)

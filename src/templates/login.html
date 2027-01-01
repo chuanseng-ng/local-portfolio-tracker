@@ -1,28 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Log in — Portfolio{% endblock %}
 {% block content %}
-  <div class="row justify-content-center">
-    <div class="col-sm-8 col-md-5 col-lg-4">
-      <div class="card mt-4">
-        <div class="card-body">
-          <h1 class="h4 text-center mb-4">Log in</h1>
-          {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-          <form method="post">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="mb-3">
-              <label class="form-label" for="username">Username</label>
-              <input class="form-control" id="username" name="username" value="{{ username|default('') }}"
-                     autocomplete="username" autocapitalize="none" spellcheck="false" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label" for="password">Password</label>
-              <input class="form-control" type="password" id="password" name="password"
-                     autocomplete="current-password" required>
-            </div>
-            <button type="submit" class="btn btn-success w-100">Log in</button>
-          </form>
+  <div class="sheet sheet-small">
+    <div class="part">
+      <h1 class="wordmark">Portfolio</h1>
+      {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+      <form class="stack" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+          <label class="form-label" for="username">Username</label>
+          <input class="form-control" id="username" name="username" value="{{ username|default('') }}"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" required>
         </div>
-      </div>
+        <div>
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" type="password" id="password" name="password"
+                 autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Log in</button>
+      </form>
     </div>
   </div>
 {% endblock %}

@@ -29,7 +29,7 @@ def test_double_click_on_save_adds_one_row(
     before = site.transaction_count()
     fill_buy(page, site)
     page.get_by_role("button", name="Save").dblclick()
-    expect(page.get_by_role("status")).to_contain_text("Added Buy 7 Orchid Bank")
+    expect(page.get_by_role("status")).to_contain_text("Buy saved.")
     expect(page.get_by_role("button", name="Undo")).to_be_visible()
     assert site.transaction_count() == before + 1
     context.close()
@@ -45,7 +45,7 @@ def test_save_cannot_be_pressed_once_the_form_is_sent(page: Page, site: Site) ->
         "'disabled', event.target.querySelector('[type=submit]').disabled))"
     )
     page.get_by_role("button", name="Save").click()
-    expect(page.get_by_role("status")).to_contain_text("Added Buy 7 Orchid Bank")
+    expect(page.get_by_role("status")).to_contain_text("Buy saved.")
     assert page.evaluate("sessionStorage.getItem('disabled')") == "true"
 
 
@@ -177,7 +177,7 @@ _CLEARANCE = """
   const bottoms = Array.from(document.querySelectorAll("main *"))
     .filter(shown)
     .map((el) => el.getBoundingClientRect().bottom);
-  const tops = Array.from(document.querySelectorAll("#add-transaction, .bottom-nav"))
+  const tops = Array.from(document.querySelectorAll(".bottom-nav"))
     .filter(shown)
     .map((el) => el.getBoundingClientRect().top);
   return { content: Math.max(...bottoms), floating: Math.min(...tops) };

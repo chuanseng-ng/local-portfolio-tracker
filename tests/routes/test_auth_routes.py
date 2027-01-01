@@ -217,10 +217,61 @@ def test_base_template_shell(auth_client: FlaskClient) -> None:
         assert marker in body
 
 
+def _bottom_nav(body: str) -> list[str]:
+    found = re.search(r'<nav [^>]*class="bottom-nav[^"]*">(.*?)</nav>', body, re.S)
+    assert found, "no bottom bar"
+    items = re.findall(r'<(?:a|button) class="nav-link[^>]*>([^<]+)<', found[1])
+    return [item.strip() for item in items]
+
+
+def test_the_bottom_bar_has_five_items_with_add_in_the_middle(
+    auth_client: FlaskClient,
+) -> None:
+    body = auth_client.get("/").text
+    assert _bottom_nav(body) == ["Summary", "Holdings", "Add", "Transactions", "More"]
+
+
+@pytest.mark.parametrize(
+    ("path", "current"),
+    [
+        ("/", "Summary"),
+        ("/holdings/USD", "Holdings"),
+        ("/transactions", "Transactions"),
+        ("/transactions/new", "Add"),
+    ],
+)
+def test_the_current_page_is_marked(
+    auth_client: FlaskClient, path: str, current: str
+) -> None:
+    body = auth_client.get(path).text
+    nav = body.split('class="bottom-nav', 1)[1].split("</nav>")[0]
+    marked = re.findall(r'aria-current="page">([^<]+)<', nav)
+    assert marked == [current]
+
+
 def test_login_page_has_no_app_navigation(client: FlaskClient) -> None:
     body = client.get("/login").text
     assert 'id="add-transaction"' not in body
+    assert "bottom-nav" not in body
     assert 'id="theme-toggle"' in body
+
+
+def test_a_missing_page_is_in_the_same_language(auth_client: FlaskClient) -> None:
+    response = auth_client.get("/nothing-here")
+    assert response.status_code == 404
+    assert "There is nothing at this address" in response.text
+    assert "css/app.css" in response.text
+
+
+def test_a_refused_computer_is_told_why_and_given_nothing_else(
+    client: FlaskClient,
+) -> None:
+    response = client.get("/login", environ_base={"REMOTE_ADDR": "10.0.0.5"})
+    assert response.status_code == 403
+    assert "This computer cannot connect" in response.text
+    assert "PORTFOLIO_ALLOW_REMOTE" in response.text
+    assert "csrf" not in response.text
+    assert "Set-Cookie" not in response.headers
 
 
 STATIC = Path(__file__).resolve().parents[2] / "src" / "static"

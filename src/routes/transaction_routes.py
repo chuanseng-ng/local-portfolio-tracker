@@ -34,6 +34,7 @@ from routes.transaction_form import (
     MAX_NAME,
     MAX_REMARKS,
     NEW_INSTRUMENT,
+    NOUNS,
     TYPES,
     Change,
     evaluate,
@@ -166,6 +167,7 @@ def _form_page(
         # Before anything is typed there is no effect to show.
         preview=preview_payload(change) if change and editing else None,
         editing=editing,
+        noun=NOUNS[editing.type] if editing else None,
         version=row_version(editing) if editing else None,
         submission_id=lambda: secrets.token_urlsafe(16),  # one for each form
         latest_date=today().isoformat(),
@@ -232,7 +234,7 @@ def _repeated(conn: sqlite3.Connection) -> Response | None:
         session[_UNDO_KEY] = token
         flash(data["message"], "undo")
     else:
-        flash("That form was already saved; nothing more was changed")
+        flash("That form was already saved; nothing more was changed.")
     return redirect(url)
 
 
@@ -272,7 +274,11 @@ def _commit(
 
 
 def _refuse_stale() -> Response:
-    flash("This transaction was changed or removed since you opened this page", "error")
+    flash(
+        "This transaction was changed or removed since you opened this page. "
+        "Open it again from the list.",
+        "error",
+    )
     return redirect(url_for("transaction.index"))
 
 
@@ -350,21 +356,21 @@ def undo() -> ResponseReturnValue:
     payload = undo_entries.take(conn, request.form.get("token", ""))
     if payload is None:
         conn.rollback()
-        flash("Nothing to undo", "error")
+        flash("Nothing to undo.", "error")
         return redirect(url_for("transaction.index"))
     problem = _take_back(conn, json.loads(payload))  # writes only if it can
     conn.commit()
     session.pop(_UNDO_KEY, None)
-    flash(problem, "error") if problem else flash("Undone")
+    flash(problem, "error") if problem else flash("Undone.")
     return redirect(url_for("transaction.index"))
 
 
 # --- adding, editing, deleting ----------------------------------------------
 
 
-def _describe(txn: Txn, name: str) -> str:
-    units = "" if txn.type == "Split" else f"{fmt_units(txn.units)} "
-    return f"{txn.type} {units}{name}"
+def _done(txn: Txn, how: str) -> str:
+    """The confirmation, in the button's own word: "Sale saved."."""
+    return f"{NOUNS[txn.type].capitalize()} {how}."
 
 
 @bp.get("/transactions/new")
@@ -388,15 +394,14 @@ def create() -> ResponseReturnValue:
         conn.rollback()
         return _form_page(request.form, change, None)
     if change.new_instrument:
-        name = change.new_instrument.name
         instrument_id = instruments.create(conn, **vars(change.new_instrument))
     else:
         assert change.instrument  # noqa: S101 - no errors, so one was found
-        name, instrument_id = change.instrument.name, change.instrument.id
+        instrument_id = change.instrument.id
     txn_id = transactions.insert(conn, instrument_id, change.txn, change.remarks)
     return _commit(
         conn,
-        f"Added {_describe(change.txn, name)}",
+        _done(change.txn, "saved"),
         "add",
         txn_id,
         instrument_id,
@@ -441,7 +446,7 @@ def save(txn_id: int) -> ResponseReturnValue:
     transactions.update(conn, txn_id, change.txn, change.remarks)
     return _commit(
         conn,
-        f"Saved {_describe(change.txn, row.instrument_name)}",
+        _done(change.txn, "updated"),
         "edit",
         txn_id,
         row.instrument_id,
@@ -472,7 +477,7 @@ def delete(txn_id: int) -> ResponseReturnValue:
     transactions.delete(conn, txn_id)
     return _commit(
         conn,
-        f"Deleted {_describe(row, row.instrument_name)}",
+        _done(row, "deleted"),
         "delete",
         txn_id,
         row.instrument_id,

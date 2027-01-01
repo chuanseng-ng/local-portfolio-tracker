@@ -1,11 +1,13 @@
 """The holdings pages. All figures here are invented."""
 
 import re
+from datetime import timedelta
 
 import pytest
 from flask.testing import FlaskClient
+from tests.conftest import today
 from tests.routes.conftest import Portfolio
-from tests.routes.test_summary_routes import visible_text
+from tests.routes.test_summary_routes import rects, statement, visible_text
 
 
 def test_holdings_shows_each_position(
@@ -14,7 +16,7 @@ def test_holdings_shows_each_position(
     text = visible_text(auth_client.get("/holdings/SGD").text)
     assert "All amounts in S$" in text
     assert "Orchid Bank" in text
-    assert "100 units" in text
+    assert "100 × S$ 12.00" in text
     assert "S$ 10.00" in text  # average cost
     assert "S$ 12.00" in text  # last price
     assert "▲ +S$ 200.00 +20.00%" in text
@@ -56,8 +58,46 @@ def test_holdings_tags(auth_client: FlaskClient, portfolio: Portfolio) -> None:
         held = portfolio.instrument(name, **options)
         portfolio.txn(held, "Buy", "1", "1")
     html = auth_client.get("/holdings/SGD").text
-    for tag in ("manual", "stale", "no price"):
+    day = today() - timedelta(days=9)
+    for tag in ("manual price", f"price from {day.day} {day:%b}", "no price"):
         assert re.search(rf'class="tag[^"]*">{tag}<', html), tag
+
+
+def test_a_holdings_page_opens_with_a_sentence_in_its_own_currency(
+    auth_client: FlaskClient, two_markets: Portfolio
+) -> None:
+    assert statement(auth_client.get("/holdings/USD").text) == (
+        "Your USD holdings are worth US$ 250.00. "
+        "That is US$ 50.00 more than they cost you, up 25.00%."
+    )
+
+
+def test_a_holdings_page_says_when_a_market_is_down(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    held = portfolio.instrument("Orchid Bank", price="0.5")
+    portfolio.txn(held, "Buy", "100", "1")
+    assert statement(auth_client.get("/holdings/SGD").text) == (
+        "Your SGD holdings are worth S$ 50.00. "
+        "That is S$ 50.00 less than they cost you, down 50.00%."
+    )
+
+
+def test_holding_bars_share_the_pages_scale(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    for name, price, cost in (("Alpha", "2", "1"), ("Bravo", None, "4")):
+        held = portfolio.instrument(name, price=price)
+        portfolio.txn(held, "Buy", "10", cost)
+    html = auth_client.get("/holdings/SGD").text
+    # Alpha's value of 20 against Bravo's cost of 40; each drawn twice, in the
+    # phone's rows and in the table.
+    assert rects(html) == 2 * [
+        [("bar-ink", "0", "25.00%"), ("bar-gain", "25.00%", "25.00%")],
+        [("bar-ink", "0", "100.00%")],
+    ]
+    text = visible_text(html)
+    assert "cost S$ 40.00 , no price" in text
 
 
 def test_holdings_labels_currency(

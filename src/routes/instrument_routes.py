@@ -142,5 +142,5 @@ def edit(instrument_id: int) -> ResponseReturnValue:
     conn = get_db()
     instruments.update_details(conn, instrument.id, **vars(details), today=today())
     conn.commit()
-    flash("Details saved")
+    flash("Details saved.")
     return redirect(url_for("instrument.show", instrument_id=instrument.id))

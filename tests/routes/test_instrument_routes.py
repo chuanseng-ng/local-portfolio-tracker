@@ -71,7 +71,7 @@ def test_edit_instrument_details_saves_manual_price(
     page = auth_client.get(f"/instruments/{orchid}").text
     assert "Details saved" in page
     assert "S$ 13.50" in page
-    assert re.search(r'class="tag[^"]*">manual<', page)
+    assert re.search(r'class="tag[^"]*">manual price<', page)
 
 
 def test_blank_fields_clear_the_details(

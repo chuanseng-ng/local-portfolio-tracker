@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
 from flask import Blueprint, render_template
 from flask.typing import ResponseReturnValue
 
+from domain.bars import Bar, layout
 from domain.summary import Bucket, bucket_for_market, totals
 from repository import markets
 from repository.markets import Market
@@ -21,7 +22,6 @@ from routes.portfolio import (
 )
 from setup.auth import login_required
 from setup.db import get_db
-from setup.money import fmt_share
 
 bp = Blueprint("summary", __name__)
 
@@ -31,9 +31,9 @@ class Row:
     """One market on the summary. ``bucket`` is None without an exchange rate."""
 
     market: Market
-    slot: int  # its chart colour, fixed by the market's place in the list
     label: str
     bucket: Bucket | None
+    bar: Bar | None = None  # cost against value, on the page's shared scale
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ def summary() -> ResponseReturnValue:
     rates: dict[str, Rate] = {}  # by currency
     unpriced = 0
     stale_dates: list[date] = []
-    for slot, market in enumerate(markets.list_markets(conn), 1):
+    for market in markets.list_markets(conn):
         holdings = load_market(conn, market.code, day_now)
         if not holdings:
             continue
@@ -75,31 +75,24 @@ def summary() -> ResponseReturnValue:
             if day is not None:
                 old = day_now - day > STALE_AFTER
                 rates[market.currency] = Rate(market.symbol, rate, day, old)
-        rows.append(Row(market, slot, label, bucket))
+        rows.append(Row(market, label, bucket))
 
-    total = totals([row.bucket for row in rows if row.bucket])
+    buckets = [row.bucket for row in rows if row.bucket]
+    bars = iter(layout([(bucket.cost, bucket.value) for bucket in buckets]))
+    rows = [replace(row, bar=next(bars)) if row.bucket else row for row in rows]
+    total = totals(buckets)
     shares = {
         row.market.code: _ratio(row.bucket.value, total.value)
         for row in rows
         if row.bucket
     }
-    chart = [
-        {
-            "label": row.label,
-            "slot": row.slot,
-            "value": format(row.bucket.value, "f"),
-            "share": fmt_share(shares[row.market.code]),
-        }
-        for row in rows
-        if row.bucket and row.bucket.value > 0
-    ]
     return render_template(
         "summary.html",
         rows=rows,
+        labels=MARKET_LABELS,
         total=total,
         shares=shares,
         rates=list(rates.values()),
-        chart=chart,
         unrealised_pct=_ratio(total.unrealised, total.cost),
         yield_on_cost=_ratio(total.expected_annual_dividends, total.cost),
         unpriced=unpriced,

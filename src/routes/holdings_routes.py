@@ -8,6 +8,7 @@ from decimal import Decimal
 from flask import Blueprint, abort, render_template, request
 from flask.typing import ResponseReturnValue
 
+from domain.bars import layout
 from domain.summary import bucket_for_market
 from repository import markets
 from routes.portfolio import MARKET_LABELS, Holding, load_market, today
@@ -59,9 +60,15 @@ def holdings(market_code: str) -> ResponseReturnValue:
     total = bucket_for_market(
         market.code, market.code, [h.valuation for h in everything], Decimal(1)
     )
+    # One scale for the bars of everything still held on this page.
+    held = [h for h in shown if not h.closed]
+    drawn = layout(
+        [(h.valuation.position.cost, h.valuation.market_value) for h in held]
+    )
     return render_template(
         "holdings.html",
         market=market,
+        bars={h.instrument.id: bar for h, bar in zip(held, drawn, strict=True)},
         labels=MARKET_LABELS,
         tabs=listed,
         holdings=_sorted(shown, sort),

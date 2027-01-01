@@ -76,7 +76,7 @@ def _sell(position: Position, txn: Txn) -> Position:
     if txn.units > position.units:
         raise LedgerError(
             f"Cannot sell {fmt_units(txn.units)} units: only "
-            f"{fmt_units(position.units)} held on {txn.date.isoformat()}"
+            f"{fmt_units(position.units)} held on {txn.date.day} {txn.date:%b %Y}"
         )
     proceeds = txn.units * txn.price - txn.fees
     if txn.units == position.units:

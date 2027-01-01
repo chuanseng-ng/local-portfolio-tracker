@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 from flask_wtf import CSRFProtect
 from flask_wtf.csrf import CSRFError
 from waitress import serve
+from werkzeug.exceptions import Forbidden, NotFound
 
 from demo.seed import seed
 from routes import (
@@ -53,6 +54,14 @@ def _csrf_failed(_error: CSRFError) -> ResponseReturnValue:
     return render_template("csrf_error.html"), 400
 
 
+def _not_found(_error: NotFound) -> ResponseReturnValue:
+    return render_template("not_found.html"), 404
+
+
+def _forbidden(error: Forbidden) -> ResponseReturnValue:
+    return render_template("forbidden.html", reason=error.description), 403
+
+
 def _prepare_database(config: Config) -> None:
     config.data_dir.mkdir(parents=True, exist_ok=True)
     with closing(connect(config.data_dir / DB_FILENAME)) as conn:
@@ -87,6 +96,8 @@ def create_app(config: Config) -> Flask:
     app.before_request(make_local_only_guard(config.allow_remote))
     CSRFProtect(app)
     app.register_error_handler(CSRFError, _csrf_failed)
+    app.register_error_handler(NotFound, _not_found)
+    app.register_error_handler(Forbidden, _forbidden)
     app.before_request(require_login)
 
     for helper in (

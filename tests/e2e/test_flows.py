@@ -30,8 +30,10 @@ def test_login_add_buy_and_undo(page: Page, site: Site) -> None:
     page.get_by_role("textbox", name="Units", exact=True).fill("7")
     page.get_by_role("textbox", name="Price (S$)").fill("40")
     page.get_by_role("button", name="Save").click()
-    expect(page.get_by_role("status")).to_contain_text("Added Buy 7 Orchid Bank")
-    expect(page.locator("#txn-list > li").first).to_contain_text("7 × S$ 40.00")
+    expect(page.get_by_role("status")).to_contain_text("Buy saved.")
+    expect(page.locator("#txn-list > li").first).to_contain_text(
+        "Buy 7 Orchid Bank at S$ 40.00"
+    )
 
     page.get_by_role("button", name="Undo").click()
     expect(page.get_by_role("status")).to_contain_text("Undone")
@@ -50,14 +52,21 @@ def test_preview_appears_before_save(page: Page, site: Site) -> None:
 
 def test_hide_amounts_masks_money_and_persists(page: Page, site: Site) -> None:
     log_in(page, site)
-    figure = page.locator(".metric-value .amount-value")
+    figure = page.locator(".statement .amount-value").first
     expect(figure).to_be_visible()
+    # The percentage and the bars are not money, and stay.
+    percent = page.locator(".statement strong").last
+    bar = page.locator(".market-bar .bar-ink").first
+    said = percent.inner_text()
     page.get_by_role("button", name="Hide amounts").click()
     expect(figure).to_be_hidden()
     page.reload()
     expect(figure).to_be_hidden()
     mask = "e => getComputedStyle(e, '::after').content"
-    assert page.locator(".metric-value .amount").evaluate(mask) == '"•••"'
+    assert page.locator(".statement .amount").first.evaluate(mask) == '"•••"'
+    assert "%" in said
+    expect(percent).to_have_text(said)
+    expect(bar).to_be_visible()
 
     manual = site.instrument_id("GBP", "Meridian Private Income Fund")
     page.goto(f"{site.url}/instruments/{manual}")

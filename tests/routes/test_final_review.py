@@ -131,8 +131,8 @@ def test_prices_and_rates_age_by_the_date_in_the_zone(
     prices.set_rate(portfolio.conn, "USD-SGD", dated, Decimal("1.30"))
     portfolio.conn.commit()
     text = visible_text(auth_client.get("/").text)
-    assert ("price stale since" in text) == is_stale
-    assert ("Exchange rate for US$ is from" in text) == is_stale
+    assert ("1 price is from" in text) == is_stale
+    assert ("The exchange rate for US$ is from" in text) == is_stale
 
 
 def test_the_demo_is_seeded_for_today_in_the_zone(
@@ -216,7 +216,7 @@ def test_a_stale_page_without_an_id_is_shown_what_is_stored_now(
     assert 'value="999"' not in response.text
 
 
-# --- yields and the ring -----------------------------------------------------
+# --- yields and shares -------------------------------------------------------
 
 
 def test_a_holding_that_pays_nothing_yields_zero(
@@ -238,18 +238,19 @@ def test_without_a_cost_there_is_no_yield(
     assert "Yield on cost –" in text
 
 
-def test_the_ring_has_a_legend(
+def test_each_market_row_names_itself_and_its_share(
     auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
+    """What the ring's legend said, the rows say now."""
     page = auth_client.get("/").text
-    found = re.search(r'<ul class="chart-legend".*?</ul>', page, re.DOTALL)
-    assert found, "no legend"
+    found = re.search(r'<ul class="market-list".*?</ul>', page, re.DOTALL)
+    assert found, "no markets"
     items = re.findall(r"<li>(.*?)</li>", found[0], re.DOTALL)
     assert len(items) == 2
-    for item, (slot, label, share) in zip(
+    for item, (label, share) in zip(
         items,
-        [(1, "SGD securities", "78.69%"), (2, "USD securities", "21.31%")],
+        [("SGD securities", "78.69%"), ("USD securities", "21.31%")],
         strict=True,
     ):
-        assert f"swatch series-{slot}" in item
-        assert visible_text(item) == f"{label} {share}"
+        assert visible_text(item).startswith(label)
+        assert f"{share} of total" in visible_text(item)

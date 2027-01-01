@@ -22,55 +22,105 @@
   </span>
 {%- endmacro %}
 
+{#- A gain or loss as a percentage alone, where the bar says how much. -#}
+{% macro change_pct(amount, pct) -%}
+  {%- set way = trend(amount) -%}
+  <span class="figure-change {{ way }}">
+    {%- if way == "gain" %}<span aria-hidden="true">▲</span> {% elif way == "loss" %}<span aria-hidden="true">▼</span> {% endif -%}
+    <span class="figure-pct">{{ fmt_pct(pct) }}</span></span>
+{%- endmacro %}
+
 {#- The unrealised figure beside a value and a cost, on every page. -#}
 {% macro unrealised(value, cost, pct, symbol) -%}
   {{ gain(shown_gain(value, cost), pct, symbol) }}
 {%- endmacro %}
 
+{#- The opening sentence of a page: what is held, and how that compares with
+    what was paid. "paid" is the subject of the comparison: "it" or "they". -#}
+{% macro statement(lead, value, cost, pct, symbol, paid="it") -%}
+  {%- set change = shown_gain(value, cost) -%}
+  {%- set way = trend(change) -%}
+  <p class="statement">{{ lead }} <strong>{{ money(value, symbol) }}</strong>.
+    {% if way == "flat" -%}
+      That is what {{ paid }} cost you.
+    {%- else -%}
+      That is <strong class="{{ way }}">{{ money(change|abs, symbol) }}</strong>
+      {{ "more" if way == "gain" else "less" }} than {{ paid }} cost you
+      {%- if pct is not none -%}
+        , {{ "up" if way == "gain" else "down" }} <strong class="{{ way }}">{{ fmt_share(pct|abs) }}</strong>
+      {%- endif -%}.
+    {%- endif %}</p>
+{%- endmacro %}
+
+{#- Cost against value, drawn; `bar` comes from domain.bars. The drawing is for
+    the eyes, the sentence beside it for everyone else. -#}
+{% macro cost_bar(bar, cost, value, symbol) -%}
+  <span class="bar">
+    <svg class="bar-drawing" aria-hidden="true" focusable="false">
+      <g class="bar-grow">
+        <rect class="bar-ink" x="0" y="20%" width="{{ bar.ink }}" height="60%"/>
+        {%- if bar.gain %}<rect class="bar-gain" x="{{ bar.gain.x }}" y="20%" width="{{ bar.gain.width }}" height="60%"/>{% endif %}
+        {%- if bar.loss %}<rect class="bar-loss" x="{{ bar.loss.x }}" y="20%" width="{{ bar.loss.width }}" height="60%" fill="url(#hatch)"/>{% endif %}
+        <line class="bar-marker" x1="{{ bar.cost }}" x2="{{ bar.cost }}" y1="0" y2="100%"/>
+      </g>
+    </svg>
+    <span class="visually-hidden">cost {{ money(cost, symbol) }},
+      {% if value is none %}no price{% else %}worth {{ money(value, symbol) }}{% endif %}</span>
+  </span>
+{%- endmacro %}
+
 {#- Where a held position's price comes from, when that is worth saying. -#}
-{% macro price_tag(source, stale, split_adjusted=false) -%}
-  {%- if source is none %}<span class="tag tag-warn">no price</span>
-  {%- elif source == "manual" %}<span class="tag">manual</span>
-  {%- elif stale %}<span class="tag tag-warn">stale</span>
-  {#- A fresh feed price is only named when there is more to say about it. #}
-  {%- elif split_adjusted %}<span class="tag">feed</span>
+{% macro price_tag(source, stale, split_adjusted=false, price_date=none) -%}
+  {%- if source is none %}<span class="tag">no price</span>
+  {%- elif source == "manual" %}<span class="tag">manual price</span>
+  {%- elif stale %}<span class="tag">price from {{ price_date.day }} {{ price_date.strftime("%b") }}</span>
   {%- endif -%}
   {%- if source is not none and split_adjusted %} <span class="tag">split-adjusted</span>{% endif -%}
 {%- endmacro %}
 
-{#- What was traded, under a transaction's headline. -#}
-{% macro txn_detail(txn, symbol) -%}
-  {%- if txn.type == "Split" %}
-    <span>Ratio {{ plain(txn.split_new) }} for {{ plain(txn.split_old) }}</span>
-  {%- else %}
-    <span>{{ fmt_units(txn.units) }} × {{ price(txn.price, symbol) }}</span>
-    {%- if txn.fees %}<span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}
-  {%- endif %}
-  {%- if txn.remarks %}<span>{{ txn.remarks }}</span>{% endif %}
+{#- A transaction as a line of the ledger: "Buy 100 Orchid Bank at S$ 41.20". -#}
+{% macro sentence(txn, name, symbol) -%}
+  {%- if txn.type == "Split" -%}
+    Split {{ name }}, {{ plain(txn.split_new) }} for {{ plain(txn.split_old) }}
+  {%- elif txn.type == "Div" -%}
+    Dividend on {{ fmt_units(txn.units) }} {{ name }} at {{ price(txn.price, symbol) }} each
+  {%- else -%}
+    {{ txn.type }} {{ fmt_units(txn.units) }} {{ name }} at {{ price(txn.price, symbol) }}
+  {%- endif -%}
 {%- endmacro %}
 
-{% macro empty_state(title, text) %}
-  <div class="card empty-state">
-    <div class="card-body">
-      <h2 class="h5">{{ title }}</h2>
-      <p class="text-body-secondary">{{ text }}</p>
-      <a class="btn btn-success" href="/transactions/new">Add a transaction</a>
+{#- The money of a transaction: paid out plain, received with "+". -#}
+{% macro txn_total(txn, total, symbol) -%}
+  {%- if total is not none %}{{ money(total, symbol, "" if txn.type == "Buy" else "+") }}{% endif -%}
+{%- endmacro %}
+
+{#- A sheet that has nothing on it yet. -#}
+{% macro empty_sheet(text, action="Add your first buy") %}
+  <div class="sheet">
+    <div class="part">
+      <p class="statement">{{ text }}</p>
+      <a class="btn btn-primary" href="/transactions/new">{{ action }}</a>
     </div>
   </div>
 {% endmacro %}
 
-{#- Navigation, shared by the top bar (desktop) and bottom bar (phone).
-    `menu` is "dropdown" or "dropup": which way the More menu opens. -#}
-{% macro nav_items(menu) %}
-  {% for href, label, prefix in [
-      ("/", "Summary", none),
-      ("/holdings/SGD", "Holdings", "/holdings"),
-      ("/transactions", "Transactions", "/transactions")] %}
-    {% set active = request.path.startswith(prefix) if prefix else request.path == href %}
-    <li class="nav-item">
-      <a class="nav-link{% if active %} active{% endif %}" href="{{ href }}"
-         {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
-    </li>
+{#- Navigation, shared by the top bar (desktop) and bottom bar (phone). The
+    phone's has "Add" in the middle; `menu` is which way "More" opens. -#}
+{% macro nav_items(menu, add_url=none) %}
+  {% set path = request.path %}
+  {% set adding = path == "/transactions/new" %}
+  {% for href, label, active in [
+      ("/", "Summary", path == "/"),
+      ("/holdings/SGD", "Holdings", path.startswith("/holdings")),
+      (add_url, "Add", adding),
+      ("/transactions", "Transactions", path.startswith("/transactions") and not adding)] %}
+    {% if href %}
+      <li class="nav-item">
+        <a class="nav-link{% if label == 'Add' %} nav-add{% endif %}{% if active %} active{% endif %}" href="{{ href }}"
+           {% if label == "Add" %}aria-label="Add transaction"{% endif %}
+           {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+      </li>
+    {% endif %}
   {% endfor %}
   <li class="nav-item {{ menu }}">
     <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown"

@@ -34,7 +34,14 @@ MAX_NAME = 80
 MAX_REMARKS = 200
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _ID = re.compile(r"[0-9]{1,12}")
-_TOTAL_LABELS = {"Buy": "Total paid", "Sell": "You receive", "Div": "Dividend"}
+_TOTAL_LABELS = {"Buy": "You pay", "Sell": "You receive", "Div": "You receive"}
+# What each type is called where a button or message speaks of one.
+NOUNS: dict[TxnType, str] = {
+    "Buy": "buy",
+    "Sell": "sale",
+    "Div": "dividend",
+    "Split": "split",
+}
 BREAKS_LATER = "This would break a later transaction."
 
 

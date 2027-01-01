@@ -122,7 +122,7 @@ def test_sell_more_than_held_raises() -> None:
     history = [buy("2024-01-02", "3", "10"), sell("2024-03-01", "5", "11")]
     with pytest.raises(LedgerError) as caught:
         compute_position(history)
-    assert caught.value.message == "Cannot sell 5 units: only 3 held on 2024-03-01"
+    assert caught.value.message == "Cannot sell 5 units: only 3 held on 1 Mar 2024"
     assert str(caught.value) == caught.value.message
     assert caught.value.txn_index == 1
 
