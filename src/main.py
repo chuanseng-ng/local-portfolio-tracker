@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 import os
 import sys
 from contextlib import closing
@@ -28,6 +29,9 @@ from setup.config import Config, ConfigError
 from setup.db import DB_FILENAME, close_db, connect, migrate
 from setup.money import fmt_money, fmt_pct, fmt_price, fmt_share, fmt_units, trend
 from setup.security_headers import init_security_headers
+
+# Not in every system's table, and the manifest is served as a plain file.
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 def _fmt_date(day: date) -> str:

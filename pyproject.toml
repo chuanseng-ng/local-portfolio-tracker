@@ -50,3 +50,4 @@ ignore_missing_imports = true
 pythonpath = ["src", "."]
 testpaths = ["tests"]
 addopts = "--import-mode=importlib"
+markers = ["e2e: drives a live server with a real browser"]

@@ -23,7 +23,9 @@ WINDOW_NS = 15 * 60 * 1_000_000_000
 # Bounds memory if many different addresses fail to log in.
 _MAX_TRACKED = 10_000
 # Every other endpoint needs a login, whether or not it is decorated.
-PUBLIC_ENDPOINTS = frozenset({"auth.login", "health.healthz", "static"})
+PUBLIC_ENDPOINTS = frozenset(
+    {"auth.login", "health.healthz", "health.favicon", "static"}
+)
 _LOCAL_ADDRESSES = frozenset({"127.0.0.1", "::1"})
 
 

@@ -111,6 +111,59 @@ h1, h2, h3, h4, h5, h6,
     font-weight: 600;
 }
 
+/* One focus ring for everything reached by keyboard. "!important" because
+   Bootstrap takes the outline off buttons and fields with stronger selectors. */
+:focus-visible {
+    outline: 2px solid var(--ft-accent) !important;
+    outline-offset: 2px;
+}
+
+/* While the day or month of a date is being typed, the field itself is not
+   ":focus-visible". */
+input[type="date"]:focus-within {
+    outline: 2px solid var(--ft-accent) !important;
+    outline-offset: 2px;
+}
+
+/* Whatever is tabbed to is scrolled clear of the header, and of the bottom bar
+   and the "+" button (WCAG 2.4.11, focus not obscured). */
+html:has(body.signed-in) {
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 5.5rem;
+}
+
+@media (max-width: 767.98px) {
+    html:has(body.signed-in) {
+        scroll-padding-bottom: 9rem;
+    }
+}
+
+/* A radio drawn as a button: the ring goes round what is seen. */
+.btn-check:focus-visible + .btn {
+    outline: 2px solid var(--ft-accent) !important;
+    outline-offset: 2px;
+}
+
+/* Off screen until it is tabbed to. */
+.skip-link {
+    position: fixed;
+    z-index: 1080;
+    top: 0.5rem;
+    left: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid var(--ft-border);
+    border-radius: 8px;
+    background-color: var(--ft-surface);
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
 /* Room for the bottom bar and the floating button. */
 body.signed-in main {
     padding-bottom: 9rem !important;
@@ -806,7 +859,12 @@ a.btn {
 
 .sort-link {
     gap: 0.2rem;
+    min-width: 44px;
     color: inherit;
+}
+
+.holdings-table .num .sort-link {
+    justify-content: flex-end;
 }
 
 .name-link {
@@ -989,5 +1047,77 @@ a.btn {
     .form-side {
         position: sticky;
         top: 5rem;
+    }
+}
+
+/* Below that the form is one column: the effect and "Save" stay just above the
+   bottom bar while the fields are typed in, with the panel drawn small. */
+@media (max-width: 991.98px) {
+    :root {
+        /* The height of the bottom bar, where there is one. */
+        --ft-nav-height: calc(53px + env(safe-area-inset-bottom));
+    }
+
+    /* A field scrolled to must not end up under the panel. */
+    html:has(#txn-form) {
+        scroll-padding-bottom: 20rem;
+    }
+
+    .form-column {
+        position: sticky;
+        z-index: 1020;
+        bottom: var(--ft-nav-height);
+        padding-bottom: 0.5rem;
+        background-color: var(--ft-bg);
+    }
+
+    #preview {
+        margin-bottom: 0.5rem !important;
+        font-size: 0.8125rem;
+    }
+
+    #preview .card-body {
+        padding: 0.4rem 0.75rem;
+    }
+
+    #preview .card-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    #preview .preview-table th,
+    #preview .preview-table td {
+        padding-top: 0.15rem;
+        padding-bottom: 0.15rem;
+    }
+
+    #preview .preview-extra > div {
+        padding: 0.15rem 0;
+    }
+
+    #preview .preview-error {
+        margin-bottom: 0.25rem;
+        padding: 0.25rem 0.5rem;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+    :root {
+        --ft-nav-height: 0px;
+    }
+}
+
+/* Too short a screen to give up part of it (a phone on its side). */
+@media (max-width: 991.98px) and (max-height: 500px) {
+    .form-column {
+        position: static;
+    }
+
+    html:has(#txn-form) {
+        scroll-padding-bottom: 0;
     }
 }
