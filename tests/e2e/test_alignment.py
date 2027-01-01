@@ -45,7 +45,7 @@ def test_tags_touch_neither_the_price_nor_each_other(
     # One holding with every tag that can sit together, so that they wrap.
     with closing(connect(site.database)) as conn:
         conn.execute(
-            "UPDATE instruments SET last_fetch_failed_on = ?, currency_differs = 1 "
+            "UPDATE instruments SET last_fetch_failed_on = ?, ticker_currency = 'USD' "
             "WHERE name = ?",
             (today().isoformat(), "Orchid Bank"),
         )

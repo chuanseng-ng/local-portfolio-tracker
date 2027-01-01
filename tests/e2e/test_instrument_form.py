@@ -86,7 +86,7 @@ def test_an_unknown_ticker_and_another_currency(
     page.get_by_text("Use it anyway").click()
     page.get_by_role("button", name="Save with this ticker").click()
     expect(page.get_by_role("status")).to_have_text("Instrument added.")
-    expect(page.locator(".tag", has_text="currency differs")).to_be_visible()
+    expect(page.locator(".tag", has_text="converted from USD")).to_be_visible()
     assert width_of(page) <= NARROW["width"]
     assert errors == []
 

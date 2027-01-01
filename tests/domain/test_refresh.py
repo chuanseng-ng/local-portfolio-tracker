@@ -251,10 +251,11 @@ def test_a_price_in_another_currency_is_refused_until_the_owner_accepts_it(
     )
     conn.commit()
     now[0] += dt.timedelta(minutes=2)
-    # Accepted, so no longer a failure; but its number is not one in US dollars.
+    # Accepted, and converted: 81.45 pounds * 1.7 / 1.35.
+    feed.quotes["GBPSGD=X"] = quote("GBPSGD=X", "1.7")
     result = refresh_prices(conn, feed, TODAY, "manual")
-    assert (result.updated, result.failed, result.other_currency) == (0, (), 1)
-    assert rows(conn, one) == []
+    assert (result.updated, result.failed) == (1, ())
+    assert rows(conn, one) == [("2027-01-01", "102.56666667", "feed")]
 
 
 def test_a_checked_ticker_that_changes_currency_keeps_its_old_price(
@@ -294,7 +295,7 @@ def test_being_checked_is_not_consent_to_another_currency(
     assert rows(conn, one) == []
     found = instruments.get(conn, one)
     assert found
-    assert found.currency_differs
+    assert found.ticker_currency is None
 
 
 class Broken:

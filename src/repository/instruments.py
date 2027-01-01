@@ -23,7 +23,6 @@ class Instrument:
     ticker_checked: bool  # the feed has answered for it, or the owner said so
     last_fetch_failed_on: dt.date | None  # None while the last fetch worked
     ticker_currency: str | None  # accepted for this ticker, if any has been
-    currency_differs: bool  # the latest quote was not in the market's currency
 
 
 def _decimal(text: str | None) -> Decimal | None:
@@ -57,7 +56,6 @@ def _instrument(row: sqlite3.Row) -> Instrument:
             else None
         ),
         ticker_currency=row["ticker_currency"],
-        currency_differs=bool(row["currency_differs"]),
     )
 
 
@@ -166,7 +164,7 @@ def update_details(
     if ticker != old.ticker:
         conn.execute(
             "UPDATE instruments SET ticker_checked = 0, last_fetch_failed_on = NULL, "
-            "ticker_currency = NULL, currency_differs = 0 WHERE id = ?",
+            "ticker_currency = NULL WHERE id = ?",
             (id,),
         )
     conn.execute(

@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
+from domain.conversion import convert, missing_rate
 from feed.base import Feed, FeedUnavailable, Quote, UnknownSymbol
 from repository import feed_state, instruments, markets, prices, submissions
 from repository.instruments import Instrument
@@ -60,6 +61,9 @@ class Check:
     market_label: str
     currency: str  # the market's
     symbol: str  # of the quote's currency
+    market_symbol: str
+    converted: Decimal | None = None  # the price in the market's currency
+    missing: str | None = None  # the currency there is no rate for, to convert
     unaccepted: bool = False  # sent again without "Use it anyway" ticked
 
     @property
@@ -196,6 +200,7 @@ def _look_up(
     form: Mapping[str, str],
     details: Details,
     feed: Feed | None,
+    today: date,
 ) -> Quote | Refused | None:
     """The quote to save with, None to save unchecked, or why to save nothing."""
     ticker = details.ticker
@@ -214,14 +219,22 @@ def _look_up(
         MARKET_LABELS.get(market.code, market.code),
         market.currency,
         _symbol(conn, quote.currency) if quote else "",
+        market.symbol,
     )
+    if quote and quote.currency != market.currency:
+        money = (quote.currency, market.currency)
+        check = replace(
+            check,
+            converted=convert(conn, quote.price, *money, today),
+            missing=missing_rate(conn, *money, today),
+        )
     if quote is None:
         if _typed_ticker(form.get("unchecked_ticker", "")) == ticker:
             return None
     elif _typed_ticker(form.get("confirmed_ticker", "")) == ticker:
         if not check.differs or form.get("use_anyway"):
             return quote
-        return Refused(check=Check(**{**vars(check), "unaccepted": True}))
+        return Refused(check=replace(check, unaccepted=True))
     return Refused(check=check)
 
 
@@ -258,20 +271,26 @@ def _write(
 
 
 def _record_quote(
-    conn: sqlite3.Connection, instrument_id: int, details: Details, quote: Quote
+    conn: sqlite3.Connection,
+    instrument_id: int,
+    details: Details,
+    quote: Quote,
+    today: date,
 ) -> None:
-    """Keep what the owner has just confirmed: the currency, and the price if it
-    is in the market's."""
+    """Keep what the owner has just confirmed: the currency, and the price in
+    the market's, if there is a rate to convert it with."""
     assert details.ticker  # noqa: S101 - the quote is of it
-    differs = quote.currency != details.market.currency
-    feed_state.mark_fetched(
-        conn, instrument_id, details.ticker, quote.currency, differs=differs
-    )
-    if not differs:
-        # Dated as the feed dates it, so that the next close replaces it. Any
-        # later-dated one was fetched under another ticker, and would hide this.
-        prices.delete_feed_prices_after(conn, instrument_id, quote.date)
-        prices.set_feed_price(conn, instrument_id, quote.date, quote.price)
+    feed_state.mark_fetched(conn, instrument_id, details.ticker, quote.currency)
+    price: Decimal | None = quote.price
+    if quote.currency != details.market.currency:
+        price = convert(
+            conn, quote.price, quote.currency, details.market.currency, today
+        )
+    # Dated as the feed dates it, so that the next close replaces it. Any
+    # later-dated one was fetched under another ticker, and would hide this.
+    prices.delete_feed_prices_after(conn, instrument_id, quote.date)
+    if price is not None:
+        prices.set_feed_price(conn, instrument_id, quote.date, price)
 
 
 def submit(
@@ -293,7 +312,7 @@ def submit(
     quote: Quote | None = None
     if details.ticker and not _unchanged(details, instrument):
         # Before the write lock is taken: the feed may be slow to answer.
-        found = _look_up(conn, form, details, feed)
+        found = _look_up(conn, form, details, feed, today)
         if isinstance(found, Refused):
             return found
         quote = found
@@ -308,7 +327,7 @@ def submit(
         return Refused({"name": problem})
     instrument_id = _write(conn, details, instrument, today)
     if quote:
-        _record_quote(conn, instrument_id, details, quote)
+        _record_quote(conn, instrument_id, details, quote, today)
     submissions.record(conn, sent, saved_url.format(instrument_id))
     conn.commit()
     return Saved(instrument_id)

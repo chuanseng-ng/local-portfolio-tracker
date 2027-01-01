@@ -209,7 +209,8 @@ def _add(
         today=today,
     )
     if holding.ticker:  # the demo's feed knows each of them
-        currency = "SGD" if holding.market == "SGD" else "USD"
+        # The London funds are priced in US dollars.
+        currency = {"SGD": "SGD", "TWD": "TWD"}.get(holding.market, "USD")
         feed_state.mark_fetched(conn, instrument_id, holding.ticker, currency)
     for txn in _history(holding, rng):
         transactions.insert(conn, instrument_id, txn, None)

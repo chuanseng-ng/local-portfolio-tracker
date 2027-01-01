@@ -47,7 +47,6 @@ def test_create_and_get(conn: sqlite3.Connection) -> None:
         ticker_checked=False,
         last_fetch_failed_on=None,
         ticker_currency=None,
-        currency_differs=False,
     )
     assert instruments.get(conn, new_id + 1) is None
 

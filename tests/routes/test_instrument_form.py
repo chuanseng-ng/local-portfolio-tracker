@@ -13,7 +13,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from tests.conftest import today
 from tests.routes.conftest import Portfolio, sent
-from tests.routes.test_refresh_routes import flashes, press
+from tests.routes.test_refresh_routes import flashes
 from tests.routes.test_summary_routes import visible_text
 
 from feed.base import Quote
@@ -130,7 +130,7 @@ def test_confirming_saves_and_writes_the_price(
     assert (saved.ticker, saved.sector) == ("ORC.SI", "Financials")
     assert saved.annual_dividend_per_unit == Decimal("0.6")
     assert saved.ticker_checked
-    assert (saved.ticker_currency, saved.currency_differs) == ("SGD", False)
+    assert saved.ticker_currency == "SGD"
     # Dated as the feed dates it, so that a later close replaces it.
     assert stored_prices(portfolio, saved.id) == [(friday.isoformat(), "41.2")]
 
@@ -178,30 +178,7 @@ def test_another_currency_must_be_acknowledged(
     assert every(portfolio) == []
 
 
-def test_use_it_anyway_saves_but_never_stores_the_foreign_price(
-    app: Flask, auth_client: FlaskClient, portfolio: Portfolio
-) -> None:
-    feed = use_feed(app, quoted(currency="USD"))
-    add(auth_client, confirmed_ticker="ORC.SI", use_anyway="1")
-    saved = only(portfolio)
-    assert saved.ticker_checked
-    assert (saved.ticker_currency, saved.currency_differs) == ("USD", True)
-    assert stored_prices(portfolio, saved.id) == []
-
-    portfolio.txn(saved.id, "Buy", "10", "40")
-    assert flashes(press(auth_client)) == ["0 prices updated."]
-    assert "ORC.SI" in feed.calls
-    assert stored_prices(portfolio, saved.id) == []
-    after = only(portfolio)
-    assert after.last_fetch_failed_on is None
-    for path in ("/holdings/SGD", f"/instruments/{saved.id}"):
-        page = auth_client.get(path).text
-        assert re.search(r'class="tag">currency differs<', page), path
-        assert re.search(r'class="tag">no price<', page), path
-        assert "41.20" not in page
-
-
-def test_an_old_price_stays_while_the_currency_differs(
+def test_an_old_price_stays_until_there_is_a_rate_to_convert_with(
     app: Flask, auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     held = portfolio.instrument("Orchid Bank", price="12")
@@ -211,7 +188,6 @@ def test_an_old_price_stays_while_the_currency_differs(
     assert auth_client.post(f"/instruments/{held}", data=data).status_code == 302
     page = auth_client.get("/holdings/SGD").text
     assert "S$ 120.00" in page
-    assert "currency differs" in page
     # A manual price still wins.
     data = NEW | sent() | {"manual_price": "13"}
     assert auth_client.post(f"/instruments/{held}", data=data).status_code == 302

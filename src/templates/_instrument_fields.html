@@ -74,10 +74,15 @@
     <div class="ticker-check" role="group" aria-labelledby="ticker-check-found" tabindex="-1" autofocus>
       {% set quote = check.quote %}
       {% if quote %}
-        <p class="ticker-found" id="ticker-check-found">{{ check.ticker }}: {{ quote.name }}, {{ quote.currency }}, last {{ price(quote.price, check.symbol) }}.</p>
+        <p class="ticker-found" id="ticker-check-found">{{ check.ticker }}: {{ quote.name }}, {{ quote.currency }}, last
+          {% if check.converted is not none %}{{ price(check.converted, check.market_symbol) }} ({{ price(quote.price, check.symbol) }}).
+          {%- else %}{{ price(quote.price, check.symbol) }}.{% endif %}</p>
         {% if check.differs %}
           <p class="warning">This ticker trades in {{ quote.currency }}, but {{ check.market_label }} holdings are in {{ check.currency }}.
-            Its price will not be used, so type a manual price for this holding.</p>
+            Prices will be converted at the latest exchange rate.</p>
+          {% if check.missing %}
+            <p class="warning">No {{ check.missing }} exchange rate is stored yet; the first refresh will fetch one.</p>
+          {% endif %}
           <div>
             <label class="check-line">
               <input type="checkbox" name="use_anyway" value="1" required

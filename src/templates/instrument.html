@@ -32,13 +32,16 @@
             <div><dt>Cost</dt><dd>{{ money(v.position.cost, symbol) }}</dd></div>
             <div>
               <dt>Last price
-                {% if not holding.closed and (v.price_source or holding.unchecked or instrument.currency_differs) %}{{ price_tag(holding) }}
-                {% elif instrument.currency_differs %}<span class="tag">currency differs</span>{% endif %}
+                {% if not holding.closed and (v.price_source or holding.unchecked) %}{{ price_tag(holding) }}
+                {% elif holding.converted_from %}<span class="tag">converted from {{ holding.converted_from }}</span>{% endif %}
                 {% if holding.price_date %}<span class="dt-note">as of {{ fmt_date(holding.price_date) }}</span>{% endif %}
               </dt>
               <dd>{{ price(v.last_price, symbol) }}</dd>
             </div>
           </dl>
+          {% if instrument.ticker_currency and instrument.ticker_currency != market.currency %}
+            <p class="soft mt-2">Prices for this ticker arrive in {{ instrument.ticker_currency }} and are converted at the latest rate.</p>
+          {% endif %}
           {% if v.market_value is none and not holding.closed %}
             <p class="warning">There is no price for this holding. Add a manual price under "Edit details".</p>
           {% endif %}

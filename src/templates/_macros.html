@@ -99,7 +99,7 @@
   {%- endif -%}
   {%- if source is not none and holding.split_adjusted %} <span class="tag">split-adjusted</span>{% endif -%}
   {%- if holding.unchecked %} <span class="tag">ticker not checked</span>{% endif -%}
-  {%- if holding.instrument.currency_differs %} <span class="tag">currency differs</span>{% endif -%}
+  {%- if holding.converted_from %} <span class="tag">converted from {{ holding.converted_from }}</span>{% endif -%}
 {%- endmacro %}
 
 {#- The button that fetches every price, as a plain form, and when that last

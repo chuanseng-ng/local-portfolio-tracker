@@ -35,7 +35,7 @@ def _say(result: RefreshResult) -> None:
             "The price feed could not be reached. Your prices are unchanged.", "error"
         )
         return
-    asked = result.updated or result.failed or result.other_currency or result.older
+    asked = result.updated or result.failed or result.older
     if asked:
         unit = "price" if result.updated == 1 else "prices"
         sentence = f"{result.updated} {unit} updated."

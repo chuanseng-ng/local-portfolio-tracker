@@ -130,6 +130,10 @@ The feed is Yahoo Finance's unofficial interface: it may change, limit you or
 stop working. Prices then stay as they were, marked stale, and you can type a
 price by hand. To fetch nothing at all, set `PORTFOLIO_FEED=off`.
 
+A ticker quoted in another currency than its market's can be accepted when you
+add it. Its prices are then converted at the latest exchange rate, and the
+holding says so. With no rate from the last 7 days, no price is stored.
+
 ## The daily job and backups
 
 Each day at `PORTFOLIO_DAILY_JOB_TIME` (default `00:05`) the app fetches prices,

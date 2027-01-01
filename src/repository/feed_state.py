@@ -13,40 +13,26 @@ Kind = Literal["daily", "manual"]
 
 
 def mark_fetched(
-    conn: sqlite3.Connection,
-    instrument_id: int,
-    ticker: str,
-    currency: str,
-    *,
-    differs: bool = False,
+    conn: sqlite3.Connection, instrument_id: int, ticker: str, currency: str
 ) -> bool:
     """Note a good answer for this ticker, in the currency accepted for it.
 
-    ``differs`` says that is not the market's, so there is no price to store.
     False if the instrument no longer has the ticker.
     """
     cursor = conn.execute(
         "UPDATE instruments SET ticker_checked = 1, last_fetch_failed_on = NULL, "
-        "ticker_currency = ?, currency_differs = ? WHERE id = ? AND ticker = ?",
-        (currency, differs, instrument_id, ticker),
+        "ticker_currency = ? WHERE id = ? AND ticker = ?",
+        (currency, instrument_id, ticker),
     )
     return cursor.rowcount == 1
 
 
 def mark_failed(
-    conn: sqlite3.Connection,
-    instrument_id: int,
-    ticker: str,
-    day: dt.date,
-    *,
-    differs: bool | None = None,
+    conn: sqlite3.Connection, instrument_id: int, ticker: str, day: dt.date
 ) -> None:
-    """``differs`` is None when there was no quote to compare."""
     conn.execute(
-        "UPDATE instruments SET last_fetch_failed_on = ?, "
-        "currency_differs = coalesce(?, currency_differs) "
-        "WHERE id = ? AND ticker = ?",
-        (day.isoformat(), differs, instrument_id, ticker),
+        "UPDATE instruments SET last_fetch_failed_on = ? WHERE id = ? AND ticker = ?",
+        (day.isoformat(), instrument_id, ticker),
     )
 
 

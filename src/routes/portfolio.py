@@ -13,7 +13,7 @@ from flask import current_app
 
 from domain.ledger import Txn, Valuation, compute_position, value
 from domain.pricing import adjust_price_for_splits
-from repository import feed_state, instruments, prices, transactions
+from repository import feed_state, instruments, markets, prices, transactions
 from repository.instruments import Instrument
 from setup import clock
 
@@ -36,6 +36,7 @@ class Holding:
     unchecked: bool  # has a ticker the feed has never answered for
     traded: bool  # has at least one transaction
     split_adjusted: bool  # the price is from before a split, and divided by it
+    converted_from: str | None  # the currency the price in use was quoted in
 
     @property
     def closed(self) -> bool:
@@ -98,6 +99,14 @@ def load_holding(
     # Without a ticker nothing is fetched, so nothing can be stale.
     stale = bool(shown and instrument.ticker and instrument.last_fetch_failed_on)
     unchecked = bool(instrument.ticker and not instrument.ticker_checked)
+    quoted = instrument.ticker_currency
+    converted = (
+        quoted
+        if price_date
+        and quoted
+        and quoted != markets.currency_of(conn, instrument.market_code)
+        else None
+    )
     return Holding(
         instrument,
         valuation,
@@ -107,6 +116,7 @@ def load_holding(
         unchecked,
         bool(history),
         adjusted,
+        converted,
     )
 
 

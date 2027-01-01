@@ -13,12 +13,12 @@ import threading
 import time
 from dataclasses import dataclass
 
+from domain.conversion import BASE_CURRENCY, convert, rate_pair
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
 from repository import feed_state, instruments, markets, prices
 from repository.feed_state import Kind
 from setup import clock
 
-BASE_CURRENCY = "SGD"
 MANUAL_INTERVAL_S = 60
 # This many requests in a row with no answer: stop asking.
 _GIVE_UP_AFTER = 3
@@ -35,8 +35,6 @@ class RefreshResult:
     rates_updated: int
     rates_failed: tuple[str, ...]  # pairs
     unavailable: bool  # the feed could not be reached at all
-    # Answered in another currency, accepted by the owner: no price to store.
-    other_currency: int = 0
     older: int = 0  # answered with less than is already stored
 
 
@@ -131,62 +129,70 @@ def _run(
 ) -> RefreshResult:
     listed = instruments.list_for_feed(conn)
     currencies = {m.code: m.currency for m in markets.list_markets(conn)}
+    # What a ticker converts between: its quotes' currency and its market's.
+    converting = {
+        currency
+        for instrument in listed
+        if instrument.ticker_currency
+        and instrument.ticker_currency != currencies[instrument.market_code]
+        for currency in (
+            instrument.ticker_currency,
+            currencies[instrument.market_code],
+        )
+    }
     in_use = {currencies[code] for code in instruments.markets_in_use(conn)}
-    pairs = [
-        f"{currency}-{BASE_CURRENCY}" for currency in sorted(in_use - {BASE_CURRENCY})
-    ]
-    if not listed and not pairs:
+    first = [rate_pair(c) for c in sorted(converting - {BASE_CURRENCY})]
+    last = [rate_pair(c) for c in sorted(in_use - converting - {BASE_CURRENCY})]
+    if not listed and not last:
         return RefreshResult(0, (), 0, (), False)
     run_id = feed_state.start_run(conn, kind, clock.utc_now())
     conn.commit()
 
-    updated = other_currency = older = rates_updated = 0
+    updated = older = rates_updated = 0
     failed: list[str] = []
     rates_failed: list[str] = []
+
+    def fetch_rate(pair: str) -> None:
+        nonlocal rates_updated
+        quote = feed.quote(fx_symbol(pair))
+        if quote and quote.currency == BASE_CURRENCY:
+            prices.set_rate(conn, pair, quote.date, quote.price)
+            conn.commit()
+            rates_updated += 1
+        else:
+            rates_failed.append(pair)
+
     try:
+        # Before the prices that are converted with them.
+        for pair in first:
+            fetch_rate(pair)
+
         for instrument in listed:
             ticker = instrument.ticker
             assert ticker  # noqa: S101 - only those with one are listed
             quote = feed.quote(ticker)
-            # A price in another currency than the market's is never stored.
-            differs = (
-                None
-                if quote is None
-                else quote.currency != currencies[instrument.market_code]
-            )
-            accepted = instrument.ticker_currency
-            # A currency that has changed from the accepted one is a failed fetch.
-            if (
-                quote is None
-                or (accepted and quote.currency != accepted)
-                or (differs and not accepted)
-            ):
-                feed_state.mark_failed(
-                    conn, instrument.id, ticker, today, differs=differs
+            market = currencies[instrument.market_code]
+            price = None
+            # Any currency but the accepted one is a failed fetch.
+            if quote and quote.currency == (instrument.ticker_currency or market):
+                price = (
+                    quote.price
+                    if quote.currency == market
+                    else convert(conn, quote.price, quote.currency, market, today)
                 )
+            if quote is None or price is None:
+                feed_state.mark_failed(conn, instrument.id, ticker, today)
                 failed.append(instrument.name)
-            elif differs:
-                # The owner has been warned of this and has said to use the ticker.
-                feed_state.mark_fetched(
-                    conn, instrument.id, ticker, quote.currency, differs=True
-                )
-                other_currency += 1
             elif _older(conn, instrument.id, quote):
                 # Nothing newer to be had: price, stale flag and all stay.
                 older += 1
             elif feed_state.mark_fetched(conn, instrument.id, ticker, quote.currency):
-                prices.set_feed_price(conn, instrument.id, quote.date, quote.price)
+                prices.set_feed_price(conn, instrument.id, quote.date, price)
                 updated += 1
             conn.commit()
 
-        for pair in pairs:
-            quote = feed.quote(fx_symbol(pair))
-            if quote and quote.currency == BASE_CURRENCY:
-                prices.set_rate(conn, pair, quote.date, quote.price)
-                conn.commit()
-                rates_updated += 1
-            else:
-                rates_failed.append(pair)
+        for pair in last:
+            fetch_rate(pair)
     finally:
         # Whatever happened, the run is over. What was being written is not kept.
         conn.rollback()
@@ -198,7 +204,6 @@ def _run(
         rates_updated,
         tuple(rates_failed),
         feed.unreachable,
-        other_currency,
         older,
     )
 
