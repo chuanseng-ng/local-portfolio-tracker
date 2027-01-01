@@ -38,6 +38,15 @@ The app reads the old spreadsheet once, from an .xlsx download.
    show how the spreadsheet converts currencies and totals cash; send those to
    whoever maintains the app.
 
+Two kinds of row are not copied as they stand. Both are listed before you
+confirm, and on the report:
+
+- Crypto is left out: a Stock Summary row whose `Category` (the sector) is
+  Crypto, its transactions, and the Cash Register rows that name it. You can
+  still add crypto instruments by hand.
+- A sell of more units than were held sells what was held. Differences this
+  causes are shown under "Changed on import", apart from the others.
+
 The file is read and not stored. The limit is 10 MB. Tickers come in unchecked
 and are checked on the first price refresh.
 

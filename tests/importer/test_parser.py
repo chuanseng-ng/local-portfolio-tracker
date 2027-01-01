@@ -360,8 +360,14 @@ def test_a_padding_row_is_one_with_no_date_type_or_stock() -> None:
 
 def test_selling_more_than_is_held() -> None:
     sheets = happy()
+    # The owner's rule: it sells what is held. See test_awkward_rows.py.
     set_cell(sheets, "Transactions", 7, "Transacted Units", 101)
-    check(only_problem(sheets), "Transactions", 7, "Cannot sell", "Orchid Bank")
+    book, problems = parse_workbook(build(sheets), TODAY)
+    assert problems == []
+    assert book is not None
+    assert [(a.sheet, a.row, a.kind) for a in book.adjustments] == [
+        ("Transactions", 7, "sell_reduced")
+    ]
 
 
 @pytest.mark.parametrize(

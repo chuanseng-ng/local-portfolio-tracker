@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import get_args
 
-from domain.ledger import LedgerError, Txn, compute_position
+from domain.ledger import LedgerError, Txn, apply, compute_position
 from importer import formulas
 from importer.archive import MAX_COLUMNS, FileRefused, Grid, read_values
 from importer.cells import (
@@ -26,6 +26,7 @@ from importer.cells import (
     shown,
 )
 from importer.model import (
+    Adjustment,
     CashEntry,
     Flow,
     HistoryRow,
@@ -39,6 +40,7 @@ from importer.model import (
     TxnType,
     Unlisted,
 )
+from setup.money import fmt_units
 
 # Each tab of trades, its tab of instruments, and their market.
 _MARKET_SHEETS = (
@@ -103,6 +105,8 @@ _HISTORY_HEADERS = (
 
 CATEGORIES = ("Dividend", "Growth", "Cold Storage", "Archive", "Cash")
 _ARCHIVE = "Archive"
+_CRYPTO = "crypto"  # the sector of what the import leaves out
+_MIXED = "{} is Crypto on one row and not on another."
 # As long as the app's own forms allow.
 _MAX_NAME, _MAX_SECTOR, _MAX_TICKER = 200, 40, 20
 _UNITS_DP = 8  # the finest the app holds
@@ -276,10 +280,35 @@ def _padding(row: _Row, grid: Grid, skipped: dict[str, int]) -> None:
 
 
 @dataclass
+class _LeftOut:
+    """A crypto instrument, and how many of its rows went with it."""
+
+    sheet: str
+    row: int
+    name: str
+    trades: int = 0
+    cash: int = 0
+
+    def adjustment(self) -> Adjustment:
+        trades = "transaction row" if self.trades == 1 else "transaction rows"
+        cash = "cash row" if self.cash == 1 else "cash rows"
+        return Adjustment(
+            self.sheet,
+            self.row,
+            self.name,
+            "left_out",
+            f"{self.name} is crypto, so it is left out, with {self.trades} "
+            f"{trades} and {self.cash} {cash}.",
+        )
+
+
+@dataclass
 class _Reading:
     today: dt.date
     problems: _Problems = field(default_factory=_Problems)
     instruments: dict[tuple[str, str], Instrument] = field(default_factory=dict)
+    left_out: dict[tuple[str, str], _LeftOut] = field(default_factory=dict)
+    reduced: list[Adjustment] = field(default_factory=list)
     transactions: list[Transaction] = field(default_factory=list)
     figures: list[SheetFigure] = field(default_factory=list)
     skipped: dict[str, int] = field(default_factory=dict)
@@ -292,7 +321,19 @@ class _Reading:
             if is_blank(row.values["Stock Name"]):
                 _padding(row, grid, self.skipped)
                 continue
-            self._instrument(row, market)
+            if normalise_label(row.values.get(_SECTOR)).casefold() == _CRYPTO:
+                self._leave_out(row, market)
+            else:
+                self._instrument(row, market)
+
+    def _leave_out(self, row: _Row, market: str) -> None:
+        """A crypto row: nothing else of it is read."""
+        name = normalise_label(row.values["Stock Name"])[:_MAX_NAME]
+        key = market, _key(name)
+        if key in self.instruments:
+            row.fail(_MIXED.format(shown(name)))
+            return
+        self.left_out.setdefault(key, _LeftOut(row.sheet, row.number, name))
 
     def _instrument(self, row: _Row, market: str) -> None:
         name = normalise_label(row.text("Stock Name"))
@@ -328,6 +369,8 @@ class _Reading:
         )
         if name and (market, _key(name)) in self.instruments:
             row.fail(f"{shown(name)} is already on a row above.")
+        if name and (market, _key(name)) in self.left_out:
+            row.fail(_MIXED.format(shown(name)))
         if not row.ok or category is None:
             return
         self.instruments[market, _key(name)] = Instrument(
@@ -353,6 +396,10 @@ class _Reading:
         for row in _rows(self.problems, sheet, grid, _TRANSACTION_HEADERS):
             if all(is_blank(row.values[h]) for h in ("Date", "Type", "Stock")):
                 _padding(row, grid, self.skipped)
+                continue
+            stock = _key(normalise_label(row.values["Stock"])[:_MAX_NAME])
+            if gone := self.left_out.get((market, stock)):
+                gone.trades += 1
                 continue
             self._transaction(row, market)
 
@@ -421,11 +468,56 @@ class _Reading:
             )
         )
 
+    def reduce_oversells(self, first: int) -> None:
+        """A sell of more than is held sells what is held.
+
+        For the transactions from ``first`` on, which are one market's, each
+        instrument taken in the ledger's order. A sell with nothing held is
+        left alone: that is no sale, and the ledger check reports it.
+        """
+        histories: dict[str, list[int]] = {}
+        for index in range(first, len(self.transactions)):
+            name = _key(self.transactions[index].instrument_name)
+            histories.setdefault(name, []).append(index)
+        for indexes in histories.values():
+            indexes.sort(key=lambda i: (self.transactions[i].date, i))
+            position = compute_position([])
+            for index in indexes:
+                item = self.transactions[index]
+                if item.type == "Sell" and 0 < position.units < item.units:
+                    day = f"{item.date.day} {item.date:%b %Y}"
+                    held = fmt_units(position.units)
+                    self.reduced.append(
+                        Adjustment(
+                            item.sheet,
+                            item.row,
+                            item.instrument_name,
+                            "sell_reduced",
+                            f"{item.instrument_name}: the sheet sells "
+                            f"{fmt_units(item.units)} units on {day} when {held} "
+                            f"are held, so {held} are imported.",
+                        )
+                    )
+                    item = replace(item, units=position.units)
+                    self.transactions[index] = item
+                try:
+                    position = apply(position, ledger_txn(item))
+                except LedgerError:
+                    break  # the ledger check says what is wrong
+
+    def adjustments(self) -> tuple[Adjustment, ...]:
+        return (*(item.adjustment() for item in self.left_out.values()), *self.reduced)
+
     def cash(self, grid: Grid) -> list[CashEntry]:
         entries = []
+        gone = {name: item for (_, name), item in reversed(self.left_out.items())}
         for row in _rows(self.problems, _CASH, grid, _CASH_HEADERS):
             if all(is_blank(row.values[h]) for h in ("Date", "Money Flow")):
                 _padding(row, grid, self.skipped)
+                continue
+            asset_name = normalise_label(row.values["Corresponding Asset"])[:_MAX_NAME]
+            if asset_name and (left := gone.get(_key(asset_name))):
+                left.cash += 1
                 continue
             day = row.date_of("Date", self.today)
             typed = row.text("Money Flow", required=True)
@@ -644,6 +736,9 @@ def parse_workbook(
         reading.trades(trades, market, grids[trades])
         # With a row unread, what follows from it would be a false alarm.
         if len(reading.problems.found) == before:
+            # The owner's rules first: what the ledger is asked about is what
+            # would be imported.
+            reading.reduce_oversells(first)
             reading.problems.found += ledger_problems(reading.transactions[first:])
 
     cash = reading.cash(grids[_CASH]) if _CASH in grids else []
@@ -672,5 +767,6 @@ def parse_workbook(
         formulas=(),
         skipped_rows=reading.skipped,
         history_duplicates=duplicates,
+        adjustments=reading.adjustments(),
     )
     return replace(book, formulas=formulas.collect(data, summary_grid, rate_cells)), []

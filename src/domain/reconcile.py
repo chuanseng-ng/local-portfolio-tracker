@@ -13,6 +13,7 @@ from decimal import Decimal
 from typing import Literal
 
 from domain.ledger import Position, apply, compute_position
+from importer.model import Adjustment
 from repository import imports, markets, transactions
 from repository.imports import StoredFigure
 
@@ -60,20 +61,37 @@ class Total:
 
 
 @dataclass(frozen=True)
+class Changed:
+    """An instrument the import changed, and how it differs because of it."""
+
+    name: str
+    adjustments: tuple[Adjustment, ...]
+    differences: tuple[Difference, ...]  # of its summary row
+    parted: Difference | None  # its first transaction row that differs
+
+
+@dataclass(frozen=True)
 class ReconcileReport:
     compared: int  # figures, of instruments and of transaction rows
     matched: int
-    differences: tuple[Difference, ...]  # of instruments
+    differences: tuple[Difference, ...]  # of instruments, unexplained
     not_available: int  # figures the sheet did not give
     # Where each instrument first parts from the sheet, by instrument id.
     first_divergence: Mapping[int, Difference]
     instruments_compared: int
     rows_compared: int
-    totals: tuple[Total, ...]
+    totals: tuple[Total, ...]  # without the instruments in ``changed``
+    # Instruments with a sell the import reduced, by instrument id.
+    changed: Mapping[int, Changed]
+    explained: int  # figures that differ on those instruments
+
+    @property
+    def unexplained(self) -> int:
+        return self.compared - self.matched - self.explained
 
     @property
     def matches(self) -> bool:
-        return self.compared == self.matched
+        return not self.unexplained
 
 
 def _difference(
@@ -121,8 +139,18 @@ def _totals(
 
 def reconcile(conn: sqlite3.Connection, run_id: int) -> ReconcileReport:
     """Compare every figure the import kept. LookupError for an unknown run."""
-    if imports.get_run(conn, run_id) is None:
+    run = imports.get_run(conn, run_id)
+    if run is None:
         raise LookupError(f"No import run {run_id}")
+    figures = imports.figures_for_run(conn, run_id)
+    # Each reduced sell is found by its sheet and row, among the rows imported.
+    reduced = {(a.sheet, a.row): a for a in run.adjustments if a.kind == "sell_reduced"}
+    adjusted: dict[int, list[Adjustment]] = {}
+    for figure in figures:
+        at_row = reduced.get((figure.sheet, figure.row))
+        if figure.kind == "transaction" and at_row:
+            adjusted.setdefault(figure.instrument_id, []).append(at_row)
+    names: dict[int, str] = {}
 
     # Each instrument's position now, and after each of its transactions.
     positions: dict[int, Position] = {}
@@ -146,8 +174,10 @@ def reconcile(conn: sqlite3.Connection, run_id: int) -> ReconcileReport:
     summaries: list[tuple[StoredFigure, Position]] = []
     diverged: dict[int, tuple[tuple[date, int], Difference]] = {}
 
-    for figure in imports.figures_for_run(conn, run_id):
+    explained = 0
+    for figure in figures:
         position = replay(figure.instrument_id)
+        names[figure.instrument_id] = figure.name
         if figure.kind == "transaction":
             row_position = after.get(figure.transaction_id or 0)
             if row_position is None:  # deleted since
@@ -171,6 +201,8 @@ def reconcile(conn: sqlite3.Connection, run_id: int) -> ReconcileReport:
             else:
                 wrong.append(_difference(figure, field, app, sheet_value))
         compared += available
+        if figure.instrument_id in adjusted:
+            explained += len(wrong)
 
         if figure.kind == "instrument":
             differences += wrong
@@ -183,13 +215,28 @@ def reconcile(conn: sqlite3.Connection, run_id: int) -> ReconcileReport:
                 if earliest is None or at < earliest[0]:
                     diverged[figure.instrument_id] = (at, wrong[0])
 
+    changed = {
+        key: Changed(
+            names[key],
+            tuple(changes),
+            tuple(d for d in differences if d.instrument_id == key),
+            diverged[key][1] if key in diverged else None,
+        )
+        for key, changes in adjusted.items()
+    }
     return ReconcileReport(
         compared=compared,
         matched=matched,
-        differences=tuple(differences),
+        differences=tuple(d for d in differences if d.instrument_id not in adjusted),
         not_available=not_available,
-        first_divergence={key: value[1] for key, value in diverged.items()},
+        first_divergence={
+            key: value[1] for key, value in diverged.items() if key not in adjusted
+        },
         instruments_compared=len(summaries),
         rows_compared=rows_compared,
-        totals=_totals(conn, summaries),
+        totals=_totals(
+            conn, [pair for pair in summaries if pair[0].instrument_id not in adjusted]
+        ),
+        changed=changed,
+        explained=explained,
     )

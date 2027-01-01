@@ -82,7 +82,7 @@ def test_connect_waits_for_another_process_starting_up(tmp_path: Path) -> None:
 
 
 def test_migrate_creates_all_tables(conn: sqlite3.Connection) -> None:
-    assert db.migrate(conn) == 5
+    assert db.migrate(conn) == 6
     assert table_names(conn) == TABLES | {"schema_migrations"}
 
 
@@ -120,7 +120,7 @@ def test_a_concurrent_start_does_not_apply_a_migration_twice(
 
     conn.set_trace_callback(overtake)
     assert db.migrate(conn) == 0
-    assert ran == [5]
+    assert ran == [6]
     other.close()
 
 
@@ -188,6 +188,7 @@ def test_migration_that_breaks_a_foreign_key_is_rolled_back(
         "0003_ticker_currency.sql",
         "0004_snapshot_skips.sql",
         "0005_import.sql",
+        "0006_import_adjustments.sql",
     ]
     assert migrated.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 

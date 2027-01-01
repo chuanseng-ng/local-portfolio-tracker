@@ -552,6 +552,66 @@ def test_a_long_report_shows_the_first_50_of_each_market(
     assert "And 23 more differences in SGD." in text
 
 
+def awkward() -> workbook.Sheets:
+    """A crypto row, and a sell of one more than is held."""
+    sheets = workbook.happy()
+    sheets["Transactions"][6][3] = 101
+    sheets["Stock Summary"].insert(
+        1,
+        ["Growth", "Bitby <i>Coin</i>", None, None, None, 1, 1, 0, 0, "Crypto"],
+    )
+    return sheets
+
+
+def test_the_check_step_says_what_will_be_changed(auth_client: FlaskClient) -> None:
+    html = upload(auth_client, workbook.build(awkward())).text
+    text = words(html)
+    assert "What will be changed" in text
+    assert "Bitby &lt;i&gt;Coin&lt;/i&gt; is crypto, so it is left out" in html
+    assert "Stock Summary row 2" in text
+    assert "Transactions row 7" in text
+    assert "so 100 are imported." in text
+    assert html.index("What will be changed") < html.index('value="confirm"')
+
+
+def test_the_report_lists_what_was_changed_on_import(
+    auth_client: FlaskClient,
+) -> None:
+    html = imported(auth_client, awkward())
+    text = words(html)
+    # Orchid Bank's figures differ only because its sell was reduced.
+    assert (
+        "Everything matches the spreadsheet apart from what was changed on import: "
+        "5 instruments and 10 transaction rows compared."
+    ) in text
+    changed = text[text.index("Changed on import") : text.index("What was imported")]
+    assert "is crypto, so it is left out" in changed
+    assert "so 100 are imported." in changed
+    assert "Units, Stock Summary row 3" in changed
+    assert "Spreadsheet 60" in changed
+    assert re.search(r'href="/instruments/\d+">Orchid Bank</a>', html)
+    assert "<i>Coin" not in html
+
+
+def test_nothing_changed_has_no_such_heading(auth_client: FlaskClient) -> None:
+    assert "What will be changed" not in upload(auth_client, workbook.build()).text
+    assert "Changed on import" not in imported(auth_client)
+
+
+def test_a_great_many_changes_are_counted_past_200(
+    auth_client: FlaskClient,
+) -> None:
+    sheets = workbook.happy()
+    sheets["Stock Summary"][1:1] = [
+        ["Growth", f"Coin {n:03}", None, None, None, 0, 0, 0, 0, "Crypto"]
+        for n in range(230)
+    ]
+    text = words(upload(auth_client, workbook.build(sheets)).text)
+    assert "Coin 199 is crypto" in text
+    assert "Coin 200 is crypto" not in text
+    assert "And 30 more changes." in text
+
+
 def test_what_the_sheet_did_not_give_is_counted(auth_client: FlaskClient) -> None:
     sheets = workbook.happy()
     sheets["Stock Summary"][1][6] = "#N/A"

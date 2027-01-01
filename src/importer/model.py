@@ -11,6 +11,7 @@ from typing import Literal
 TxnType = Literal["Buy", "Sell", "Div", "Split"]
 Flow = Literal["Inflow", "Outflow"]
 FigureKind = Literal["instrument", "transaction"]
+AdjustmentKind = Literal["left_out", "sell_reduced"]
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,17 @@ class Formula:
 
 
 @dataclass(frozen=True)
+class Adjustment:
+    """Something the import changes or leaves out. Not a problem."""
+
+    sheet: str
+    row: int  # 1-based spreadsheet row
+    name: str  # of the instrument
+    kind: AdjustmentKind
+    message: str
+
+
+@dataclass(frozen=True)
 class ParsedWorkbook:
     instruments: tuple[Instrument, ...]
     transactions: tuple[Transaction, ...]  # in sheet order
@@ -131,6 +143,7 @@ class ParsedWorkbook:
     formulas: tuple[Formula, ...]
     skipped_rows: Mapping[str, int]  # padding rows, by sheet
     history_duplicates: int  # rows replaced by a later one of the same date
+    adjustments: tuple[Adjustment, ...] = ()
 
     @property
     def counts(self) -> dict[str, int]:

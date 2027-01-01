@@ -15,7 +15,7 @@ import io
 import re
 import secrets
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -37,7 +37,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from domain.reconcile import Difference, ReconcileReport, reconcile
 from importer import service
 from importer.archive import MAX_BYTES, NOT_XLSX, UNREADABLE
-from importer.model import ParsedWorkbook, Problem
+from importer.model import Adjustment, ParsedWorkbook, Problem
 from importer.parser import MAX_PROBLEMS, parse_workbook
 from jobs.backup import write_backup_before_import
 from repository import imports, markets, submissions
@@ -58,6 +58,7 @@ _MAX_FILE_NAME = 100
 # A problem may quote a cell, which can be as long as a cell can be.
 _MAX_MESSAGE = 300
 _MAX_DIFFERENCES = 50  # of each market, on the report
+_MAX_CHANGES = 200  # listed of what the import changed
 # What could start a new line, or hide, in the block of formulas.
 _CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
 
@@ -143,6 +144,8 @@ class Summary:
     history: tuple[dt.date, dt.date] | None
     skipped: int
     replaced: int  # history rows a later one of the same date stands for
+    changes: Sequence[Adjustment]
+    more_changes: int
 
 
 @dataclass(frozen=True)
@@ -237,6 +240,8 @@ def _confirm_page(parsed: ParsedWorkbook, file_name: str, digest: str) -> str:
         history=_span([row.date for row in parsed.history]),
         skipped=sum(parsed.skipped_rows.values()),
         replaced=parsed.history_duplicates,
+        changes=parsed.adjustments[:_MAX_CHANGES],
+        more_changes=len(parsed.adjustments[_MAX_CHANGES:]),
     )
     return render_template(
         "import.html",
@@ -399,16 +404,32 @@ def _figure(
     )
 
 
+def _compared(item: Difference, symbol: str) -> Figure:
+    return _figure(item.field, symbol, item.app, item.sheet_value, item.sheet, item.row)
+
+
+def _reduced(found: ReconcileReport, symbols: Mapping[str, str]) -> list[Differing]:
+    """The instruments with a reduced sell, and how they differ because of it."""
+    listed = []
+    room = _MAX_DIFFERENCES
+    for key, changed in sorted(
+        found.changed.items(), key=lambda item: (item[1].name.casefold(), item[0])
+    ):
+        figures = [
+            _compared(item, symbols[item.market]) for item in changed.differences[:room]
+        ]
+        room -= len(figures)
+        parted = None
+        if room and changed.parted:
+            parted = _compared(changed.parted, symbols[changed.parted.market])
+            room -= 1
+        listed.append(Differing(key, changed.name, figures, parted))
+    return listed
+
+
 def _differing(market: Market, found: ReconcileReport) -> Section | None:
     def figure(item: Difference) -> Figure:
-        return _figure(
-            item.field,
-            market.symbol,
-            item.app,
-            item.sheet_value,
-            item.sheet,
-            item.row,
-        )
+        return _compared(item, market.symbol)
 
     wrong: dict[int, list[Difference]] = {}
     for item in found.differences:
@@ -454,12 +475,13 @@ def _opening(found: ReconcileReport) -> str:
     if not found.compared:
         return "The spreadsheet gave no figures to compare with."
     if found.matches:
+        apart = " apart from what was changed on import" if found.explained else ""
         return (
-            "Everything matches the spreadsheet: "
+            f"Everything matches the spreadsheet{apart}: "
             f"{_number(found.instruments_compared, 'instrument')} and "
             f"{_number(found.rows_compared, 'transaction row')} compared."
         )
-    wrong = found.compared - found.matched
+    wrong = found.unexplained
     verb = "differs" if wrong == 1 else "differ"
     return f"{_number(wrong, 'figure')} {verb} from the spreadsheet."
 
@@ -472,16 +494,18 @@ def report() -> ResponseReturnValue:
     if run is None:
         return render_template("import_report.html", run=None)
     found = reconcile(conn, run.id)
-    sections = [
-        section
-        for market in markets.list_markets(conn)
-        if (section := _differing(market, found))
-    ]
+    listed = markets.list_markets(conn)
+    sections = [section for market in listed if (section := _differing(market, found))]
+    reduced = _reduced(found, {market.code: market.symbol for market in listed})
+    changes = run.adjustments[:_MAX_CHANGES]
     return render_template(
         "import_report.html",
         run=run,
         opening=_opening(found),
         sections=sections,
+        reduced=reduced,
+        changes=changes,
+        more_changes=len(run.adjustments) - len(changes),
         not_available=found.not_available,
         counts=[(label, run.counts.get(key, 0)) for key, label in _KINDS],
         skipped=run.counts.get("skipped_rows", {}),

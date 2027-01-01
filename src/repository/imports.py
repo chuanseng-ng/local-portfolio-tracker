@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 from importer.model import (
+    Adjustment,
     CashEntry,
     FigureKind,
     Formula,
@@ -46,6 +47,7 @@ class ImportRun:
     file_name: str
     counts: Mapping[str, Any]  # of each kind, and of what was skipped
     formulas: tuple[Formula, ...]
+    adjustments: tuple[Adjustment, ...]  # what was changed or left out
 
 
 @dataclass(frozen=True)
@@ -129,15 +131,17 @@ def create_run(
     file_name: str,
     counts: Mapping[str, Any],
     formulas: Sequence[Formula],
+    adjustments: Sequence[Adjustment],
 ) -> int:
     cursor = conn.execute(
-        "INSERT INTO import_runs (imported_at, file_name, counts, formulas) "
-        "VALUES (?, ?, ?, ?)",
+        "INSERT INTO import_runs (imported_at, file_name, counts, formulas, "
+        "adjustments) VALUES (?, ?, ?, ?, ?)",
         (
             imported_at.isoformat(timespec="seconds"),
             file_name,
             json.dumps(counts),
             json.dumps([asdict(formula) for formula in formulas]),
+            json.dumps([asdict(change) for change in adjustments]),
         ),
     )
     assert cursor.lastrowid is not None  # noqa: S101 - always set by an INSERT
@@ -177,6 +181,9 @@ def _run(row: sqlite3.Row) -> ImportRun:
         file_name=row["file_name"],
         counts=json.loads(row["counts"]),
         formulas=tuple(Formula(**item) for item in json.loads(row["formulas"])),
+        adjustments=tuple(
+            Adjustment(**item) for item in json.loads(row["adjustments"])
+        ),
     )
 
 

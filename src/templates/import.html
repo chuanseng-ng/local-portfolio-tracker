@@ -58,6 +58,19 @@
           {% endif %}
         </div>
       </div>
+      {% if summary.changes %}
+        <div class="part changes">
+          <h2>What will be changed</h2>
+          <ul class="change-list">
+            {% for change in summary.changes %}
+              <li>{{ change.message }} <span class="soft">{{ change.sheet }} row {{ change.row }}</span></li>
+            {% endfor %}
+          </ul>
+          {% if summary.more_changes %}
+            <p>And {{ "{:,}".format(summary.more_changes) }} more {{ "change" if summary.more_changes == 1 else "changes" }}.</p>
+          {% endif %}
+        </div>
+      {% endif %}
       <form class="part import-form" method="post" action="{{ url_for('imports.send') }}" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="submission_id" value="{{ submission_id }}">

@@ -114,6 +114,7 @@ def _write(
             "history_duplicates": parsed.history_duplicates,
         },
         parsed.formulas,
+        parsed.adjustments,
     )
     for figure in parsed.sheet_figures:
         index = figure.transaction_index

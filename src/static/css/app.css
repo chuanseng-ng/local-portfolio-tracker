@@ -1750,6 +1750,27 @@ main.page {
     font-weight: 600;
 }
 
+.change-list {
+    margin: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+    list-style: none;
+}
+
+.change-list li {
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.change-list .soft {
+    display: block;
+    font-size: var(--text-small);
+}
+
+.change-list + .difference {
+    margin-top: 1rem;
+}
+
 .import-notes {
     margin-top: 0.75rem;
 }

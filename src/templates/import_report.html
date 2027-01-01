@@ -24,6 +24,20 @@
   </dl>
 {% endmacro %}
 
+{#- One instrument's differences. -#}
+{% macro instrument(item) %}
+  <h3><a class="name-link" href="{{ url_for('instrument.show', instrument_id=item.instrument_id) }}">{{ item.name }}</a></h3>
+  {% for figure in item.figures %}
+    <p class="where">{{ figure.field }}, {{ figure.sheet }} row {{ figure.row }}</p>
+    {{ three(figure) }}
+  {% endfor %}
+  {% if item.parted %}
+    <p class="where">They first part at {{ item.parted.sheet }} row {{ item.parted.row }}.
+      The running {{ item.parted.field|lower }} {{ "differ" if item.parted.field == "Units" else "differs" }} there.</p>
+    {{ three(item.parted) }}
+  {% endif %}
+{% endmacro %}
+
 {% block content %}
   <div class="sheet report">
     <div class="part">
@@ -53,16 +67,7 @@
           {% endfor %}
           {% for item in section.instruments %}
             <div class="difference">
-              <h3><a class="name-link" href="{{ url_for('instrument.show', instrument_id=item.instrument_id) }}">{{ item.name }}</a></h3>
-              {% for figure in item.figures %}
-                <p class="where">{{ figure.field }}, {{ figure.sheet }} row {{ figure.row }}</p>
-                {{ three(figure) }}
-              {% endfor %}
-              {% if item.parted %}
-                <p class="where">They first part at {{ item.parted.sheet }} row {{ item.parted.row }}.
-                  The running {{ item.parted.field|lower }} {{ "differ" if item.parted.field == "Units" else "differs" }} there.</p>
-                {{ three(item.parted) }}
-              {% endif %}
+              {{ instrument(item) }}
             </div>
           {% endfor %}
           {% if section.more %}
@@ -70,6 +75,25 @@
           {% endif %}
         </section>
       {% endfor %}
+
+      {% if changes %}
+        <section class="part changes">
+          <h2>Changed on import</h2>
+          <ul class="change-list">
+            {% for change in changes %}
+              <li>{{ change.message }} <span class="soft">{{ change.sheet }} row {{ change.row }}</span></li>
+            {% endfor %}
+          </ul>
+          {% if more_changes %}
+            <p>And {{ "{:,}".format(more_changes) }} more {{ "change" if more_changes == 1 else "changes" }}.</p>
+          {% endif %}
+          {% for item in reduced if item.figures or item.parted %}
+            <div class="difference">
+              {{ instrument(item) }}
+            </div>
+          {% endfor %}
+        </section>
+      {% endif %}
 
       <section class="part">
         <h2>What was imported</h2>
