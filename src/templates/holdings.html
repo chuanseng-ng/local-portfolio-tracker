@@ -53,22 +53,26 @@
     </div>
 
     <div class="tools">
-      <div class="dropdown">
-        <button class="btn btn-quiet dropdown-toggle" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false">Sort: {{ sorts[sort] }}</button>
-        <ul class="dropdown-menu">
-          {% for key, name in sorts.items() %}
-            <li><a class="dropdown-item{% if key == sort %} active{% endif %}"
-                   href="{{ here(key, show_closed) }}">{{ name }}</a></li>
-          {% endfor %}
-        </ul>
+      <div class="tools-main">
+        <a class="btn btn-quiet" href="{{ add_instrument }}">Add instrument</a>
+        {{ refresh_button(refresh) }}
       </div>
-      {% if closed_count %}
-        <a class="btn btn-quiet" href="{{ here(sort, not show_closed) }}">
-          {{ "Hide closed" if show_closed else "Show closed (%d)"|format(closed_count) }}</a>
-      {% endif %}
-      <a class="btn btn-quiet" href="{{ add_instrument }}">Add instrument</a>
-      {{ refresh_button(refresh) }}
+      <div class="tools-view">
+        <div class="dropdown">
+          <button class="btn btn-quiet dropdown-toggle" type="button"
+                  data-bs-toggle="dropdown" aria-expanded="false">Sort: {{ sorts[sort] }}</button>
+          <ul class="dropdown-menu">
+            {% for key, name in sorts.items() %}
+              <li><a class="dropdown-item{% if key == sort %} active{% endif %}"
+                     href="{{ here(key, show_closed) }}">{{ name }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% if closed_count %}
+          <a class="btn btn-quiet" href="{{ here(sort, not show_closed) }}">
+            {{ "Hide closed" if show_closed else "Show closed (%d)"|format(closed_count) }}</a>
+        {% endif %}
+      </div>
     </div>
 
     {% if not holdings %}

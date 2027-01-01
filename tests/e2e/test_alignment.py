@@ -13,14 +13,27 @@ from setup.db import connect
 
 pytestmark = pytest.mark.e2e
 
-# Every tag in sight, with whatever shares its line and its container.
+# Every tag in sight, with the words and the other tags that share its place.
 _BOXES = """
-() => Array.from(document.querySelectorAll(".row-sub")).filter(
-    (row) => row.checkVisibility() && row.querySelector(".tag")).map((row) => {
+() => Array.from(document.querySelectorAll(".tag")).filter(
+    (tag) => tag.checkVisibility()).map((tag) => {
   const box = (r) => ({ x: r.x, y: r.y, right: r.right, bottom: r.bottom });
-  const of = (selector) => Array.from(
-    row.querySelectorAll(selector), (found) => box(found.getBoundingClientRect()));
-  return { tags: of(".tag"), prices: of(".amount") };
+  const home = tag.closest(".row-sub, dt, th, .market-value");
+  const near = [];
+  const walk = document.createTreeWalker(home, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    if (!node.data.trim() || node.parentElement.closest(".tag, .visually-hidden"))
+      continue;
+    const range = document.createRange();
+    // The words alone, not the white space about them.
+    range.setStart(node, node.data.length - node.data.trimStart().length);
+    range.setEnd(node, node.data.trimEnd().length);
+    for (const r of range.getClientRects()) near.push(box(r));
+  }
+  for (const other of home.querySelectorAll(".tag"))
+    if (other !== tag) near.push(box(other.getBoundingClientRect()));
+  return { says: home.textContent.replace(/\\s+/g, " "),
+           tag: box(tag.getBoundingClientRect()), near };
 })
 """
 
@@ -37,8 +50,19 @@ def apart(one: dict[str, Any], other: dict[str, Any]) -> float:
     )
 
 
-@pytest.mark.parametrize("width", [360, 768])
-def test_tags_touch_neither_the_price_nor_each_other(
+def gaps(page: Page) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = page.evaluate(_BOXES)
+    assert found
+    for one in found:
+        assert one["near"], one["says"]
+        for other in one["near"]:
+            # A hair less than 6, for the rounding of the layout.
+            assert apart(one["tag"], other) >= 5.9, (one["says"], one["tag"], other)
+    return found
+
+
+@pytest.mark.parametrize("width", [360, 768, 1280])
+def test_tags_stand_clear_of_what_is_beside_them(
     page: Page, site: Site, width: int
 ) -> None:
     mark(site)
@@ -53,15 +77,15 @@ def test_tags_touch_neither_the_price_nor_each_other(
     page.set_viewport_size({"width": width, "height": 900})
     log_in(page, site)
     page.goto(f"{site.url}/holdings/SGD")
-    rows = page.evaluate(_BOXES)
-    assert rows
-    for row in rows:
-        tags = row["tags"]
-        for place, tag in enumerate(tags):
-            for price in row["prices"]:
-                assert apart(tag, price) >= 4, row
-            for other in tags[place + 1 :]:
-                assert apart(tag, other) >= 2, row
+    found = gaps(page)
+    if width == 360:
+        # The case that stacks: one holding's tags do not fit on one line.
+        orchid = [f for f in found if "stale since" in f["says"]]
+        assert len({round(f["tag"]["y"]) for f in orchid}) > 1, orchid
+    # The instrument's own page: beside "Last price", with and without one.
+    for name in ("Orchid Bank", "Lantern Utilities"):
+        page.goto(f"{site.url}/instruments/{site.instrument_id('SGD', name)}")
+        gaps(page)
 
 
 @pytest.mark.parametrize("width", [768, 1280])
