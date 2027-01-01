@@ -1,0 +1,162 @@
+"""Bringing prices and exchange rates up to date from the feed.
+
+A failed fetch writes no price and deletes none. Each instrument is committed
+on its own, so that no lock is held while the feed is being asked.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+import sqlite3
+import threading
+from dataclasses import dataclass
+
+from feed.base import Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
+from repository import feed_state, instruments, markets, prices
+from repository.feed_state import Kind
+from repository.instruments import Instrument
+from setup import clock
+
+BASE_CURRENCY = "SGD"
+MANUAL_INTERVAL_S = 60
+# This many requests in a row, from the first, with no answer: stop asking.
+_GIVE_UP_AFTER = 3
+
+_RUNNING = threading.Lock()
+
+
+@dataclass(frozen=True)
+class RefreshResult:
+    updated: int
+    failed: tuple[str, ...]  # instrument names, in name order
+    rates_updated: int
+    rates_failed: tuple[str, ...]  # pairs
+    unavailable: bool  # the feed could not be reached at all
+
+
+class RefreshRunning(Exception):
+    """Another refresh has not finished."""
+
+
+class RefreshTooSoon(Exception):
+    """A manual refresh finished less than a minute ago."""
+
+    def __init__(self, seconds: int) -> None:
+        super().__init__(seconds)
+        self.seconds = seconds
+
+
+def seconds_until_next_manual(conn: sqlite3.Connection, now: dt.datetime) -> int:
+    """How long before a manual refresh is allowed again; 0 when it is."""
+    last = feed_state.last_finished(conn, "manual")
+    if last is None:
+        return 0
+    passed = (now - last).total_seconds()
+    # A clock that has been put back must not lock the button.
+    if passed < 0:
+        return 0
+    return max(0, math.ceil(MANUAL_INTERVAL_S - passed))
+
+
+class _Asker:
+    """The feed for one run, which stops asking one that never answers."""
+
+    def __init__(self, feed: Feed) -> None:
+        self._feed = feed
+        self._unanswered = 0
+        self.answered = False
+
+    @property
+    def unreachable(self) -> bool:
+        return bool(self._unanswered) and not self.answered
+
+    def quote(self, symbol: str) -> Quote | None:
+        """The quote, or None when there is none to be had."""
+        if not self.answered and self._unanswered >= _GIVE_UP_AFTER:
+            return None
+        try:
+            found = self._feed.quote(symbol)
+        except FeedUnavailable:
+            self._unanswered += 1
+            return None
+        except UnknownSymbol:
+            self.answered = True
+            return None
+        self.answered = True
+        return found
+
+
+def _accept(instrument: Instrument, quote: Quote, currency: str) -> bool:
+    """Whether the price can be taken as one in the market's currency.
+
+    One in another currency is taken only for a ticker already checked, where
+    the owner has been warned of that and has said to use it.
+    """
+    return quote.currency == currency or instrument.ticker_checked
+
+
+def refresh_prices(
+    conn: sqlite3.Connection, feed: Feed, today: dt.date, kind: Kind
+) -> RefreshResult:
+    """Fetch every price and rate the portfolio uses, and commit them.
+
+    Raises ``RefreshRunning`` while another run is going, and
+    ``RefreshTooSoon`` for a manual run within a minute of the last one.
+    """
+    if not _RUNNING.acquire(blocking=False):
+        raise RefreshRunning
+    try:
+        if kind == "manual":
+            wait = seconds_until_next_manual(conn, clock.utc_now())
+            if wait:
+                raise RefreshTooSoon(wait)
+        return _run(conn, _Asker(feed), today, kind)
+    finally:
+        _RUNNING.release()
+
+
+def _run(
+    conn: sqlite3.Connection, feed: _Asker, today: dt.date, kind: Kind
+) -> RefreshResult:
+    listed = instruments.list_for_feed(conn)
+    currencies = {m.code: m.currency for m in markets.list_markets(conn)}
+    in_use = {currencies[code] for code in instruments.markets_in_use(conn)}
+    pairs = [
+        f"{currency}-{BASE_CURRENCY}" for currency in sorted(in_use - {BASE_CURRENCY})
+    ]
+    if not listed and not pairs:
+        return RefreshResult(0, (), 0, (), False)
+    run_id = feed_state.start_run(conn, kind, clock.utc_now())
+    conn.commit()
+
+    updated = 0
+    failed: list[str] = []
+    for instrument in listed:
+        ticker = instrument.ticker
+        assert ticker  # noqa: S101 - only those with one are listed
+        quote = feed.quote(ticker)
+        if quote and _accept(instrument, quote, currencies[instrument.market_code]):
+            if feed_state.mark_fetched(conn, instrument.id, ticker):
+                prices.set_feed_price(conn, instrument.id, quote.date, quote.price)
+                updated += 1
+        else:
+            feed_state.mark_failed(conn, instrument.id, ticker, today)
+            failed.append(instrument.name)
+        conn.commit()
+
+    rates_updated = 0
+    rates_failed: list[str] = []
+    for pair in pairs:
+        quote = feed.quote(fx_symbol(pair))
+        if quote and quote.currency == BASE_CURRENCY:
+            prices.set_rate(conn, pair, quote.date, quote.price)
+            rates_updated += 1
+        else:
+            rates_failed.append(pair)
+
+    feed_state.finish_run(conn, run_id, clock.utc_now(), updated, len(failed))
+    conn.commit()
+    return RefreshResult(
+        updated, tuple(failed), rates_updated, tuple(rates_failed), feed.unreachable
+    )

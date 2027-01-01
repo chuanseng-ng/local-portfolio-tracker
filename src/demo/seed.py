@@ -14,7 +14,8 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from domain.ledger import Txn, compute_position
-from repository import instruments, prices, transactions
+from feed.base import Quote, fx_symbol
+from repository import feed_state, instruments, prices, transactions
 from setup import clock
 from setup.config import DEFAULT_TIMEZONE
 
@@ -207,6 +208,8 @@ def _add(
         ),
         today=today,
     )
+    if holding.ticker:  # the demo's feed knows each of them
+        feed_state.mark_fetched(conn, instrument_id, holding.ticker)
     for txn in _history(holding, rng):
         transactions.insert(conn, instrument_id, txn, None)
     if holding.price_kind in ("feed", "stale"):
@@ -218,6 +221,24 @@ def _add(
             Decimal(holding.end_price),
             "feed",
         )
+
+
+def demo_quotes(today: date) -> dict[str, Quote]:
+    """What the demo's stand-in feed answers: the prices the seed ends on."""
+    quotes = {
+        holding.ticker: Quote(
+            holding.ticker,
+            holding.name,
+            "SGD" if holding.market == "SGD" else "USD",
+            Decimal(holding.end_price),
+            today,
+        )
+        for holding in _HOLDINGS
+        if holding.ticker
+    }
+    symbol = fx_symbol("USD-SGD")
+    quotes[symbol] = Quote(symbol, "USD/SGD", "SGD", _FX_RATE, today)
+    return quotes
 
 
 def seed(conn: sqlite3.Connection, today: date | None = None) -> None:

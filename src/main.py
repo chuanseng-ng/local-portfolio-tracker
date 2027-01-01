@@ -15,7 +15,10 @@ from flask_wtf.csrf import CSRFError
 from waitress import serve
 from werkzeug.exceptions import Forbidden, NotFound
 
-from demo.seed import seed
+from demo.seed import demo_quotes, seed
+from feed.base import Feed
+from feed.fake import FakeFeed
+from feed.yahoo import YahooFeed
 from routes import (
     auth_routes,
     health_routes,
@@ -71,7 +74,18 @@ def _prepare_database(config: Config) -> None:
             seed(conn, today=clock.today(config))
 
 
-def create_app(config: Config) -> Flask:
+def _feed(config: Config) -> Feed | None:
+    """The configured price feed; None when fetching is switched off."""
+    if config.feed == "off":
+        return None
+    if config.demo:
+        # Demo data never goes to the network.
+        return FakeFeed(demo_quotes(clock.today(config)))
+    return YahooFeed()
+
+
+def create_app(config: Config, feed: Feed | None = None) -> Flask:
+    """``feed`` stands in for the configured one, in tests."""
     _prepare_database(config)
     app = Flask(__name__)
     app.secret_key = config.secret_key
@@ -89,6 +103,7 @@ def create_app(config: Config) -> Flask:
     )
     app.extensions["portfolio_config"] = config
     app.extensions["login_limiter"] = LoginLimiter()
+    app.extensions["feed"] = feed or _feed(config)
 
     app.teardown_appcontext(close_db)
     init_security_headers(app)

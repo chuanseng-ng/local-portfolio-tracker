@@ -9,6 +9,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from werkzeug.security import generate_password_hash
 
+from feed.fake import FakeFeed
 from main import create_app
 from setup import clock
 from setup.config import DEFAULT_TIMEZONE, Config
@@ -40,14 +41,15 @@ def config(tmp_path: Path) -> Config:
 
 @pytest.fixture
 def app(config: Config) -> Flask:
-    app = create_app(config)
+    # A feed that knows nothing until a test gives it quotes: never the network.
+    app = create_app(config, feed=FakeFeed({}))
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
     return app
 
 
 @pytest.fixture
 def csrf_app(config: Config) -> Flask:
-    app = create_app(config)
+    app = create_app(config, feed=FakeFeed({}))
     app.config.update(TESTING=True)
     return app
 

@@ -20,6 +20,8 @@ class Instrument:
     manual_price_date: dt.date | None
     annual_dividend_per_unit: Decimal | None
     archived: bool
+    ticker_checked: bool  # the feed has answered for it, or the owner said so
+    last_fetch_failed_on: dt.date | None  # None while the last fetch worked
 
 
 def _decimal(text: str | None) -> Decimal | None:
@@ -46,7 +48,29 @@ def _instrument(row: sqlite3.Row) -> Instrument:
         ),
         annual_dividend_per_unit=_decimal(row["annual_dividend_per_unit"]),
         archived=bool(row["archived"]),
+        ticker_checked=bool(row["ticker_checked"]),
+        last_fetch_failed_on=(
+            dt.date.fromisoformat(row["last_fetch_failed_on"])
+            if row["last_fetch_failed_on"]
+            else None
+        ),
     )
+
+
+def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
+    """Those to fetch a price for: not archived, with a ticker; by name."""
+    rows = conn.execute(
+        "SELECT * FROM instruments "
+        "WHERE archived = 0 AND trim(ifnull(ticker, '')) <> '' "
+        "ORDER BY name COLLATE NOCASE, id"
+    )
+    return [_instrument(row) for row in rows]
+
+
+def markets_in_use(conn: sqlite3.Connection) -> set[str]:
+    """The codes of the markets that have an instrument."""
+    rows = conn.execute("SELECT DISTINCT market_code FROM instruments")
+    return {row["market_code"] for row in rows}
 
 
 def list_by_market(
@@ -122,7 +146,8 @@ def update_details(
 
     A manual price is dated ``today`` when it is new. Saving the same figure
     again keeps its date, so that changing some other detail does not pass an
-    old price off as a current one.
+    old price off as a current one. A different ticker has not been checked,
+    nor has it failed.
     """
     old = get(conn, id)
     if old is None:
@@ -130,6 +155,12 @@ def update_details(
     price_date = old.manual_price_date
     if manual_price != old.manual_price:
         price_date = None if manual_price is None else today
+    if ticker != old.ticker:
+        conn.execute(
+            "UPDATE instruments SET ticker_checked = 0, last_fetch_failed_on = NULL "
+            "WHERE id = ?",
+            (id,),
+        )
     conn.execute(
         "UPDATE instruments SET category = ?, sector = ?, ticker = ?, "
         "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ? "
