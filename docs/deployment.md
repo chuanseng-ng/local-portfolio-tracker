@@ -107,7 +107,8 @@ If the container keeps restarting, its log (`sudo docker logs --tail 30
 
 ### Updating
 
-Automatic backups do not exist yet, so take a copy first:
+The app backs itself up once a day (below). For a copy of this very moment, take
+one first:
 
 ```sh
 sudo docker exec <container name> python -c "import sqlite3; s=sqlite3.connect('/app/data/portfolio.db'); d=sqlite3.connect('/app/data/portfolio-backup.db'); s.backup(d)"
@@ -118,6 +119,38 @@ replace the container with one that has the same port, folder and environment.
 
 Until the first release, the database layout may change without an upgrade
 step: after updating such a version, an older database may not work.
+
+## Prices from the internet
+
+The app works without internet access, except for fetching prices. For that the
+container needs outbound HTTPS to `query1.finance.yahoo.com`, and to nowhere
+else. Only the ticker or currency pair is sent.
+
+The feed is Yahoo Finance's unofficial interface: it may change, limit you or
+stop working. Prices then stay as they were, marked stale, and you can type a
+price by hand. To fetch nothing at all, set `PORTFOLIO_FEED=off`.
+
+## The daily job and backups
+
+Each day at `PORTFOLIO_DAILY_JOB_TIME` (default `00:05`) the app fetches prices,
+records the day's totals and backs up the database. If it was not running then,
+it does so when it next starts that day; days it was off stay missing. With the
+feed off it still records and backs up.
+
+Backups are `backups/portfolio-YYYY-MM-DD.sqlite3` inside the data folder, e.g.
+`/volume1/docker/portfolio/data/backups/`. The newest 30 are kept; files with
+other names are never deleted. They are on the same disk as the database, so
+copy them elsewhere (e.g. with Hyper Backup) to survive losing it.
+
+**To restore one:**
+
+1. Stop the container.
+2. In the data folder, move `portfolio.db` and, if they are there,
+   `portfolio.db-wal` and `portfolio.db-shm` somewhere else. A log left behind
+   would be applied to the restored file and damage it.
+3. Copy the backup into the data folder and rename the copy `portfolio.db`. It
+   must be readable and writable by `PUID`.
+4. Start the container.
 
 ## Reaching it over Tailscale
 

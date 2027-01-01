@@ -19,6 +19,7 @@ from demo.seed import demo_quotes, seed
 from feed.base import Feed
 from feed.fake import FakeFeed
 from feed.yahoo import YahooFeed
+from jobs.daily import start_scheduler
 from routes import (
     auth_routes,
     health_routes,
@@ -150,14 +151,20 @@ def _config() -> Config:
 
 
 def app_from_env() -> Flask:
-    """The app, for a server that is given the address: the image's waitress."""
-    return create_app(_config())
+    """The app that is served, with its daily job: for the image's waitress.
+
+    ``create_app`` alone starts no job, so that tests never do.
+    """
+    app = create_app(_config())
+    start_scheduler(app)
+    return app
 
 
 def main() -> None:
-    config = _config()
+    app = app_from_env()
+    config: Config = app.extensions["portfolio_config"]
     host = "0.0.0.0" if config.allow_remote else "127.0.0.1"  # noqa: S104
-    serve(create_app(config), host=host, port=config.port)
+    serve(app, host=host, port=config.port)
 
 
 if __name__ == "__main__":
