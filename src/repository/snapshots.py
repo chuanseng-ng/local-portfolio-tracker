@@ -1,0 +1,72 @@
+"""The history: one row of totals for each day. The caller commits."""
+
+from __future__ import annotations
+
+import datetime as dt
+import sqlite3
+from dataclasses import dataclass
+from decimal import Decimal
+
+
+def save(
+    conn: sqlite3.Connection,
+    day: dt.date,
+    *,
+    cost: Decimal,
+    value: Decimal,
+    cash: Decimal,
+    unrealised: Decimal,
+    realised: Decimal,
+    dividends_collected: Decimal,
+    expected_annual_dividends: Decimal,
+) -> None:
+    """Record the day's totals, replacing any already there; no skip is then
+    outstanding."""
+    conn.execute("DELETE FROM snapshot_skips")
+    amounts = (
+        cost,
+        value,
+        cash,
+        unrealised,
+        realised,
+        dividends_collected,
+        expected_annual_dividends,
+    )
+    conn.execute(
+        "INSERT OR REPLACE INTO snapshots (date, cost, value, cash, unrealised, "
+        "realised, dividends_collected, expected_annual_dividends) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (day.isoformat(), *map(str, amounts)),
+    )
+
+
+@dataclass(frozen=True)
+class Skip:
+    day: dt.date
+    currencies: tuple[str, ...]  # those there was no exchange rate for
+
+
+def record_skip(
+    conn: sqlite3.Connection, day: dt.date, currencies: tuple[str, ...]
+) -> None:
+    conn.execute(
+        "INSERT OR REPLACE INTO snapshot_skips (date, currencies) VALUES (?, ?)",
+        (day.isoformat(), ",".join(currencies)),
+    )
+
+
+def latest_skip(conn: sqlite3.Connection) -> Skip | None:
+    """The newest day skipped since a row was last written."""
+    row = conn.execute(
+        "SELECT date, currencies FROM snapshot_skips ORDER BY date DESC LIMIT 1"
+    ).fetchone()
+    if row is None:
+        return None
+    return Skip(dt.date.fromisoformat(row["date"]), tuple(row["currencies"].split(",")))
+
+
+def exists(conn: sqlite3.Connection, day: dt.date) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM snapshots WHERE date = ?", (day.isoformat(),)
+    ).fetchone()
+    return row is not None

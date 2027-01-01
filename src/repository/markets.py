@@ -13,6 +13,13 @@ class Market:
     symbol: str
 
 
+def currency_of(conn: sqlite3.Connection, code: str) -> str:
+    row = conn.execute(
+        "SELECT currency FROM markets WHERE code = ?", (code,)
+    ).fetchone()
+    return str(row["currency"])
+
+
 def list_markets(conn: sqlite3.Connection) -> list[Market]:
     rows = conn.execute(
         "SELECT code, currency, symbol FROM markets ORDER BY sort_order"

@@ -105,6 +105,7 @@ def pages(site: Site) -> list[str]:
         "/holdings/TWD",  # empty state
         f"/instruments/{orchid}",
         f"/instruments/{manual}",
+        "/instruments/new?market=SGD",
         "/transactions",
         "/transactions?type=Split",
         "/transactions?year=1999",  # nothing matches

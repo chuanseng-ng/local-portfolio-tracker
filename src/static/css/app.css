@@ -379,6 +379,7 @@ main.page {
 .tools {
     display: flex;
     flex-wrap: wrap;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.25rem calc(var(--pad) - 0.75rem);
@@ -522,13 +523,21 @@ main.page {
     min-width: 0;
 }
 
+/* The marker is as wide as its item, so that it stands squarely over a label
+   that fills the column. */
+.bottom-nav .nav-item:has(> .active)::before {
+    right: 0;
+    left: 0;
+}
+
 .bottom-nav .nav-link {
     width: 100%;
     height: 59px;
-    padding-inline: 0.125rem;
+    padding-inline: 0;
     font-size: var(--text-small);
-    /* Condensed, so that "Transactions" has air on both sides at 360 px. */
-    font-stretch: 88%;
+    /* Condensed, so that "Transactions", heavier when current, still fits its
+       column at 360 px. */
+    font-stretch: 82%;
     white-space: nowrap;
 }
 
@@ -556,6 +565,12 @@ main.page {
        focus not obscured). */
     html:has(body.signed-in) {
         scroll-padding-bottom: calc(var(--nav-height) + 1rem);
+    }
+
+    /* A field in error is scrolled to with the words under it, up to four
+       lines of them. */
+    body.signed-in main :is(input, select, textarea).is-invalid {
+        scroll-margin-bottom: 6rem;
     }
 }
 
@@ -831,6 +846,129 @@ main.page {
 
 .disclosure-body {
     padding: 0 var(--pad) var(--pad);
+}
+
+/* --- components: the refresh button ----------------------------------------- */
+
+.refresh {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+}
+
+.refresh p {
+    font-size: var(--text-small);
+}
+
+.part > .refresh {
+    margin-top: 1rem;
+}
+
+/* On a holdings page "Add instrument" and the button share a row, with the line
+   about the last refresh under both. The form's own box is not drawn, so that
+   its button and its words can be placed separately. */
+.tools-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+}
+
+.tools-main > .refresh {
+    display: contents;
+}
+
+/* It takes the width of the two above it, and does not widen them. */
+.tools-main > .refresh p {
+    flex: 1 0 100%;
+    contain: inline-size;
+    padding-left: 0.75rem;
+}
+
+.tools-view {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+/* On a phone, sorting and what is shown have the row below. */
+@media (max-width: 767.98px) {
+    .tools > * {
+        flex: 1 0 100%;
+    }
+}
+
+/* Wherever a tag stands, it is clear of the words and the tags about it. */
+.tag {
+    margin: 0.25rem;
+}
+
+/* --- components: the instrument form and its ticker check ------------------- */
+
+.sheet-form {
+    max-width: 40rem;
+}
+
+.form-save {
+    margin-top: 1rem;
+}
+
+.ticker-check {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+}
+
+/* It takes the focus as the page opens: one frame, not one inside another. */
+.ticker-check:focus-visible {
+    outline-offset: -1px;
+}
+
+/* A link on a line of its own, underlined so that it reads as one. */
+.line-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+}
+
+.statement + .btn + .line-link {
+    margin: 1rem 0 0 1rem;
+}
+
+.ticker-found {
+    min-width: 0;
+    font-size: var(--text-large);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* The whole line is the target, not just the box. */
+.check-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 44px;
+    min-height: 44px;
+    font-weight: 600;
+}
+
+.check-line input {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    accent-color: var(--ink);
+}
+
+.check-error {
+    color: var(--red-ink);
+    font-size: var(--text-small);
 }
 
 /* --- components: the bars -------------------------------------------------- */

@@ -6,9 +6,12 @@ from decimal import Decimal
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from tests.routes.conftest import Portfolio
+from tests.conftest import today
+from tests.routes.conftest import Portfolio, sent
+from tests.routes.test_instrument_form import confirmed
 from tests.routes.test_summary_routes import visible_text
 
+from feed.base import Quote
 from repository import instruments
 
 DETAILS = {
@@ -58,9 +61,14 @@ def test_split_is_listed_with_its_ratio(
 
 
 def test_edit_instrument_details_saves_manual_price(
-    auth_client: FlaskClient, portfolio: Portfolio, orchid: int
+    app: Flask, auth_client: FlaskClient, portfolio: Portfolio, orchid: int
 ) -> None:
-    response = auth_client.post(f"/instruments/{orchid}", data=DETAILS)
+    # The new ticker is looked up, and saved once it has been confirmed.
+    app.extensions["feed"].quotes["ORCB.DEMO"] = Quote(
+        "ORCB.DEMO", "Orchid Bank", "SGD", Decimal(13), today()
+    )
+    data = DETAILS | sent() | confirmed("ORCB.DEMO")
+    response = auth_client.post(f"/instruments/{orchid}", data=data)
     assert response.status_code == 302
     assert response.headers["Location"] == f"/instruments/{orchid}"
     saved = instruments.get(portfolio.conn, orchid)
@@ -78,7 +86,8 @@ def test_blank_fields_clear_the_details(
     auth_client: FlaskClient, portfolio: Portfolio, orchid: int
 ) -> None:
     blank = {key: "" for key in DETAILS} | {"category": "Growth"}
-    assert auth_client.post(f"/instruments/{orchid}", data=blank).status_code == 302
+    response = auth_client.post(f"/instruments/{orchid}", data=blank | sent())
+    assert response.status_code == 302
     saved = instruments.get(portfolio.conn, orchid)
     assert saved
     assert (saved.manual_price, saved.annual_dividend_per_unit) == (None, None)
@@ -104,7 +113,8 @@ def test_bad_details_are_refused_and_kept(
     message: str,
 ) -> None:
     before = instruments.get(portfolio.conn, orchid)
-    response = auth_client.post(f"/instruments/{orchid}", data=DETAILS | {field: value})
+    data = DETAILS | sent() | {field: value}
+    response = auth_client.post(f"/instruments/{orchid}", data=data)
     assert response.status_code == 200
     assert message in response.text
     assert "ORCB.DEMO" in response.text

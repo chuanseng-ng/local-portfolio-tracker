@@ -38,6 +38,35 @@ def set_price(
     )
 
 
+def set_feed_price(
+    conn: sqlite3.Connection, instrument_id: int, date: dt.date, price: Decimal
+) -> None:
+    """Record what the feed says for a day; a manual price of that day stays."""
+    conn.execute(
+        "INSERT INTO prices (instrument_id, date, price, source) "
+        "VALUES (?, ?, ?, 'feed') ON CONFLICT (instrument_id, date) "
+        "DO UPDATE SET price = excluded.price WHERE prices.source = 'feed'",
+        (instrument_id, date.isoformat(), str(price)),
+    )
+
+
+def delete_feed_prices_after(
+    conn: sqlite3.Connection, instrument_id: int, date: dt.date
+) -> None:
+    conn.execute(
+        "DELETE FROM prices WHERE instrument_id = ? AND source = 'feed' AND date > ?",
+        (instrument_id, date.isoformat()),
+    )
+
+
+def delete_feed_prices(conn: sqlite3.Connection, instrument_id: int) -> None:
+    """Remove everything the feed said of an instrument; manual prices stay."""
+    conn.execute(
+        "DELETE FROM prices WHERE instrument_id = ? AND source = 'feed'",
+        (instrument_id,),
+    )
+
+
 def latest_rate(conn: sqlite3.Connection, pair: str) -> tuple[Decimal, dt.date] | None:
     """The newest rate for ``pair`` and the day it is from."""
     row = conn.execute(

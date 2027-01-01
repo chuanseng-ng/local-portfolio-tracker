@@ -1,3 +1,4 @@
+import datetime as dt
 from pathlib import Path
 
 import pytest
@@ -74,6 +75,38 @@ def test_overrides(env: dict[str, str]) -> None:
     ],
 )
 def test_from_env_rejects_bad_values(
+    env: dict[str, str], name: str, value: str
+) -> None:
+    env[name] = value
+    with pytest.raises(ConfigError, match=name):
+        Config.from_env(env)
+
+
+def test_feed_and_job_time_defaults(env: dict[str, str]) -> None:
+    config = Config.from_env(env)
+    assert config.feed == "yahoo"
+    assert config.daily_job_time == dt.time(0, 5)
+
+
+def test_feed_and_job_time_can_be_set(env: dict[str, str]) -> None:
+    env.update(PORTFOLIO_FEED=" OFF ", PORTFOLIO_DAILY_JOB_TIME="23:45")
+    config = Config.from_env(env)
+    assert config.feed == "off"
+    assert config.daily_job_time == dt.time(23, 45)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("PORTFOLIO_FEED", "google"),
+        ("PORTFOLIO_DAILY_JOB_TIME", "24:00"),
+        ("PORTFOLIO_DAILY_JOB_TIME", "12:60"),
+        ("PORTFOLIO_DAILY_JOB_TIME", "5"),
+        ("PORTFOLIO_DAILY_JOB_TIME", "00:05:00"),
+        ("PORTFOLIO_DAILY_JOB_TIME", "midnight"),
+    ],
+)
+def test_from_env_rejects_bad_feed_settings(
     env: dict[str, str], name: str, value: str
 ) -> None:
     env[name] = value

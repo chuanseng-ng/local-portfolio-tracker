@@ -103,6 +103,7 @@
               <ul class="typeahead-list" id="instrument-options" role="listbox" aria-label="Instruments" hidden></ul>
             </div>
             {{ error("instrument_id") }}
+            <a class="line-link" href="{{ url_for('instrument.new', then='transaction') }}">Not listed? Add an instrument</a>
           </div>
 
           <fieldset class="new-instrument">

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, price, gain, unrealised, statement, cost_bar, price_tag, empty_sheet, bar_key %}
+{% from "_macros.html" import money, price, gain, unrealised, statement, cost_bar, price_tag, empty_sheet, bar_key, refresh_button %}
 {% set label = labels.get(market.code, market.code) %}
 {% block title %}{{ label }} holdings — Portfolio{% endblock %}
 
@@ -16,7 +16,7 @@
 
 {% macro tags(holding) -%}
   {%- if holding.closed %}<span class="tag">closed</span>
-  {%- else %}{{ price_tag(holding.valuation.price_source, holding.stale, holding.split_adjusted, holding.price_date) }}{% endif -%}
+  {%- else %}{{ price_tag(holding) }}{% endif -%}
 {%- endmacro %}
 
 {% block content %}
@@ -30,8 +30,10 @@
     </ul>
   </nav>
 
+  {% set add_instrument = url_for("instrument.new", market=market.code) %}
   {% if not traded %}
-    {{ empty_sheet("Nothing recorded in " ~ label ~ " yet. Add a buy in this market and it appears here.", "Add a buy") }}
+    {{ empty_sheet("Nothing recorded in " ~ label ~ " yet. Add a buy in this market and it appears here.", "Add a buy",
+                   also=(add_instrument, "Add instrument")) }}
   {% else %}
   <div class="sheet">
     <div class="part">
@@ -51,20 +53,26 @@
     </div>
 
     <div class="tools">
-      <div class="dropdown">
-        <button class="btn btn-quiet dropdown-toggle" type="button"
-                data-bs-toggle="dropdown" aria-expanded="false">Sort: {{ sorts[sort] }}</button>
-        <ul class="dropdown-menu">
-          {% for key, name in sorts.items() %}
-            <li><a class="dropdown-item{% if key == sort %} active{% endif %}"
-                   href="{{ here(key, show_closed) }}">{{ name }}</a></li>
-          {% endfor %}
-        </ul>
+      <div class="tools-main">
+        <a class="btn btn-quiet" href="{{ add_instrument }}">Add instrument</a>
+        {{ refresh_button(refresh) }}
       </div>
-      {% if closed_count %}
-        <a class="btn btn-quiet" href="{{ here(sort, not show_closed) }}">
-          {{ "Hide closed" if show_closed else "Show closed (%d)"|format(closed_count) }}</a>
-      {% endif %}
+      <div class="tools-view">
+        <div class="dropdown">
+          <button class="btn btn-quiet dropdown-toggle" type="button"
+                  data-bs-toggle="dropdown" aria-expanded="false">Sort: {{ sorts[sort] }}</button>
+          <ul class="dropdown-menu">
+            {% for key, name in sorts.items() %}
+              <li><a class="dropdown-item{% if key == sort %} active{% endif %}"
+                     href="{{ here(key, show_closed) }}">{{ name }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% if closed_count %}
+          <a class="btn btn-quiet" href="{{ here(sort, not show_closed) }}">
+            {{ "Hide closed" if show_closed else "Show closed (%d)"|format(closed_count) }}</a>
+        {% endif %}
+      </div>
     </div>
 
     {% if not holdings %}

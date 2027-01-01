@@ -39,8 +39,11 @@ data of your own. For your own records, use `make run` (data in `data/`).
 - Transactions (Buy, Sell, Div, Split): list and filters, add, edit, delete,
   undo of the latest change, and the effect shown before saving
 - Average cost, realised and unrealised gain, dividends
-- Prices and exchange rates read from the database; a manual price per
-  instrument
+- Adding and editing instruments, with a check of the ticker
+- Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
+  demand; a manual price per instrument
+- A daily record of the totals (skipped, and said so, while a market has no
+  exchange rate), and daily backups
 - Light and dark theme, hiding of amounts, phone layout
 - Demo data, Docker image
 
@@ -49,14 +52,13 @@ data of your own. For your own records, use `make run` (data in `data/`).
 - Importer for the existing spreadsheet, with reconciliation
 - Cash ledger
 - Other assets
-- History
+- History page (the daily record is kept already)
 - Yearly view
 - Export
-- Price feed and daily job. Until then prices do not update by themselves, and
-  there is no way to enter an exchange rate: with your own data, foreign
-  holdings are left out of the S$ totals (the summary says so). Demo data comes
-  with invented rates
-- Automatic backups
+
+An exchange rate cannot be typed in: with the feed off, foreign holdings are
+left out of the S$ totals unless a rate is already stored (the summary says
+so). Demo data comes with invented rates.
 
 ## Development
 

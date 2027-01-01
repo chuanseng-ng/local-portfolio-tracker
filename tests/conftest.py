@@ -1,7 +1,9 @@
 """Shared fixtures. All credentials here are invented."""
 
+import socket
 from datetime import date
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -9,6 +11,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from werkzeug.security import generate_password_hash
 
+from feed.fake import FakeFeed
 from main import create_app
 from setup import clock
 from setup.config import DEFAULT_TIMEZONE, Config
@@ -17,6 +20,45 @@ from setup.config import DEFAULT_TIMEZONE, Config
 def today() -> date:
     """The app's today, which need not be the machine's."""
     return clock.today_in(ZoneInfo(DEFAULT_TIMEZONE))
+
+
+_LOOPBACK = ("127.0.0.1", "::1", "localhost")
+
+
+def _is_local(host: object) -> bool:
+    return host is None or host in _LOOPBACK
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test reaches beyond this machine: an attempt fails it."""
+    connect, connect_ex = socket.socket.connect, socket.socket.connect_ex
+    getaddrinfo = socket.getaddrinfo
+
+    def check(host: object) -> None:
+        if not _is_local(host):
+            pytest.fail(f"a test tried to reach {host}")
+
+    def guarded(real: Any) -> Any:
+        def attempt(sock: socket.socket, address: Any) -> Any:
+            # A path, for a socket of this machine's own, is not a tuple.
+            if isinstance(address, tuple):
+                check(address[0])
+            return real(sock, address)
+
+        return attempt
+
+    def resolve(host: Any, *args: Any, **kwargs: Any) -> Any:
+        check(host)
+        return getaddrinfo(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded(connect))
+    monkeypatch.setattr(socket.socket, "connect_ex", guarded(connect_ex))
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    # A proxy on this machine would be a way round the above.
+    for name in ("http_proxy", "https_proxy", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.upper(), raising=False)
 
 
 USERNAME = "tester"
@@ -40,14 +82,15 @@ def config(tmp_path: Path) -> Config:
 
 @pytest.fixture
 def app(config: Config) -> Flask:
-    app = create_app(config)
+    # A feed that knows nothing until a test gives it quotes: never the network.
+    app = create_app(config, feed=FakeFeed({}))
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
     return app
 
 
 @pytest.fixture
 def csrf_app(config: Config) -> Flask:
-    app = create_app(config)
+    app = create_app(config, feed=FakeFeed({}))
     app.config.update(TESTING=True)
     return app
 

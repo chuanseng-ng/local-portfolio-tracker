@@ -15,12 +15,17 @@ from flask_wtf.csrf import CSRFError
 from waitress import serve
 from werkzeug.exceptions import Forbidden, NotFound
 
-from demo.seed import seed
+from demo.seed import demo_quotes, seed
+from feed.base import Feed
+from feed.fake import FakeFeed
+from feed.yahoo import YahooFeed
+from jobs.daily import start_scheduler
 from routes import (
     auth_routes,
     health_routes,
     holdings_routes,
     instrument_routes,
+    refresh_routes,
     summary_routes,
     transaction_routes,
 )
@@ -71,7 +76,18 @@ def _prepare_database(config: Config) -> None:
             seed(conn, today=clock.today(config))
 
 
-def create_app(config: Config) -> Flask:
+def _feed(config: Config) -> Feed | None:
+    """The configured price feed; None when fetching is switched off."""
+    if config.feed == "off":
+        return None
+    if config.demo:
+        # Demo data never goes to the network.
+        return FakeFeed(demo_quotes(clock.today(config)))
+    return YahooFeed(today=lambda: clock.today(config))
+
+
+def create_app(config: Config, feed: Feed | None = None) -> Flask:
+    """``feed`` stands in for the configured one, in tests."""
     _prepare_database(config)
     app = Flask(__name__)
     app.secret_key = config.secret_key
@@ -89,6 +105,7 @@ def create_app(config: Config) -> Flask:
     )
     app.extensions["portfolio_config"] = config
     app.extensions["login_limiter"] = LoginLimiter()
+    app.extensions["feed"] = feed or _feed(config)
 
     app.teardown_appcontext(close_db)
     init_security_headers(app)
@@ -120,6 +137,7 @@ def create_app(config: Config) -> Flask:
         holdings_routes,
         instrument_routes,
         transaction_routes,
+        refresh_routes,
     ):
         app.register_blueprint(module.bp)
     return app
@@ -133,14 +151,20 @@ def _config() -> Config:
 
 
 def app_from_env() -> Flask:
-    """The app, for a server that is given the address: the image's waitress."""
-    return create_app(_config())
+    """The app that is served, with its daily job: for the image's waitress.
+
+    ``create_app`` alone starts no job, so that tests never do.
+    """
+    app = create_app(_config())
+    start_scheduler(app)
+    return app
 
 
 def main() -> None:
-    config = _config()
+    app = app_from_env()
+    config: Config = app.extensions["portfolio_config"]
     host = "0.0.0.0" if config.allow_remote else "127.0.0.1"  # noqa: S104
-    serve(create_app(config), host=host, port=config.port)
+    serve(app, host=host, port=config.port)
 
 
 if __name__ == "__main__":

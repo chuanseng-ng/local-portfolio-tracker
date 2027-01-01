@@ -229,7 +229,11 @@ back to the owner before the sheet is retired.
   form shows what was found ("D05.SI: DBS Group Holdings, SGD, last
   S$ 41.20") and the owner confirms it. A ticker the feed does not know
   cannot be saved. A ticker whose currency differs from the instrument's
-  market is shown as a warning the owner must acknowledge. The ticker stays
+  market is shown as a warning the owner must acknowledge; its prices are
+  then converted to the market's currency at the latest exchange rate (the
+  owner's decision) and the holding is tagged "converted from <currency>".
+  A later quote in any currency other than the accepted one is rejected, and
+  with no exchange rate from the last 7 days no price is stored. The ticker stays
   optional, since manual-only instruments have none. If the feed cannot be
   reached, the check cannot run: the form says so and offers "Save without
   checking", and the instrument is marked "ticker not checked" until a

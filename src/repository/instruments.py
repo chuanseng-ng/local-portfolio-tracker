@@ -7,6 +7,8 @@ import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
 
+from repository import prices
+
 
 @dataclass(frozen=True)
 class Instrument:
@@ -20,6 +22,9 @@ class Instrument:
     manual_price_date: dt.date | None
     annual_dividend_per_unit: Decimal | None
     archived: bool
+    ticker_checked: bool  # the feed has answered for it, or the owner said so
+    last_fetch_failed_on: dt.date | None  # None while the last fetch worked
+    ticker_currency: str | None  # accepted for this ticker, if any has been
 
 
 def _decimal(text: str | None) -> Decimal | None:
@@ -46,7 +51,37 @@ def _instrument(row: sqlite3.Row) -> Instrument:
         ),
         annual_dividend_per_unit=_decimal(row["annual_dividend_per_unit"]),
         archived=bool(row["archived"]),
+        ticker_checked=bool(row["ticker_checked"]),
+        last_fetch_failed_on=(
+            dt.date.fromisoformat(row["last_fetch_failed_on"])
+            if row["last_fetch_failed_on"]
+            else None
+        ),
+        ticker_currency=row["ticker_currency"],
     )
+
+
+def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
+    """Those to fetch a price for: not archived, with a ticker.
+
+    The one longest without a price comes first, so that a run that is cut short
+    does not leave the same ones out each time: never priced, then the oldest
+    latest feed price, then by name.
+    """
+    rows = conn.execute(
+        "SELECT * FROM instruments "
+        "WHERE archived = 0 AND trim(ifnull(ticker, '')) <> '' "
+        # NULL, for none, sorts first.
+        "ORDER BY (SELECT max(date) FROM prices WHERE source = 'feed' "
+        "AND instrument_id = instruments.id), name COLLATE NOCASE, id"
+    )
+    return [_instrument(row) for row in rows]
+
+
+def markets_in_use(conn: sqlite3.Connection) -> set[str]:
+    """The codes of the markets that have an instrument."""
+    rows = conn.execute("SELECT DISTINCT market_code FROM instruments")
+    return {row["market_code"] for row in rows}
 
 
 def list_by_market(
@@ -97,6 +132,10 @@ def create(
     return cursor.lastrowid
 
 
+def rename(conn: sqlite3.Connection, id: int, name: str) -> None:
+    conn.execute("UPDATE instruments SET name = ? WHERE id = ?", (name, id))
+
+
 def delete_if_unused(conn: sqlite3.Connection, id: int) -> None:
     """Remove an instrument that has no transactions and no prices."""
     conn.execute(
@@ -122,7 +161,9 @@ def update_details(
 
     A manual price is dated ``today`` when it is new. Saving the same figure
     again keeps its date, so that changing some other detail does not pass an
-    old price off as a current one.
+    old price off as a current one. A different ticker has not been checked,
+    nor has it failed; and what the feed said of the old one, which is not a
+    price of the new one, is removed.
     """
     old = get(conn, id)
     if old is None:
@@ -130,6 +171,15 @@ def update_details(
     price_date = old.manual_price_date
     if manual_price != old.manual_price:
         price_date = None if manual_price is None else today
+    if ticker != old.ticker:
+        conn.execute(
+            "UPDATE instruments SET ticker_checked = 0, last_fetch_failed_on = NULL, "
+            "ticker_currency = NULL WHERE id = ?",
+            (id,),
+        )
+        # Only a ticker can have brought prices that belong to another.
+        if old.ticker:
+            prices.delete_feed_prices(conn, id)
     conn.execute(
         "UPDATE instruments SET category = ?, sector = ?, ticker = ?, "
         "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ? "

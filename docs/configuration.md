@@ -13,7 +13,9 @@ the app (or recreate the container) after changing one. There is no config file.
 | `PORTFOLIO_DATA_DIR` | `./data` (`/app/data` in the image) | Where the database, `portfolio.db`, is kept. |
 | `PORTFOLIO_PORT` | `7171` | `PORTFOLIO_PORT` applies when running `python src/main.py` directly; the container image always listens on 7171 inside the container, and the host port is chosen by the port mapping (e.g. `-p 8000:7171`). |
 | `PORTFOLIO_TIMEZONE` | `Asia/Singapore` | The IANA name of your time zone, e.g. `Europe/London`. It decides what "today" is: the latest date a transaction can have, the date of a manual price and when prices and rates are old. The server's and the browser's own zones are not used. |
-| `PORTFOLIO_DEMO` | `false` | `true` fills a database that has no instruments with invented data. Use a data directory of its own: demo rows are not marked, so they cannot be told from yours afterwards. |
+| `PORTFOLIO_DEMO` | `false` | `true` fills a database that has no instruments with invented data. Use a data directory of its own: demo rows are not marked, so they cannot be told from yours afterwards. Demo mode uses a stand-in price feed and never calls Yahoo. |
+| `PORTFOLIO_FEED` | `yahoo` | Where prices and exchange rates come from. `yahoo` asks Yahoo Finance's unofficial interface, which may stop working; only the ticker or currency pair is sent. `off` fetches nothing. |
+| `PORTFOLIO_DAILY_JOB_TIME` | `00:05` | The time of day, 24-hour `HH:MM` in `PORTFOLIO_TIMEZONE`, of the daily job: price fetch, the day's totals and a backup (see [deployment](deployment.md#the-daily-job-and-backups)). |
 
 A true/false setting accepts `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off`.
 

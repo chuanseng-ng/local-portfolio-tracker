@@ -41,6 +41,43 @@ def test_the_bottom_bar_has_five_items_and_nothing_else_floats(
         assert boxes[-1]["x"] + boxes[-1]["width"] <= size["width"], path
 
 
+# The ink bar is a pseudo-element, so its box comes from its computed style.
+_MARKER = """(item) => {
+  const box = item.getBoundingClientRect();
+  const bar = getComputedStyle(item, "::before");
+  const left = box.left + parseFloat(bar.left);
+  const label = document.createRange();
+  label.selectNodeContents(item.firstElementChild);
+  const text = label.getBoundingClientRect();
+  return { left, right: left + parseFloat(bar.width),
+           item: [box.left, box.right], label: [text.left, text.right] };
+}"""
+
+
+@pytest.mark.parametrize("size", [PHONE, NARROW], ids=["phone", "narrow"])
+def test_the_current_page_marker_spans_its_item(
+    page: Page, site: Site, size: ViewportSize
+) -> None:
+    page.set_viewport_size(size)
+    log_in(page, site)
+    marked = set()
+    for path in pages(site):
+        page.goto(site.url + path)
+        page.evaluate("document.fonts.ready")
+        current = page.locator(".bottom-nav .nav-item:has(> .active)")
+        if not current.count():
+            continue
+        found = current.evaluate(_MARKER)
+        marked.add(current.inner_text())
+        left, right = found["item"]
+        assert abs(found["left"] - left) <= 1, path
+        assert abs(found["right"] - right) <= 1, path
+        # Nor is the label wider than the bar that stands over it.
+        assert found["label"][0] >= left, path
+        assert found["label"][1] <= right, path
+    assert marked == {"Summary", "Holdings", "Add", "Transactions"}
+
+
 def test_add_in_the_bottom_bar_leads_to_the_form(page: Page, site: Site) -> None:
     log_in(page, site)
     page.locator(".bottom-nav").get_by_role("link", name="Add transaction").click()

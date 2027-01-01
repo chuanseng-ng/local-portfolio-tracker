@@ -6,12 +6,14 @@ for ``PORTFOLIO_ADMIN_PASSWORD_HASH``.
 
 from __future__ import annotations
 
+import datetime as dt
 import getpass
 import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -19,6 +21,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 DEFAULT_PORT = 7171
 DEFAULT_DATA_DIR = "./data"
 DEFAULT_TIMEZONE = "Asia/Singapore"
+DEFAULT_JOB_TIME = dt.time(0, 5)
+
+FeedName = Literal["yahoo", "off"]
+_CLOCK_TIME = re.compile(r"([01][0-9]|2[0-3]):([0-5][0-9])")
 
 # method "scrypt:N:r:p", a salt, then 64 bytes in hex.
 _SCRYPT_HASH = re.compile(r"scrypt:[0-9]+:[0-9]+:[0-9]+\$[^$]+\$[0-9a-f]{128}")
@@ -79,6 +85,27 @@ def _timezone(env: Mapping[str, str]) -> ZoneInfo:
         ) from error
 
 
+def _feed(env: Mapping[str, str]) -> FeedName:
+    name = env.get("PORTFOLIO_FEED", "").strip().lower() or "yahoo"
+    if name == "yahoo":
+        return "yahoo"
+    if name == "off":
+        return "off"
+    raise ConfigError("PORTFOLIO_FEED must be yahoo or off")
+
+
+def _job_time(env: Mapping[str, str]) -> dt.time:
+    text = env.get("PORTFOLIO_DAILY_JOB_TIME", "").strip()
+    if not text:
+        return DEFAULT_JOB_TIME
+    found = _CLOCK_TIME.fullmatch(text)
+    if not found:
+        raise ConfigError(
+            "PORTFOLIO_DAILY_JOB_TIME must be a time of day such as 00:05"
+        )
+    return dt.time(int(found[1]), int(found[2]))
+
+
 @dataclass(frozen=True)
 class Config:
     admin_username: str
@@ -90,6 +117,8 @@ class Config:
     port: int
     demo: bool
     timezone: ZoneInfo = ZoneInfo(DEFAULT_TIMEZONE)
+    feed: FeedName = "yahoo"
+    daily_job_time: dt.time = DEFAULT_JOB_TIME  # in ``timezone``
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Config:
@@ -116,6 +145,8 @@ class Config:
             port=_port(env),
             demo=_flag(env, "PORTFOLIO_DEMO"),
             timezone=_timezone(env),
+            feed=_feed(env),
+            daily_job_time=_job_time(env),
         )
 
 
