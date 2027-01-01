@@ -1,0 +1,46 @@
+# Configuration
+
+All settings are environment variables. They are read once, at start: restart
+the app (or recreate the container) after changing one. There is no config file.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORTFOLIO_ADMIN_USERNAME` | none, required | The one login's user name. |
+| `PORTFOLIO_ADMIN_PASSWORD_HASH` | none, required | A werkzeug scrypt hash of the password (see below), never the password itself. |
+| `PORTFOLIO_SECRET_KEY` | none, required | Signs the session cookie. A long random string, e.g. from `openssl rand -hex 32`. Changing it logs everyone out. |
+| `PORTFOLIO_ALLOW_REMOTE` | `false` | `false`: only the computer running the app is answered. **The container needs `true`**, because a request through a published port comes from outside the container. Without it every such request gets a 403, while the container's own health check still passes. |
+| `PORTFOLIO_SECURE_COOKIES` | `false` | `true` sends the session cookie over HTTPS only. Set it only when you open the app by HTTPS: over plain `http://` you could then not stay logged in. |
+| `PORTFOLIO_DATA_DIR` | `./data` (`/app/data` in the image) | Where the database, `portfolio.db`, is kept. |
+| `PORTFOLIO_PORT` | `7171` | The port when run with `python src/main.py`. **Not used by the container**, which always listens on 7171: publish another host port instead, e.g. `-p 8000:7171`. |
+| `PORTFOLIO_DEMO` | `false` | `true` fills a database that has no instruments with invented data. Use a data directory of its own: demo rows are not marked, so they cannot be told from yours afterwards. |
+
+A true/false setting accepts `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off`.
+
+The container also reads two settings of its own:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PUID` | `100` | User id the app runs as, and that owns `/app/data`. |
+| `PGID` | `101` | Group id, likewise. |
+
+## The password hash
+
+From a checkout:
+
+```sh
+cd src && uv run python -m setup.config
+```
+
+From the image:
+
+```sh
+docker run --rm -it portfolio-tracker python -m setup.config
+```
+
+It asks for the password twice and prints one line starting `scrypt:`. The hash
+contains `$` characters:
+
+- in a shell, put it in **single quotes**;
+- in a Compose file or a `.env` file read by Compose, write each `$` as `$$`;
+- in Synology Container Manager's environment form, paste it as it is, without
+  quotes.

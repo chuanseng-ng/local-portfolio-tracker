@@ -1,0 +1,24 @@
+__pycache__/
+**/__pycache__/
+**/*.pyc
+.venv/
+venv/
+.git
+.gitignore
+.github/
+.claude/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+test-results/
+tests/
+docs/
+# Secrets and real financial data never go into an image.
+.env
+**/.env
+data/
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.xlsx
+**/*.csv

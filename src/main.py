@@ -96,11 +96,20 @@ def create_app(config: Config) -> Flask:
     return app
 
 
-def main() -> None:
+def _config() -> Config:
     try:
-        config = Config.from_env(os.environ)
+        return Config.from_env(os.environ)
     except ConfigError as error:
         sys.exit(f"Configuration error: {error}")
+
+
+def app_from_env() -> Flask:
+    """The app, for a server that is given the address: the image's waitress."""
+    return create_app(_config())
+
+
+def main() -> None:
+    config = _config()
     host = "0.0.0.0" if config.allow_remote else "127.0.0.1"  # noqa: S104
     serve(create_app(config), host=host, port=config.port)
 

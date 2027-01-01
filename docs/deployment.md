@@ -1,0 +1,142 @@
+# Deployment
+
+The app ships as a Dockerfile; you build the image yourself. It listens on port
+**7171** and keeps everything in `/app/data`. It is meant to run beside
+Finance_Track_Web, which uses port 7070: the two share nothing.
+
+Every setting is described in [configuration.md](configuration.md).
+
+## Docker
+
+Build, from a checkout of this repository:
+
+```sh
+docker build -t portfolio-tracker .
+```
+
+Make the password hash:
+
+```sh
+docker run --rm -it portfolio-tracker python -m setup.config
+```
+
+Run:
+
+```sh
+docker run -d --name portfolio --restart unless-stopped -p 7171:7171 \
+  -e PORTFOLIO_ALLOW_REMOTE=true \
+  -e PORTFOLIO_ADMIN_USERNAME=admin \
+  -e 'PORTFOLIO_ADMIN_PASSWORD_HASH=scrypt:32768:8:1$...' \
+  -e PORTFOLIO_SECRET_KEY='a long random string' \
+  -v portfolio_data:/app/data \
+  portfolio-tracker
+```
+
+Then open <http://localhost:7171>.
+
+- `PORTFOLIO_ALLOW_REMOTE=true` is required: without it every request through
+  the published port is refused with a 403.
+- Single-quote the hash, so that the shell leaves its `$` alone.
+- Make the secret key once (`openssl rand -hex 32`) and keep it: a new one logs
+  everyone out.
+
+**Who owns the data.** The container starts as root only long enough to give
+`/app/data` to `PUID:PGID` (default `100:101`), then runs the app as that user.
+A named volume, as above, needs nothing. For a host folder, set `PUID` and
+`PGID` to the ids of its owner (`id <user>` shows them). If you start the
+container with `--user`, nothing is changed, so make the folder writable
+yourself.
+
+## Synology: Container Manager
+
+1. **Make the data folder**, in File Station or over SSH:
+   `/volume1/docker/portfolio/data`. Keep it on the NAS's own disks, not on a
+   share mounted from elsewhere.
+2. **Get the code onto the NAS**, e.g. into `/volume1/docker/portfolio/src`
+   (`git clone`, or download the ZIP and unpack it).
+3. **Build the image on the NAS**, so that it matches the NAS's processor. Over
+   SSH (Control Panel → Terminal & SNMP → Enable SSH), with a DSM
+   administrator account:
+
+   ```sh
+   cd /volume1/docker/portfolio/src
+   sudo docker build -t portfolio-tracker .
+   ```
+
+   Docker on Synology needs `sudo`. A warning that the legacy builder is
+   deprecated can be ignored.
+4. **Make the password hash:**
+
+   ```sh
+   sudo docker run --rm -it portfolio-tracker python -m setup.config
+   ```
+
+5. **Find your ids** for `PUID` and `PGID`: `id <your DSM user>`, often `1026`
+   and `100`.
+6. **Create the container** in Container Manager → Container → Create, from the
+   image `portfolio-tracker`:
+   - **Auto-restart:** on
+   - **Port:** local `7171` → container `7171`
+   - **Volume:** `/volume1/docker/portfolio/data` → `/app/data`, read/write.
+     Mount only this path, never `/app` or `/app/src`.
+   - **Environment:**
+
+     | Variable | Value |
+     | --- | --- |
+     | `PORTFOLIO_ALLOW_REMOTE` | `true` (required) |
+     | `PORTFOLIO_ADMIN_USERNAME` | your choice |
+     | `PORTFOLIO_ADMIN_PASSWORD_HASH` | the line from step 4, without quotes |
+     | `PORTFOLIO_SECRET_KEY` | a long random string (`openssl rand -hex 32`) |
+     | `PUID` | from step 5 |
+     | `PGID` | from step 5 |
+
+   - Do **not** choose a user for the container: it must start as root to hand
+     over the folder, and drops root by itself.
+7. Open `http://<nas-name>:7171` and log in.
+
+To try it with invented data first, make a second container with
+`PORTFOLIO_DEMO=true`, another data folder and another local port. Do not turn
+it on for the folder that will hold your own records.
+
+If the container keeps restarting, its log (`sudo docker logs --tail 30
+<container name>`) names the setting that is missing or wrong.
+
+### Updating
+
+Automatic backups do not exist yet, so take a copy first:
+
+```sh
+sudo docker exec <container name> python -c "import sqlite3; s=sqlite3.connect('/app/data/portfolio.db'); d=sqlite3.connect('/app/data/portfolio-backup.db'); s.backup(d)"
+```
+
+Then update the code, run `sudo docker build -t portfolio-tracker .` again, and
+replace the container with one that has the same port, folder and environment.
+
+Until the first release, the database layout may change without an upgrade
+step: after updating such a version, an older database may not work.
+
+## Reaching it over Tailscale
+
+With Tailscale running on the NAS and the Tailscale app on in your phone or
+laptop, open `http://<nas-name>:7171`. Nothing else is needed. Tailscale
+encrypts the connection between your devices.
+
+**Optional: HTTPS with `tailscale serve`.** Give this app its own HTTPS port, so
+that it does not replace a serve that already points at another app. On the NAS:
+
+```sh
+sudo tailscale serve status    # what is being served now
+sudo tailscale serve --bg --https=8443 http://127.0.0.1:7171
+```
+
+Then open `https://<nas-name>.<your-tailnet>.ts.net:8443` (Tailscale needs HTTPS
+certificates switched on for your tailnet). With it:
+
+- set `PORTFOLIO_SECURE_COOKIES=true`, and from then on use the HTTPS address
+  only: logging in over plain `http://` no longer works;
+- behind `serve`, all your devices reach the app from one address, so they
+  share one login-lockout counter: five wrong passwords from any of them locks
+  all of them out for 15 minutes. Restarting the container clears it.
+
+Do not use Tailscale Funnel, and do not forward port 7171 on your router: both
+put the app on the public internet.
