@@ -52,8 +52,10 @@ every screen.
 - Yahoo returns HTTP 429, 401, 5xx, any other `chart.error` (rate limiting
   arrives this way too), a redirect, times out, or returns non-JSON: that is
   "feed unreachable"; nothing is written and the old price stays.
-- A quote in a currency other than the market's is never stored as a price,
-  whatever was accepted before (amended after review).
+- A quote in a currency other than the one the owner accepted for the ticker
+  is never stored. A quote in the accepted currency that differs from the
+  market's is converted at the exchange rate before it is stored (the
+  owner's decision; see the design, section 9).
 - A quote dated more than a day ahead or more than 30 days back is rejected.
 - A quote whose `regularMarketPrice` is missing, zero or negative is treated
   as a failed fetch for that instrument.
