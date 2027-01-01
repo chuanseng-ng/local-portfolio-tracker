@@ -125,12 +125,12 @@ def test_a_crypto_row_with_nothing_recorded_is_still_named() -> None:
     )
 
 
-def test_only_the_same_markets_transactions_are_left_out() -> None:
+def test_a_crypto_name_of_another_markets_instrument_is_a_problem() -> None:
+    # Its cash rows could not be told apart, so nothing is dropped silently.
     sheets = happy()
     sheets["Stock Summary USD"].insert(1, summary_row("Orchid Bank", "Crypto"))
-    book = parsed(sheets)
-    assert "Orchid Bank" in {item.name for item in book.instruments}
-    assert len(book.transactions) == 10
+    (problem,) = problems_of(sheets)
+    assert (problem.sheet, problem.row) == ("Stock Summary USD", 2)
 
 
 @pytest.mark.parametrize("crypto_first", [True, False])

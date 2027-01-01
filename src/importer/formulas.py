@@ -9,7 +9,7 @@ from collections.abc import Iterator, Sequence
 
 from openpyxl.utils.cell import get_column_letter
 
-from importer.archive import Cells, Grid, read_formulas
+from importer.archive import Budget, Cells, FileRefused, Grid, read_formulas
 from importer.cells import normalise_label
 from importer.model import Formula
 
@@ -39,11 +39,13 @@ def _summary_cells(grid: Grid, cells: Cells) -> Iterator[tuple[int, int]]:
 
 
 def collect(
-    data: bytes, summary: Grid, rate_cells: Sequence[tuple[int, int]]
+    data: bytes, summary: Grid, rate_cells: Sequence[tuple[int, int]], budget: Budget
 ) -> tuple[Formula, ...]:
     """At most ``MAX_FORMULAS`` of them; a workbook of values yields none."""
     try:
-        sheets = read_formulas(data, (SUMMARY, REF, YEARLY))
+        sheets = read_formulas(data, (SUMMARY, REF, YEARLY), budget)
+    except FileRefused:  # the file's time is up
+        raise
     except Exception:  # they are a help to the owner, never a reason to refuse
         return ()
     # The yearly page goes last, so that a long row there crowds nothing out.

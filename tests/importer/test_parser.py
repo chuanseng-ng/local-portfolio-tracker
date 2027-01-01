@@ -419,11 +419,16 @@ def test_a_bad_cash_cell(column: int, value: Any, word: str) -> None:
     check(only_problem(sheets), "Cash Register", 3, word)
 
 
-def test_negative_cash_amounts() -> None:
+def test_negative_cash_amounts_are_read_and_refused() -> None:
     sheets = happy()
     sheets["Cash Register"][1][3] = "-$12.00"
     sheets["Cash Register"][2][3] = "($12.00)"
-    assert [c.amount for c in parsed(sheets).cash_entries] == [D(-12), D(-12)]
+    found = problems_of(build(sheets))
+    assert [(p.sheet, p.row) for p in found] == [
+        ("Cash Register", 2),
+        ("Cash Register", 3),
+    ]
+    assert all("is negative" in p.message for p in found)
 
 
 @pytest.mark.parametrize(

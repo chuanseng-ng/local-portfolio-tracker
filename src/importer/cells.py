@@ -32,7 +32,7 @@ _ERRORS = frozenset(
 _NONE = frozenset({"", "-", "--"})
 _NUMBER = re.compile(
     r"""(?P<sign>-)?
-        (?:(?:S|US|NT)?\$)?
+        (?P<currency>(?:S|US|NT)?\$)?
         (?P<inner>-)?
         (?P<digits>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)
         (?P<percent>%)?""",
@@ -46,6 +46,18 @@ _LIMIT = Decimal(10) ** MAX_INTEGER_DIGITS
 
 class CellError(ValueError):
     """A cell that holds something, and not what is wanted there."""
+
+
+class _Uncached:
+    """Stands for a formula that was saved without the value it came to."""
+
+
+UNCACHED = _Uncached()
+# To follow the name of what holds it; the caller ends the sentence.
+UNSAVED = (
+    "has a formula with no saved value. Open the file in Google Sheets or Excel, "
+    "save it, and try again"
+)
 
 
 def is_blank(value: object) -> bool:
@@ -68,19 +80,27 @@ def shown(value: object) -> str:
 
 
 def _refuse(value: object, wanted: str) -> CellError:
+    if value is UNCACHED:
+        return CellError(UNSAVED)
     if is_error(value):
         return CellError(f"holds the error {shown(value)}")
     return CellError(f'holds "{shown(value)}", which is not {wanted}')
 
 
-def parse_number(value: object) -> Decimal | None:
-    """A Decimal, or None for a cell that says there is no figure."""
+def parse_number(
+    value: object, symbol: str | None = None, *, percent: bool = True
+) -> Decimal | None:
+    """A Decimal, or None for a cell that says there is no figure.
+
+    With ``symbol``, text may carry that currency symbol or a plain "$", and no
+    other. With ``percent`` False, a percentage is not a number.
+    """
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int | float | str | Decimal):
         raise _refuse(value, "a number")
     if isinstance(value, str):
-        number = _typed_number(value)
+        number = _typed_number(value, symbol, percent)
         if number is None:
             return None
     else:
@@ -90,7 +110,7 @@ def parse_number(value: object) -> Decimal | None:
     return number
 
 
-def _typed_number(value: str) -> Decimal | None:
+def _typed_number(value: str, symbol: str | None, percent: bool) -> Decimal | None:
     """Text such as "$1,234.50", "($12.00)", "-$3" or "12%"."""
     text = value.strip().replace("−", "-").replace(" ", "")
     if text in _NONE:
@@ -102,6 +122,10 @@ def _typed_number(value: str) -> Decimal | None:
     signs = 0 if not found else bool(found["sign"]) + bool(found["inner"])
     if not found or signs + bracketed > 1:
         raise _refuse(value, "a number")
+    if symbol and found["currency"] not in (None, "$", symbol):
+        raise _refuse(value, f"an amount in {symbol}")
+    if not percent and found["percent"]:
+        raise _refuse(value, "a plain number, without a percent sign")
     number = Decimal(found["digits"].replace(",", ""))
     if found["percent"]:
         number = number.scaleb(-2)

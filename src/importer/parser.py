@@ -8,15 +8,25 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Sequence
+import time
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import get_args
 
 from domain.ledger import LedgerError, Txn, apply, compute_position
 from importer import formulas
-from importer.archive import MAX_COLUMNS, FileRefused, Grid, read_values
+from importer.archive import (
+    MAX_COLUMNS,
+    Budget,
+    Clock,
+    FileRefused,
+    Grid,
+    read_values,
+)
 from importer.cells import (
+    UNCACHED,
+    UNSAVED,
     CellError,
     is_blank,
     is_error,
@@ -51,6 +61,9 @@ _MARKET_SHEETS = (
 )
 _CASH = "Cash Register"
 _HISTORY = "Portfolio History"
+# The symbol text amounts may carry: each market's, and the base currency's.
+_BASE = "S$"
+_SYMBOLS = {"SGD": _BASE, "USD": "US$", "GBP": "US$", "TWD": "NT$"}
 _REQUIRED = (
     *(name for trades, summary, _ in _MARKET_SHEETS for name in (trades, summary)),
     _CASH,
@@ -177,6 +190,7 @@ class _Row:
     sheet: str
     number: int
     values: dict[str, object]
+    symbol: str = _BASE
     ok: bool = True
 
     def fail(self, message: str) -> None:
@@ -185,6 +199,9 @@ class _Row:
 
     def text(self, header: str, *, required: bool = False) -> str | None:
         value = self.values.get(header)
+        if value is UNCACHED:
+            self.fail(f"{header} {UNSAVED}.")
+            return None
         if is_blank(value):
             if required:
                 self.fail(f"{header} is blank.")
@@ -198,13 +215,13 @@ class _Row:
         self,
         header: str,
         *,
-        places: int = _MONEY_DP,
+        places: int | None = _MONEY_DP,
         required: bool = False,
         minimum: int | None = None,
         positive: bool = False,
     ) -> Decimal | None:
         try:
-            number = parse_number(self.values.get(header))
+            number = parse_number(self.values.get(header), self.symbol, percent=False)
         except CellError as error:
             self.fail(f"{header} {error}.")
             return None
@@ -212,7 +229,8 @@ class _Row:
             if required:
                 self.fail(f"{header} is blank.")
             return None
-        number = _fit(number, places)
+        if places is not None:
+            number = _fit(number, places)
         if positive and number <= 0:
             self.fail(f"{header} must be more than 0.")
         elif minimum is not None and number < minimum:
@@ -235,7 +253,7 @@ class _Row:
     def figure(self, header: str) -> Decimal | None:
         """A figure that is only compared with: unreadable is not available."""
         try:
-            number = parse_number(self.values.get(header))
+            number = parse_number(self.values.get(header), self.symbol, percent=False)
         except CellError:
             return None
         return None if number is None else _fit(number, _MONEY_DP)
@@ -243,12 +261,14 @@ class _Row:
 
 def _rows(
     problems: _Problems,
+    budget: Budget,
     sheet: str,
     grid: Grid,
     required: Sequence[str],
     optional: Sequence[str] = (),
     first_column: int = 0,
-) -> list[_Row]:
+    symbol: str = _BASE,
+) -> Iterator[_Row]:
     """The rows under the header row, with their cells named by header.
 
     None at all if a required header is missing.
@@ -260,18 +280,17 @@ def _rows(
     for name in missing:
         problems.add(sheet, 1, f"The column {name} is missing from row 1.")
     if missing:
-        return []
+        return
     columns = {
         name: headers[name.casefold()]
         for name in (*required, *optional)
         if name.casefold() in headers
     }
-    rows = []
     for index in range(1, len(grid)):
+        budget.check()
         values = {name: _at(grid, index, column) for name, column in columns.items()}
         values[""] = _at(grid, index, 0)
-        rows.append(_Row(problems, sheet, index + 1, values))
-    return rows
+        yield _Row(problems, sheet, index + 1, values, symbol)
 
 
 def _padding(row: _Row, grid: Grid, skipped: dict[str, int]) -> None:
@@ -306,6 +325,7 @@ class _LeftOut:
 @dataclass
 class _Reading:
     today: dt.date
+    budget: Budget
     problems: _Problems = field(default_factory=_Problems)
     instruments: dict[tuple[str, str], Instrument] = field(default_factory=dict)
     left_out: dict[tuple[str, str], _LeftOut] = field(default_factory=dict)
@@ -313,14 +333,37 @@ class _Reading:
     transactions: list[Transaction] = field(default_factory=list)
     figures: list[SheetFigure] = field(default_factory=list)
     skipped: dict[str, int] = field(default_factory=dict)
+    # The first sheet to name each instrument that is imported, in any market.
+    named_on: dict[str, str] = field(default_factory=dict)
+
+    def crypto_names_used_elsewhere(self) -> None:
+        """The cash register has no market: a name there must mean one thing."""
+        for (_, key), gone in self.left_out.items():
+            if other := self.named_on.get(key):
+                self.problems.add(
+                    gone.sheet,
+                    gone.row,
+                    f"{shown(gone.name)} is crypto on {gone.sheet} and not on "
+                    f"{other}; rename one so its cash rows can be told apart.",
+                )
 
     def summary(self, sheet: str, market: str, grid: Grid) -> None:
         rows = _rows(
-            self.problems, sheet, grid, _STOCK_HEADERS, (_SECTOR,), first_column=1
+            self.problems,
+            self.budget,
+            sheet,
+            grid,
+            _STOCK_HEADERS,
+            (_SECTOR,),
+            first_column=1,
+            symbol=_SYMBOLS[market],
         )
         for row in rows:
             if is_blank(row.values["Stock Name"]):
                 _padding(row, grid, self.skipped)
+                continue
+            if row.values["Stock Name"] is UNCACHED:
+                row.fail(f"Stock Name {UNSAVED}.")
                 continue
             if normalise_label(row.values.get(_SECTOR)).casefold() == _CRYPTO:
                 self._leave_out(row, market)
@@ -344,7 +387,9 @@ class _Reading:
         category = next(
             (c for c in CATEGORIES if c.casefold() == typed.casefold()), None
         )
-        if category is None:
+        if row.values[""] is UNCACHED:
+            row.fail(f"The Category in column A {UNSAVED}.")
+        elif category is None:
             held = f'"{shown(typed)}"' if typed else "blank"
             row.fail(
                 f"The Category in column A is {held}. Use one of "
@@ -354,7 +399,8 @@ class _Reading:
         if sector and len(sector) > _MAX_SECTOR:
             row.fail(f"The {_SECTOR} is longer than {_MAX_SECTOR} characters.")
         ticker = self._ticker(row)
-        manual = row.number_of("Manual Price", minimum=0)
+        # A price of nothing is how the template says "no manual price".
+        manual = row.number_of("Manual Price", minimum=0) or None
         dpu = row.number_of("Last DPU", minimum=0)
         figure = SheetFigure(
             kind="instrument",
@@ -377,6 +423,7 @@ class _Reading:
         self.instruments[market, _key(name)] = Instrument(
             market, name, category, sector, ticker, manual, dpu
         )
+        self.named_on.setdefault(_key(name), row.sheet)
         self.figures.append(figure)
 
     def _ticker(self, row: _Row) -> str | None:
@@ -394,7 +441,14 @@ class _Reading:
         return ticker
 
     def trades(self, sheet: str, market: str, grid: Grid) -> None:
-        for row in _rows(self.problems, sheet, grid, _TRANSACTION_HEADERS):
+        for row in _rows(
+            self.problems,
+            self.budget,
+            sheet,
+            grid,
+            _TRANSACTION_HEADERS,
+            symbol=_SYMBOLS[market],
+        ):
             if all(is_blank(row.values[h]) for h in ("Date", "Type", "Stock")):
                 _padding(row, grid, self.skipped)
                 continue
@@ -430,7 +484,10 @@ class _Reading:
         fees = row.number_of("Fees", minimum=0)
         ratio = None
         if split:
-            ratio = row.number_of("Stock Split Ratio", required=True, positive=True)
+            # As the cell holds it: rounding first would leave part of a unit.
+            ratio = row.number_of(
+                "Stock Split Ratio", places=None, required=True, positive=True
+            )
         remarks = row.text("Remarks")
         if not row.ok or kind is None:
             return
@@ -439,6 +496,7 @@ class _Reading:
             # Fully sold and taken off the summary since.
             known = Instrument(market, name, _ARCHIVE, None, None, None, None)
             self.instruments[market, _key(name)] = known
+            self.named_on.setdefault(_key(name), row.sheet)
         self.figures.append(
             SheetFigure(
                 kind="transaction",
@@ -523,7 +581,12 @@ class _Reading:
             position = compute_position([])
             for index in indexes:
                 item = self.transactions[index]
-                if item.type == "Sell" and 0 < position.units < item.units:
+                selling = item.type == "Sell" and position.units > 0
+                if selling and abs(item.units - position.units) <= _UNITS_TOLERANCE:
+                    # All of it, give or take a split's rounding: no adjustment.
+                    item = replace(item, units=position.units)
+                    self.transactions[index] = item
+                elif selling and position.units < item.units:
                     day = f"{item.date.day} {item.date:%b %Y}"
                     held = fmt_units(position.units)
                     self.changed.append(
@@ -550,7 +613,7 @@ class _Reading:
     def cash(self, grid: Grid) -> list[CashEntry]:
         entries = []
         gone = {name: item for (_, name), item in reversed(self.left_out.items())}
-        for row in _rows(self.problems, _CASH, grid, _CASH_HEADERS):
+        for row in _rows(self.problems, self.budget, _CASH, grid, _CASH_HEADERS):
             if all(is_blank(row.values[h]) for h in ("Date", "Money Flow")):
                 _padding(row, grid, self.skipped)
                 continue
@@ -568,6 +631,11 @@ class _Reading:
                 row.fail(f'Money Flow is "{shown(typed)}". Use Inflow or Outflow.')
             sub_flow = row.text("Sub Money Flow") or ""
             amount = row.number_of("Amount (Base Currency)", required=True)
+            if amount is not None and amount < 0:
+                row.fail(
+                    "Amount (Base Currency) is negative; use Outflow for money "
+                    "going out."
+                )
             asset = row.text("Corresponding Asset")
             ratio = row.number_of("Currency Conversion Ratio")
             remarks = row.text("Remarks")
@@ -580,7 +648,7 @@ class _Reading:
     def history(self, grid: Grid) -> tuple[list[HistoryRow], int]:
         by_date: dict[dt.date, HistoryRow] = {}
         duplicates = 0
-        for row in _rows(self.problems, _HISTORY, grid, _HISTORY_HEADERS):
+        for row in _rows(self.problems, self.budget, _HISTORY, grid, _HISTORY_HEADERS):
             if is_blank(row.values["Date Time"]):
                 _padding(row, grid, self.skipped)
                 continue
@@ -598,18 +666,47 @@ class _Reading:
     ) -> Decimal | None:
         """A figure of the summary tab; None if blank or, noted, unreadable."""
         try:
-            number = parse_number(_at(grid, row, column))
+            number = parse_number(_at(grid, row, column), _BASE, percent=False)
         except CellError as error:
             self.problems.add(formulas.SUMMARY, row + 1, f"The {what} {error}.")
             return None
         return None if number is None else _fit(number, _MONEY_DP)
 
+    def labelled_text(self, grid: Grid, row: int, column: int, what: str) -> str:
+        """A name or remark of the summary tab, as one line."""
+        value = _at(grid, row, column)
+        if value is UNCACHED:
+            self.problems.add(formulas.SUMMARY, row + 1, f"The {what} {UNSAVED}.")
+            return ""
+        return normalise_label(value)
+
     def as_of(self, grid: Grid) -> dt.date:
         for row, column in _find(grid, "manual update date:"):
+            cell = _at(grid, row, column + 1)
             try:
-                return parse_date(_at(grid, row, column + 1)) or self.today
-            except CellError:
+                day = parse_date(cell) or self.today
+            except CellError as error:
+                if cell is UNCACHED:
+                    self.problems.add(
+                        formulas.SUMMARY,
+                        row + 1,
+                        f"The Manual Update Date {error}.",
+                    )
                 break
+            if day <= self.today:
+                return day
+            typed, used = (f"{d.day} {d:%b %Y}" for d in (day, self.today))
+            self.changed.append(
+                Adjustment(
+                    formulas.SUMMARY,
+                    row + 1,
+                    "",
+                    "as_of_replaced",
+                    f"The Manual Update Date, {typed}, is in the future, so manual "
+                    f"prices and balances are dated {used}, the day of the import.",
+                )
+            )
+            break
         return self.today
 
     def balances(self, grid: Grid) -> tuple[list[Unlisted], list[Retirement]]:
@@ -633,6 +730,9 @@ class _Reading:
         header, column = start
 
         for row in range(header + 1, len(grid)):
+            if _at(grid, row, column) is UNCACHED:
+                self.labelled_text(grid, row, column, "name in the unlisted table")
+                continue
             name = normalise_label(_at(grid, row, column))
             key = name.casefold()
             if key in ("", "others", "cpf") or key.startswith("bonus"):
@@ -665,15 +765,26 @@ class _Reading:
             ):
                 continue
             for row in range(table + 1, len(grid)):
+                if _at(grid, row, column) is UNCACHED:
+                    self.labelled_text(grid, row, column, "CPF account")
+                    continue
                 account = normalise_label(_at(grid, row, column))
                 if not account or account.casefold().startswith("bonus"):
                     break
                 if account.casefold() == "srs":
                     continue
+                if is_blank(_at(grid, row, column + 1)):
+                    self.problems.add(
+                        formulas.SUMMARY,
+                        row + 1,
+                        f"The amount of {account} is blank.",
+                    )
                 amount = self.labelled_number(
                     grid, row, column + 1, f"amount of {account}"
                 )
-                remarks = normalise_label(_at(grid, row, column + 2))
+                remarks = self.labelled_text(
+                    grid, row, column + 2, f"remarks for {account}"
+                )
                 retirement.append(
                     Retirement(
                         account,
@@ -696,7 +807,7 @@ class _Reading:
                 above = _at(grid, row - 1, column)
                 cells.append((row, column + 1))
                 try:
-                    rate = parse_number(above)
+                    rate = parse_number(above, _BASE, percent=False)
                 except CellError as error:
                     self.problems.add(
                         formulas.REF, row, f"The rate for {pair} {error}."
@@ -709,7 +820,14 @@ class _Reading:
                         f"The rate above {pair} must be a number more than 0.",
                     )
                     continue
-                found.setdefault(pair, Rate(pair, _fit(rate, _MONEY_DP)))
+                kept = found.setdefault(pair, Rate(pair, _fit(rate, _MONEY_DP)))
+                if kept.rate != _fit(rate, _MONEY_DP):
+                    self.problems.add(
+                        formulas.REF,
+                        row or 1,
+                        f"{pair} has the rate {fmt_units(kept.rate)} in one cell "
+                        f"and {fmt_units(_fit(rate, _MONEY_DP))} in another.",
+                    )
         return list(found.values()), cells
 
 
@@ -751,23 +869,31 @@ def ledger_txn(item: Transaction) -> Txn:
 
 
 def parse_workbook(
-    data: bytes, today: dt.date
+    data: bytes, today: dt.date, *, clock: Clock = time.monotonic
 ) -> tuple[ParsedWorkbook | None, list[Problem]]:
     """Read the workbook. Either all of it, or None and what is wrong."""
     try:
-        grids = read_values(data, _REQUIRED)
+        return _parse(data, today, Budget(clock))
     except FileRefused as error:
         return None, [Problem("", None, str(error))]
-    reading = _Reading(today)
+
+
+def _parse(
+    data: bytes, today: dt.date, budget: Budget
+) -> tuple[ParsedWorkbook | None, list[Problem]]:
+    grids = read_values(data, _REQUIRED, budget)
+    reading = _Reading(today, budget)
     for name in _REQUIRED:
         if name not in grids:
             reading.problems.add(name, None, f"The sheet {name} is missing.")
 
     # Summaries first: they give each instrument its spelling and details.
     for _trades, summary, market in _MARKET_SHEETS:
+        budget.check()
         if summary in grids:
             reading.summary(summary, market, grids[summary])
     for trades, _summary, market in _MARKET_SHEETS:
+        budget.check()
         if trades not in grids:
             continue
         before = len(reading.problems.found)
@@ -785,6 +911,7 @@ def parse_workbook(
             )
             reading.problems.found += ledger_problems(reading.transactions[first:])
 
+    reading.crypto_names_used_elsewhere()
     cash = reading.cash(grids[_CASH]) if _CASH in grids else []
     history, duplicates = (
         reading.history(grids[_HISTORY]) if _HISTORY in grids else ([], 0)
@@ -813,4 +940,5 @@ def parse_workbook(
         history_duplicates=duplicates,
         adjustments=reading.adjustments(),
     )
-    return replace(book, formulas=formulas.collect(data, summary_grid, rate_cells)), []
+    found = formulas.collect(data, summary_grid, rate_cells, budget)
+    return replace(book, formulas=found), []

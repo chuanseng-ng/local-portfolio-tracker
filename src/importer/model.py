@@ -11,7 +11,9 @@ from typing import Literal
 TxnType = Literal["Buy", "Sell", "Div", "Split"]
 Flow = Literal["Inflow", "Outflow"]
 FigureKind = Literal["instrument", "transaction"]
-AdjustmentKind = Literal["left_out", "sell_reduced", "running_total_typed_over"]
+AdjustmentKind = Literal[
+    "left_out", "sell_reduced", "running_total_typed_over", "as_of_replaced"
+]
 
 
 @dataclass(frozen=True)
