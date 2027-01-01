@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_instrument_fields.html" import instrument_fields, instrument_save with context %}
+{% block title %}Add instrument — Portfolio{% endblock %}
+
+{% block content %}
+  {% if then %}
+    <a class="back-link" href="{{ url_for('transaction.new') }}">Back to the transaction</a>
+  {% else %}
+    <a class="back-link" href="{{ url_for('holdings.holdings', market_code=form.get('market') if form.get('market') in codes else 'SGD') }}">Back to holdings</a>
+  {% endif %}
+
+  <form class="sheet sheet-form" method="post" action="{{ url_for('instrument.new') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="submission_id" value="{{ submission_id }}">
+    {% if then %}<input type="hidden" name="then" value="{{ then }}">{% endif %}
+    <div class="part">
+      <h1>Add instrument</h1>
+      <p class="aside">A share, fund or bond you can record transactions in. It is listed under Holdings once it has one.</p>
+    </div>
+    <div class="part">
+      {% if errors.form %}<div class="flash flash-error" role="alert">{{ errors.form }}</div>{% endif %}
+      {{ instrument_fields(form, errors, check, markets, labels, categories, max_lengths) }}
+      <div class="form-save">{{ instrument_save(check, "Save instrument") }}</div>
+    </div>
+  </form>
+{% endblock %}

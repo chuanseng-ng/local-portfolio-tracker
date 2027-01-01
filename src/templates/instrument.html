@@ -1,21 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import money, price, gain, unrealised, price_tag, txn_total %}
+{% from "_instrument_fields.html" import instrument_fields, instrument_save with context %}
 {% block title %}{{ instrument.name }} — Portfolio{% endblock %}
 {% block add_url %}{{ url_for("transaction.new", instrument=instrument.id) }}{% endblock %}
-
-{% macro field(name, label, hint="", mode="text", amount=false) %}
-  <div class="col-sm-6">
-    <label class="form-label" for="{{ name }}">{{ label }}</label>
-    <input class="form-control{% if amount %} amount-input{% endif %}{% if errors[name] %} is-invalid{% endif %}"
-           id="{{ name }}" name="{{ name }}"
-           value="{{ form.get(name, '') }}" inputmode="{{ mode }}" autocomplete="off"
-           {% if name in max_lengths %}maxlength="{{ max_lengths[name] }}"{% endif %}
-           {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"
-           {% elif hint %}aria-describedby="{{ name }}-hint"{% endif %}>
-    {% if errors[name] %}<div class="invalid-feedback" id="{{ name }}-error">{{ errors[name] }}</div>
-    {% elif hint %}<div class="form-text" id="{{ name }}-hint">{{ hint }}</div>{% endif %}
-  </div>
-{% endmacro %}
 
 {% block content %}
   {% set v = holding.valuation %}
@@ -45,7 +32,8 @@
             <div><dt>Cost</dt><dd>{{ money(v.position.cost, symbol) }}</dd></div>
             <div>
               <dt>Last price
-                {% if not holding.closed and (v.price_source or holding.unchecked) %}{{ price_tag(holding) }}{% endif %}
+                {% if not holding.closed and (v.price_source or holding.unchecked or instrument.currency_differs) %}{{ price_tag(holding) }}
+                {% elif instrument.currency_differs %}<span class="tag">currency differs</span>{% endif %}
                 {% if holding.price_date %}<span class="dt-note">as of {{ fmt_date(holding.price_date) }}</span>{% endif %}
               </dt>
               <dd>{{ price(v.last_price, symbol) }}</dd>
@@ -66,31 +54,16 @@
           </dl>
         </section>
 
-        <details class="disclosure" {% if errors %}open{% endif %}>
+        <details class="disclosure" {% if errors or check %}open{% endif %}>
           <summary>Edit details</summary>
           <form class="disclosure-body" method="post"
                 action="{{ url_for('instrument.edit', instrument_id=instrument.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="row g-3">
-              <div class="col-sm-6">
-                <label class="form-label" for="category">Category</label>
-                <select class="form-select{% if errors.category %} is-invalid{% endif %}" id="category" name="category">
-                  {% for category in categories %}
-                    <option {% if category == form.get("category") %}selected{% endif %}>{{ category }}</option>
-                  {% endfor %}
-                </select>
-                {% if errors.category %}<div class="invalid-feedback">{{ errors.category }}</div>{% endif %}
-              </div>
-              {{ field("sector", "Sector") }}
-              {{ field("ticker", "Ticker") }}
-              {{ field("manual_price", "Manual price (" ~ symbol ~ ")",
-                       "Used instead of the price feed. Leave blank to use the feed.", "decimal", true) }}
-              {{ field("annual_dividend_per_unit", "Yearly dividend per unit (" ~ symbol ~ ")",
-                       "Used for expected dividends and yield.", "decimal", true) }}
-              <div class="col-12">
-                <button type="submit" class="btn btn-primary">Save details</button>
-              </div>
-            </div>
+            <input type="hidden" name="submission_id" value="{{ submission_id }}">
+            {% if errors.form %}<div class="flash flash-error" role="alert">{{ errors.form }}</div>{% endif %}
+            {{ instrument_fields(form, errors, check, [], labels, categories, max_lengths,
+                                 fixed_market=market, symbol=symbol) }}
+            <div class="form-save">{{ instrument_save(check, "Save details") }}</div>
           </form>
         </details>
       </div>

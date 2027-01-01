@@ -27,7 +27,7 @@ from werkzeug.wrappers import Response
 from domain.ledger import LedgerError, Txn, compute_position
 from repository import instruments, markets, submissions, transactions, undo_entries
 from repository.transactions import TxnRow
-from routes.instrument_routes import CATEGORIES
+from routes.instrument_form import CATEGORIES
 from routes.portfolio import (
     MARKET_LABELS,
     SUBMISSION_ID,

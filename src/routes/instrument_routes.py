@@ -1,14 +1,15 @@
-"""One instrument: its position, its transactions and its editable details."""
+"""One instrument: its position, its transactions and its details; adding one."""
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Mapping
-from dataclasses import dataclass
 from decimal import Decimal
 
 from flask import (
     Blueprint,
     abort,
+    current_app,
     flash,
     redirect,
     render_template,
@@ -17,68 +18,34 @@ from flask import (
 )
 from flask.typing import ResponseReturnValue
 
+from feed.base import Feed
 from repository import instruments, markets, transactions
 from repository.instruments import Instrument
-from routes.portfolio import MARKET_LABELS, load_holding, today, trade_total
+from routes.instrument_form import (
+    CATEGORIES,
+    MAX_LENGTHS,
+    AlreadySaved,
+    Check,
+    Refused,
+    Saved,
+    find_market,
+    submit,
+)
+from routes.portfolio import (
+    MARKET_LABELS,
+    SUBMISSION_ID,
+    UNSENDABLE,
+    load_holding,
+    today,
+    trade_total,
+)
 from setup.auth import login_required
 from setup.db import get_db
-from setup.money import parse_decimal
 
 bp = Blueprint("instrument", __name__)
 
-CATEGORIES = ("Dividend", "Growth", "Cold Storage", "Archive", "Cash")
-_PRICE_DP = 6
-MAX_LENGTHS = {"sector": 40, "ticker": 20}
-
-
-@dataclass(frozen=True)
-class Details:
-    category: str
-    sector: str | None
-    ticker: str | None
-    manual_price: Decimal | None
-    annual_dividend_per_unit: Decimal | None
-
-
-def _read_details(form: Mapping[str, str]) -> tuple[Details | None, dict[str, str]]:
-    """The submitted details, or a message for each field that is wrong."""
-    errors: dict[str, str] = {}
-    category = form.get("category", "")
-    if category not in CATEGORIES:
-        errors["category"] = "Choose a category"
-
-    texts: dict[str, str | None] = {}
-    for field, longest in MAX_LENGTHS.items():
-        text = form.get(field, "").strip()
-        if len(text) > longest:
-            errors[field] = f"At most {longest} characters"
-        texts[field] = text or None
-
-    numbers: dict[str, Decimal | None] = {}
-    for field, allow_zero in (
-        ("manual_price", False),
-        ("annual_dividend_per_unit", True),
-    ):
-        text = form.get(field, "").strip()
-        numbers[field] = None
-        if text:
-            try:
-                numbers[field] = parse_decimal(
-                    text, max_dp=_PRICE_DP, allow_zero=allow_zero
-                )
-            except ValueError as error:
-                errors[field] = str(error)
-
-    if errors:
-        return None, errors
-    details = Details(
-        category,
-        texts["sector"],
-        texts["ticker"],
-        numbers["manual_price"],
-        numbers["annual_dividend_per_unit"],
-    )
-    return details, errors
+# Where "then" may ask a new instrument to lead: back to the form that sent us.
+_THEN = "transaction"
 
 
 def _stored_form(instrument: Instrument) -> dict[str, str]:
@@ -86,6 +53,7 @@ def _stored_form(instrument: Instrument) -> dict[str, str]:
         return "" if number is None else format(number, "f")
 
     return {
+        "name": instrument.name,
         "category": instrument.category,
         "sector": instrument.sector or "",
         "ticker": instrument.ticker or "",
@@ -95,12 +63,14 @@ def _stored_form(instrument: Instrument) -> dict[str, str]:
 
 
 def _page(
-    instrument: Instrument, form: Mapping[str, str], errors: dict[str, str]
+    instrument: Instrument,
+    form: Mapping[str, str],
+    errors: dict[str, str],
+    check: Check | None = None,
 ) -> str:
     conn = get_db()
-    market = next(
-        m for m in markets.list_markets(conn) if m.code == instrument.market_code
-    )
+    market = find_market(conn, instrument.market_code)
+    assert market  # noqa: S101 - the database holds it to one of them
     # A negative limit means no limit to SQLite.
     history = transactions.list_filtered(conn, instrument_id=instrument.id, limit=-1)
     return render_template(
@@ -108,12 +78,34 @@ def _page(
         instrument=instrument,
         market=market,
         market_label=MARKET_LABELS.get(market.code, market.code),
+        labels=MARKET_LABELS,
         holding=load_holding(conn, instrument, today()),
         history=[(txn, trade_total(txn)) for txn in history],
         categories=CATEGORIES,
         max_lengths=MAX_LENGTHS,
+        form={"name": instrument.name} | dict(form),
+        errors=errors,
+        check=check,
+        submission_id=secrets.token_urlsafe(16),
+    )
+
+
+def _new_page(
+    form: Mapping[str, str], errors: dict[str, str], check: Check | None = None
+) -> str:
+    listed = markets.list_markets(get_db())
+    return render_template(
+        "instrument_form.html",
         form=form,
         errors=errors,
+        check=check,
+        markets=listed,
+        codes=[market.code for market in listed],
+        labels=MARKET_LABELS,
+        categories=CATEGORIES,
+        max_lengths=MAX_LENGTHS,
+        then=_THEN if form.get("then") == _THEN else None,
+        submission_id=secrets.token_urlsafe(16),
     )
 
 
@@ -123,6 +115,50 @@ def _find(instrument_id: int) -> Instrument:
     if found is None:
         abort(404)
     return found
+
+
+def _submit(
+    instrument: Instrument | None, sent: str, saved_url: str
+) -> Saved | AlreadySaved | Refused:
+    feed: Feed | None = current_app.extensions["feed"]
+    return submit(get_db(), request.form, instrument, feed, today(), sent, saved_url)
+
+
+def _already_saved(url: str) -> ResponseReturnValue:
+    flash("That form was already saved; nothing more was changed.")
+    return redirect(url)
+
+
+@bp.get("/instruments/new")
+@login_required
+def new() -> ResponseReturnValue:
+    form = {
+        "market": request.args.get("market", "SGD"),
+        "category": "Growth",
+        "then": request.args.get("then", ""),
+    }
+    return _new_page(form, {})
+
+
+@bp.post("/instruments/new")
+@login_required
+def create() -> ResponseReturnValue:
+    sent = request.form.get("submission_id", "")
+    if not SUBMISSION_ID.fullmatch(sent):
+        return _new_page(request.form, {"form": UNSENDABLE}), 400
+    back = request.form.get("then") == _THEN
+    # A repeat of the form goes where the first one led.
+    saved_url = (
+        url_for("transaction.new") + "?instrument={}" if back else "/instruments/{}"
+    )
+    match _submit(None, sent, saved_url):
+        case Saved(instrument_id):
+            flash("Instrument added.")
+            return redirect(saved_url.format(instrument_id))
+        case AlreadySaved(url):
+            return _already_saved(url)
+        case Refused(errors, check):
+            return _new_page(request.form, errors, check)
 
 
 @bp.get("/instruments/<int:instrument_id>")
@@ -136,11 +172,15 @@ def show(instrument_id: int) -> ResponseReturnValue:
 @login_required
 def edit(instrument_id: int) -> ResponseReturnValue:
     instrument = _find(instrument_id)
-    details, errors = _read_details(request.form)
-    if details is None:
-        return _page(instrument, request.form, errors)
-    conn = get_db()
-    instruments.update_details(conn, instrument.id, **vars(details), today=today())
-    conn.commit()
-    flash("Details saved.")
-    return redirect(url_for("instrument.show", instrument_id=instrument.id))
+    sent = request.form.get("submission_id", "")
+    if not SUBMISSION_ID.fullmatch(sent):
+        return _page(instrument, request.form, {"form": UNSENDABLE}), 400
+    url = url_for("instrument.show", instrument_id=instrument.id)
+    match _submit(instrument, sent, url):
+        case Saved():
+            flash("Details saved.")
+            return redirect(url)
+        case AlreadySaved(first):
+            return _already_saved(first)
+        case Refused(errors, check):
+            return _page(instrument, request.form, errors, check)

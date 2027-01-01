@@ -244,10 +244,57 @@ def test_a_price_in_another_currency_is_refused_until_the_owner_accepts_it(
     assert (result.updated, result.failed) == (0, ("Fund",))
     assert rows(conn, one) == []
     # What the ticker check records when the owner says "Use it anyway".
-    conn.execute("UPDATE instruments SET ticker_checked = 1 WHERE id = ?", (one,))
+    conn.execute(
+        "UPDATE instruments SET ticker_checked = 1, ticker_currency = 'GBP' "
+        "WHERE id = ?",
+        (one,),
+    )
     conn.commit()
     now[0] += dt.timedelta(minutes=2)
+    # Accepted, so no longer a failure; but its number is not one in US dollars.
+    result = refresh_prices(conn, feed, TODAY, "manual")
+    assert (result.updated, result.failed, result.other_currency) == (0, (), 1)
+    assert rows(conn, one) == []
+
+
+def test_a_checked_ticker_that_changes_currency_keeps_its_old_price(
+    conn: sqlite3.Connection, now: list[dt.datetime]
+) -> None:
+    one = add(conn, "Orchid Bank", "ORC.SI")
+    feed = FakeFeed(quotes(quote("ORC.SI", "41.20")))
+    refresh_prices(conn, feed, TODAY, "manual")
+    before = rows(conn, one)
+    now[0] += dt.timedelta(minutes=2)
+    feed.quotes["ORC.SI"] = quote("ORC.SI", "30", "USD")
+    result = refresh_prices(conn, feed, TODAY, "manual")
+    assert result.failed == ("Orchid Bank",)
+    assert rows(conn, one) == before
+
+
+def test_the_first_price_in_the_markets_currency_settles_the_tickers(
+    conn: sqlite3.Connection,
+) -> None:
+    one = add(conn, "Orchid Bank", "ORC.SI")
+    feed = FakeFeed(quotes(quote("ORC.SI", "41.20")))
     assert refresh_prices(conn, feed, TODAY, "manual").updated == 1
+    found = instruments.get(conn, one)
+    assert found
+    assert found.ticker_currency == "SGD"
+
+
+def test_being_checked_is_not_consent_to_another_currency(
+    conn: sqlite3.Connection,
+) -> None:
+    one = add(conn, "Orchid Bank", "ORC.SI")
+    conn.execute("UPDATE instruments SET ticker_checked = 1 WHERE id = ?", (one,))
+    conn.commit()
+    feed = FakeFeed(quotes(quote("ORC.SI", "777", "USD")))
+    result = refresh_prices(conn, feed, TODAY, "manual")
+    assert result.failed == ("Orchid Bank",)
+    assert rows(conn, one) == []
+    found = instruments.get(conn, one)
+    assert found
+    assert found.currency_differs
 
 
 class Broken:

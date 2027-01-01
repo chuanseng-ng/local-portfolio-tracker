@@ -30,8 +30,10 @@
     </ul>
   </nav>
 
+  {% set add_instrument = url_for("instrument.new", market=market.code) %}
   {% if not traded %}
-    {{ empty_sheet("Nothing recorded in " ~ label ~ " yet. Add a buy in this market and it appears here.", "Add a buy") }}
+    {{ empty_sheet("Nothing recorded in " ~ label ~ " yet. Add a buy in this market and it appears here.", "Add a buy",
+                   also=(add_instrument, "Add instrument")) }}
   {% else %}
   <div class="sheet">
     <div class="part">
@@ -65,6 +67,7 @@
         <a class="btn btn-quiet" href="{{ here(sort, not show_closed) }}">
           {{ "Hide closed" if show_closed else "Show closed (%d)"|format(closed_count) }}</a>
       {% endif %}
+      <a class="btn btn-quiet" href="{{ add_instrument }}">Add instrument</a>
       {{ refresh_button(refresh) }}
     </div>
 

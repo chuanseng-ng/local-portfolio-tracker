@@ -878,6 +878,72 @@ main.page {
     }
 }
 
+/* --- components: the instrument form and its ticker check ------------------- */
+
+.sheet-form {
+    max-width: 40rem;
+}
+
+.form-save {
+    margin-top: 1rem;
+}
+
+.ticker-check {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+}
+
+/* It takes the focus as the page opens: one frame, not one inside another. */
+.ticker-check:focus-visible {
+    outline-offset: -1px;
+}
+
+/* A link on a line of its own, underlined so that it reads as one. */
+.line-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+}
+
+.statement + .btn + .line-link {
+    margin: 1rem 0 0 1rem;
+}
+
+.ticker-found {
+    min-width: 0;
+    font-size: var(--text-large);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* The whole line is the target, not just the box. */
+.check-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 44px;
+    min-height: 44px;
+    font-weight: 600;
+}
+
+.check-line input {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    accent-color: var(--ink);
+}
+
+.check-error {
+    color: var(--red-ink);
+    font-size: var(--text-small);
+}
+
 /* --- components: the bars -------------------------------------------------- */
 
 .svg-defs {

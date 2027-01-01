@@ -5,11 +5,13 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from flask import Flask
 from flask.testing import FlaskClient
 from tests.conftest import today
-from tests.routes.conftest import Portfolio
+from tests.routes.conftest import Portfolio, sent
 from tests.routes.test_summary_routes import statement, visible_text
 
+from feed.base import Quote
 from repository import instruments
 
 YESTERDAY = (today() - timedelta(days=1)).isoformat()
@@ -87,11 +89,12 @@ def test_saving_a_new_manual_price_dates_it_today(
         return found.manual_price_date
 
     # Saving other details leaves the price as old as it was.
-    auth_client.post(f"/instruments/{held}", data=DETAILS | {"sector": "Technology"})
+    url = f"/instruments/{held}"
+    auth_client.post(url, data=DETAILS | sent() | {"sector": "Technology"})
     assert saved_date() == today() - timedelta(days=30)
-    auth_client.post(f"/instruments/{held}", data=DETAILS | {"manual_price": "101"})
+    auth_client.post(url, data=DETAILS | sent() | {"manual_price": "101"})
     assert saved_date() == today()
-    auth_client.post(f"/instruments/{held}", data=DETAILS | {"manual_price": ""})
+    auth_client.post(url, data=DETAILS | sent() | {"manual_price": ""})
     assert saved_date() is None
 
 
@@ -176,13 +179,25 @@ def test_instrument_page_totals_include_fees(
 
 @pytest.mark.parametrize(("field", "limit"), [("sector", 40), ("ticker", 20)])
 def test_instrument_details_are_capped(
-    auth_client: FlaskClient, portfolio: Portfolio, field: str, limit: int
+    app: Flask,
+    auth_client: FlaskClient,
+    portfolio: Portfolio,
+    field: str,
+    limit: int,
 ) -> None:
     held = portfolio.instrument("Orchid Bank")
     url = f"/instruments/{held}"
-    refused = auth_client.post(url, data=DETAILS | {field: "x" * (limit + 1)})
+    refused = auth_client.post(url, data=DETAILS | sent() | {field: "x" * (limit + 1)})
     assert f"At most {limit} characters" in refused.text
-    assert auth_client.post(url, data=DETAILS | {field: "x" * limit}).status_code == 302
+    # A ticker that long must be one the feed knows, and is then confirmed.
+    symbol = "X" * limit
+    app.extensions["feed"].quotes[symbol] = Quote(
+        symbol, "Orchid Bank", "SGD", Decimal(1), today()
+    )
+    data = DETAILS | sent() | {field: "x" * limit}
+    if field == "ticker":
+        data["confirmed_ticker"] = symbol
+    assert auth_client.post(url, data=data).status_code == 302
     assert f'maxlength="{limit}"' in auth_client.get(url).text
 
 
@@ -230,7 +245,8 @@ def test_manual_price_keeps_its_exact_value(
     auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     held = portfolio.instrument("Orchid Bank", manual="3", manual_age=2)
-    auth_client.post(f"/instruments/{held}", data=DETAILS | {"manual_price": "3.00"})
+    data = DETAILS | sent() | {"manual_price": "3.00"}
+    auth_client.post(f"/instruments/{held}", data=data)
     found = instruments.get(portfolio.conn, held)
     assert found
     assert found.manual_price == Decimal(3)

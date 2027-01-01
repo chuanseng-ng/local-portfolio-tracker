@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from feed.base import Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
 from repository import feed_state, instruments, markets, prices
 from repository.feed_state import Kind
-from repository.instruments import Instrument
 from setup import clock
 
 BASE_CURRENCY = "SGD"
@@ -33,6 +32,8 @@ class RefreshResult:
     rates_updated: int
     rates_failed: tuple[str, ...]  # pairs
     unavailable: bool  # the feed could not be reached at all
+    # Answered in another currency, accepted by the owner: no price to store.
+    other_currency: int = 0
 
 
 class RefreshRunning(Exception):
@@ -91,15 +92,6 @@ class _Asker:
         return found
 
 
-def _accept(instrument: Instrument, quote: Quote, currency: str) -> bool:
-    """Whether the price can be taken as one in the market's currency.
-
-    One in another currency is taken only for a ticker already checked, where
-    the owner has been warned of that and has said to use it.
-    """
-    return quote.currency == currency or instrument.ticker_checked
-
-
 def refresh_prices(
     conn: sqlite3.Connection, feed: Feed, today: dt.date, kind: Kind
 ) -> RefreshResult:
@@ -134,19 +126,36 @@ def _run(
     run_id = feed_state.start_run(conn, kind, clock.utc_now())
     conn.commit()
 
-    updated = 0
+    updated = other_currency = 0
     failed: list[str] = []
     for instrument in listed:
         ticker = instrument.ticker
         assert ticker  # noqa: S101 - only those with one are listed
         quote = feed.quote(ticker)
-        if quote and _accept(instrument, quote, currencies[instrument.market_code]):
-            if feed_state.mark_fetched(conn, instrument.id, ticker):
-                prices.set_feed_price(conn, instrument.id, quote.date, quote.price)
-                updated += 1
-        else:
-            feed_state.mark_failed(conn, instrument.id, ticker, today)
+        # A price in another currency than the market's is never stored.
+        differs = (
+            None
+            if quote is None
+            else quote.currency != currencies[instrument.market_code]
+        )
+        accepted = instrument.ticker_currency
+        # A currency that has changed from the accepted one is a failed fetch.
+        if (
+            quote is None
+            or (accepted and quote.currency != accepted)
+            or (differs and not accepted)
+        ):
+            feed_state.mark_failed(conn, instrument.id, ticker, today, differs=differs)
             failed.append(instrument.name)
+        elif differs:
+            # The owner has been warned of this and has said to use the ticker.
+            feed_state.mark_fetched(
+                conn, instrument.id, ticker, quote.currency, differs=True
+            )
+            other_currency += 1
+        elif feed_state.mark_fetched(conn, instrument.id, ticker, quote.currency):
+            prices.set_feed_price(conn, instrument.id, quote.date, quote.price)
+            updated += 1
         conn.commit()
 
     rates_updated = 0
@@ -162,5 +171,10 @@ def _run(
     feed_state.finish_run(conn, run_id, clock.utc_now(), updated, len(failed))
     conn.commit()
     return RefreshResult(
-        updated, tuple(failed), rates_updated, tuple(rates_failed), feed.unreachable
+        updated,
+        tuple(failed),
+        rates_updated,
+        tuple(rates_failed),
+        feed.unreachable,
+        other_currency,
     )

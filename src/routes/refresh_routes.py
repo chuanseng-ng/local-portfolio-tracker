@@ -35,7 +35,7 @@ def _say(result: RefreshResult) -> None:
             "The price feed could not be reached. Your prices are unchanged.", "error"
         )
         return
-    if not result.updated and not result.failed:
+    if not (result.updated or result.failed or result.other_currency):
         flash("No holdings have a ticker, so there is nothing to refresh.")
         return
     unit = "price" if result.updated == 1 else "prices"

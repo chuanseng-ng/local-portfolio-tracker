@@ -1,5 +1,6 @@
 """A small invented portfolio whose totals are easy to work out by hand."""
 
+import secrets
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -14,6 +15,11 @@ from tests.conftest import today
 from domain.ledger import Txn
 from repository import instruments, prices, transactions
 from setup.db import DB_FILENAME, connect
+
+
+def sent() -> dict[str, str]:
+    """The one-time id a form is sent with, as a new page would give it."""
+    return {"submission_id": secrets.token_urlsafe(16)}
 
 
 @dataclass

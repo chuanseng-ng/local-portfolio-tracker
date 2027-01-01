@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from flask.testing import FlaskClient
 from tests.routes.conftest import Portfolio
+from tests.routes.conftest import sent as one_time_id
 from tests.routes.test_instrument_routes import DETAILS
 from tests.routes.test_summary_routes import visible_text
 from tests.routes.test_transaction_routes import NEW, PREVIEW, form, rows, stamp
@@ -65,7 +66,8 @@ def test_a_manual_price_saved_on_the_day_of_a_split_is_not_divided(
     portfolio.txn(
         held, "Split", "0", "0", day=day.isoformat(), ratio=str(Decimal(1) / 3)
     )
-    auth_client.post(f"/instruments/{held}", data=DETAILS | {"manual_price": "186"})
+    data = DETAILS | one_time_id() | {"ticker": "", "manual_price": "186"}
+    auth_client.post(f"/instruments/{held}", data=data)
     found = instruments.get(portfolio.conn, held)
     assert found
     assert found.manual_price_date == day

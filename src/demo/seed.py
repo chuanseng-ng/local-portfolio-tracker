@@ -209,7 +209,8 @@ def _add(
         today=today,
     )
     if holding.ticker:  # the demo's feed knows each of them
-        feed_state.mark_fetched(conn, instrument_id, holding.ticker)
+        currency = "SGD" if holding.market == "SGD" else "USD"
+        feed_state.mark_fetched(conn, instrument_id, holding.ticker, currency)
     for txn in _history(holding, rng):
         transactions.insert(conn, instrument_id, txn, None)
     if holding.price_kind in ("feed", "stale"):

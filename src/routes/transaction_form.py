@@ -21,7 +21,7 @@ from repository import instruments, markets, transactions
 from repository.instruments import Instrument
 from repository.markets import Market
 from repository.transactions import TxnRow
-from routes.instrument_routes import CATEGORIES
+from routes.instrument_form import CATEGORIES
 from routes.portfolio import plain, today, trade_total
 from setup.money import fmt_money, fmt_price, fmt_units, parse_decimal, trend
 
