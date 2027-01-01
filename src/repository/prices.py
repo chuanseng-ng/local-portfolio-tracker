@@ -38,12 +38,15 @@ def set_price(
     )
 
 
-def latest_rate(conn: sqlite3.Connection, pair: str) -> Decimal | None:
+def latest_rate(conn: sqlite3.Connection, pair: str) -> tuple[Decimal, dt.date] | None:
+    """The newest rate for ``pair`` and the day it is from."""
     row = conn.execute(
-        "SELECT rate FROM fx_rates WHERE pair = ? ORDER BY date DESC LIMIT 1",
+        "SELECT rate, date FROM fx_rates WHERE pair = ? ORDER BY date DESC LIMIT 1",
         (pair,),
     ).fetchone()
-    return None if row is None else Decimal(row["rate"])
+    if row is None:
+        return None
+    return Decimal(row["rate"]), dt.date.fromisoformat(row["date"])
 
 
 def set_rate(conn: sqlite3.Connection, pair: str, date: dt.date, rate: Decimal) -> None:

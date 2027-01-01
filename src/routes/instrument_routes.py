@@ -29,7 +29,7 @@ bp = Blueprint("instrument", __name__)
 
 CATEGORIES = ("Dividend", "Growth", "Cold Storage", "Archive", "Cash")
 _PRICE_DP = 6
-_MAX_TEXT = 100
+MAX_LENGTHS = {"sector": 40, "ticker": 20}
 
 
 @dataclass(frozen=True)
@@ -49,10 +49,10 @@ def _read_details(form: Mapping[str, str]) -> tuple[Details | None, dict[str, st
         errors["category"] = "Choose a category"
 
     texts: dict[str, str | None] = {}
-    for field in ("sector", "ticker"):
+    for field, longest in MAX_LENGTHS.items():
         text = form.get(field, "").strip()
-        if len(text) > _MAX_TEXT:
-            errors[field] = f"At most {_MAX_TEXT} characters"
+        if len(text) > longest:
+            errors[field] = f"At most {longest} characters"
         texts[field] = text or None
 
     numbers: dict[str, Decimal | None] = {}
@@ -112,6 +112,7 @@ def _page(
         holding=load_holding(conn, instrument, date.today()),
         history=[(txn, trade_total(txn)) for txn in history],
         categories=CATEGORIES,
+        max_lengths=MAX_LENGTHS,
         form=form,
         errors=errors,
     )

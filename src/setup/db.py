@@ -9,22 +9,45 @@ To change the schema, add the next ``NNNN_name.sql`` file under
 from __future__ import annotations
 
 import sqlite3
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
 from flask import current_app, g
 
 DB_FILENAME = "portfolio.db"
+# How long to wait for another connection to finish writing.
+BUSY_TIMEOUT_S = 30
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
 
 def connect(path: Path) -> sqlite3.Connection:
     """Open the database at ``path``, creating the file if needed."""
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT_S)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
+    _use_wal(conn)
     return conn
+
+
+def _use_wal(conn: sqlite3.Connection) -> None:
+    """Switch to write-ahead logging, waiting out anyone else who is writing.
+
+    The busy timeout alone does not cover this: while another connection is
+    writing, SQLite refuses to change the journal mode without waiting, which
+    two processes starting together would run into.
+    """
+    give_up = time.monotonic_ns() + BUSY_TIMEOUT_S * 1_000_000_000
+    while True:
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+            return
+        except sqlite3.OperationalError as error:
+            if error.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+                raise
+            if time.monotonic_ns() > give_up:
+                raise
+        time.sleep(0.02)
 
 
 def _statements(script: str) -> Iterator[str]:

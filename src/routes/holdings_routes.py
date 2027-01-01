@@ -14,6 +14,7 @@ from repository import markets
 from routes.portfolio import MARKET_LABELS, Holding, load_market
 from setup.auth import login_required
 from setup.db import get_db
+from setup.money import shown_gain
 
 bp = Blueprint("holdings", __name__)
 
@@ -23,7 +24,11 @@ _FIGURES: dict[str, tuple[str, Callable[[Holding], Decimal | None]]] = {
     "avg_cost": ("Average cost", lambda h: h.valuation.position.avg_cost),
     "price": ("Last price", lambda h: h.valuation.last_price),
     "value": ("Market value", lambda h: h.valuation.market_value),
-    "gain": ("Unrealised", lambda h: h.valuation.unrealised),
+    # A closed row shows what it realised, so it sorts by that.
+    "gain": (
+        "Unrealised",
+        lambda h: h.valuation.position.realised if h.closed else h.valuation.unrealised,
+    ),
 }
 SORTS = {"name": "Name"} | {key: label for key, (label, _) in _FIGURES.items()}
 
@@ -68,5 +73,6 @@ def holdings(market_code: str) -> ResponseReturnValue:
         sort=sort,
         sorts=SORTS,
         total=total,
+        total_gain=shown_gain(total.value, total.cost),
         total_pct=total.unrealised / total.cost if total.cost else None,
     )

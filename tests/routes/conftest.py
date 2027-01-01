@@ -27,6 +27,7 @@ class Portfolio:
         price: str | None = None,
         age_days: int = 0,
         manual: str | None = None,
+        manual_age: int = 0,
         dividend: str | None = None,
     ) -> int:
         new_id = instruments.create(
@@ -40,6 +41,7 @@ class Portfolio:
             ticker=None,
             manual_price=None if manual is None else Decimal(manual),
             annual_dividend_per_unit=None if dividend is None else Decimal(dividend),
+            today=date.today() - timedelta(days=manual_age),
         )
         if price is not None:
             day = date.today() - timedelta(days=age_days)
@@ -55,6 +57,7 @@ class Portfolio:
         price: str,
         day: str = "2024-01-02",
         ratio: str | None = None,
+        fees: str = "0",
     ) -> None:
         txn = Txn(
             None,
@@ -62,14 +65,15 @@ class Portfolio:
             kind,
             Decimal(units),
             Decimal(price),
-            Decimal(0),
+            Decimal(fees),
             None if ratio is None else Decimal(ratio),
         )
         transactions.insert(self.conn, instrument_id, txn, None)
         self.conn.commit()
 
-    def rate(self, pair: str, rate: str) -> None:
-        prices.set_rate(self.conn, pair, date.today(), Decimal(rate))
+    def rate(self, pair: str, rate: str, age_days: int = 0) -> None:
+        day = date.today() - timedelta(days=age_days)
+        prices.set_rate(self.conn, pair, day, Decimal(rate))
         self.conn.commit()
 
 

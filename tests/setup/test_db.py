@@ -1,7 +1,9 @@
 """Database connection, migrations and schema."""
 
 import sqlite3
+import threading
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -55,6 +57,22 @@ def test_connect_sets_pragmas(conn: sqlite3.Connection) -> None:
     assert conn.row_factory is sqlite3.Row
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+
+
+def test_connect_waits_for_another_process_starting_up(tmp_path: Path) -> None:
+    """SQLite refuses the switch to WAL outright while another connection writes."""
+    path = tmp_path / "portfolio.db"
+    other = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+    other.execute("BEGIN IMMEDIATE")
+    other.execute("CREATE TABLE t (x)")
+    finish = threading.Timer(0.3, lambda: other.execute("COMMIT"))
+    finish.start()
+    try:
+        with closing(db.connect(path)) as conn:
+            assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    finally:
+        finish.join()
+        other.close()
 
 
 def test_migrate_creates_all_tables(conn: sqlite3.Connection) -> None:

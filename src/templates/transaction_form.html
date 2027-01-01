@@ -88,7 +88,8 @@
                 <div class="row g-2">
                   <div class="col-12">
                     <label class="form-label" for="new_name">Name</label>
-                    <input type="text" class="form-control{{ invalid('new_name') }}" {{ attrs("new_name") }} autocomplete="off">
+                    <input type="text" class="form-control{{ invalid('new_name') }}" {{ attrs("new_name") }} autocomplete="off"
+                           maxlength="{{ max_name }}">
                     {{ error("new_name") }}
                   </div>
                   <div class="col-6">
@@ -140,13 +141,13 @@
                 <label class="form-label" for="price">
                   <span data-for="Buy Sell">Price</span><span data-for="Div">Payout per unit</span>
                   {{ cur }}</label>
-                <input type="text" class="form-control{{ invalid('price') }}" {{ attrs("price") }}
+                <input type="text" class="form-control amount-input{{ invalid('price') }}" {{ attrs("price") }}
                        inputmode="decimal" autocomplete="off">
                 {{ error("price") }}
               </div>
               <div class="col-6" data-for="Buy Sell">
                 <label class="form-label" for="fees">Fees {{ cur }}</label>
-                <input type="text" class="form-control{{ invalid('fees') }}" {{ attrs("fees") }}
+                <input type="text" class="form-control amount-input{{ invalid('fees') }}" {{ attrs("fees") }}
                        inputmode="decimal" autocomplete="off" placeholder="0">
                 {{ error("fees") }}
               </div>
@@ -173,7 +174,7 @@
 
             <div>
               <label class="form-label" for="remarks">Note <span class="text-body-secondary">(optional)</span></label>
-              <input type="text" class="form-control{{ invalid('remarks') }}" {{ attrs("remarks") }} maxlength="500">
+              <input type="text" class="form-control{{ invalid('remarks') }}" {{ attrs("remarks") }} maxlength="{{ max_remarks }}">
               {{ error("remarks") }}
             </div>
           </div>

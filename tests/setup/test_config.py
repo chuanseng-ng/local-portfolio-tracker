@@ -6,7 +6,8 @@ from werkzeug.security import check_password_hash
 from setup import config as config_module
 from setup.config import Config, ConfigError
 
-HASH = "scrypt:32768:8:1$salt$0123abcd"
+DIGEST = "0123abcd" * 16  # the 128 hex characters of a scrypt hash
+HASH = f"scrypt:32768:8:1$salt${DIGEST}"
 
 
 @pytest.fixture
@@ -98,7 +99,17 @@ def test_cli_refuses_mismatched_passwords(monkeypatch: pytest.MonkeyPatch) -> No
 
 @pytest.mark.parametrize(
     "value",
-    ["scrypt:bogus$a$b", "scrypt:3:8:1$salt$00", "scrypt:32768:8$salt$00"],
+    [
+        "scrypt:bogus$a$b",
+        f"scrypt:3:8:1$salt${DIGEST}",  # well formed, but scrypt refuses n=3
+        f"scrypt:32768:8$salt${DIGEST}",
+        "scrypt:32768:8:1$salt$zz",
+        "scrypt:32768:8:1$$",
+        f"scrypt:32768:8:1$${DIGEST}",
+        f"scrypt:32768:8:1$salt${DIGEST[:-1]}",
+        f"scrypt:32768:8:1$salt${DIGEST[:-1]}g",
+        f"scrypt:x:8:1$salt${DIGEST}",
+    ],
 )
 def test_from_env_rejects_a_hash_that_cannot_be_checked(
     env: dict[str, str], value: str

@@ -9,6 +9,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from domain.ledger import Txn, Valuation, compute_position, value
+from domain.pricing import adjust_price_for_splits
 from repository import instruments, prices, transactions
 from repository.instruments import Instrument
 
@@ -25,6 +26,7 @@ class Holding:
     price_date: date | None  # of the feed price, when that is the one used
     stale: bool
     traded: bool  # has at least one transaction
+    split_adjusted: bool  # the price is from before a split, and divided by it
 
     @property
     def closed(self) -> bool:
@@ -72,17 +74,27 @@ def load_holding(
 ) -> Holding:
     history = transactions.list_for_instrument(conn, instrument.id)
     feed = prices.latest_feed_price(conn, instrument.id)
+    manual = instrument.manual_price
+    feed_price = feed[0] if feed else None
+    adjusted = False
+    # Only the price that will be used can be the one to tag.
+    if manual is not None:
+        manual, adjusted = adjust_price_for_splits(
+            manual, instrument.manual_price_date, history
+        )
+    elif feed:
+        feed_price, adjusted = adjust_price_for_splits(feed[0], feed[1], history)
     valuation = value(
         compute_position(history),
-        instrument.manual_price,
-        feed[0] if feed else None,
+        manual,
+        feed_price,
         instrument.annual_dividend_per_unit,
     )
     price_date = feed[1] if feed and valuation.price_source == "feed" else None
     stale = bool(
         price_date and valuation.position.units and today - price_date > STALE_AFTER
     )
-    return Holding(instrument, valuation, price_date, stale, bool(history))
+    return Holding(instrument, valuation, price_date, stale, bool(history), adjusted)
 
 
 def load_market(
@@ -94,8 +106,13 @@ def load_market(
     return [holding for holding in holdings if holding.traded]
 
 
-def rate_to_base(conn: sqlite3.Connection, currency: str) -> Decimal | None:
-    """What one unit of ``currency`` is worth in the base currency, if known."""
+def rate_to_base(
+    conn: sqlite3.Connection, currency: str
+) -> tuple[Decimal, date | None] | None:
+    """What one unit of ``currency`` is worth in the base currency, if known.
+
+    With it, the day the rate is from; the base currency needs none.
+    """
     if currency == BASE_CURRENCY:
-        return Decimal(1)
+        return Decimal(1), None
     return prices.latest_rate(conn, f"{currency}-{BASE_CURRENCY}")

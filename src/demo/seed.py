@@ -202,6 +202,7 @@ def _add(
         annual_dividend_per_unit=(
             Decimal(holding.annual_dividend) if holding.annual_dividend else None
         ),
+        today=today,
     )
     for txn in _history(holding, rng):
         transactions.insert(conn, instrument_id, txn, None)

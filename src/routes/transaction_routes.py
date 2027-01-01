@@ -27,6 +27,8 @@ from repository.transactions import TxnRow
 from routes.instrument_routes import CATEGORIES
 from routes.portfolio import MARKET_LABELS, trade_total
 from routes.transaction_form import (
+    MAX_NAME,
+    MAX_REMARKS,
     NEW_INSTRUMENT,
     TYPES,
     Change,
@@ -162,6 +164,8 @@ def _form_page(
         markets=listed,
         labels=MARKET_LABELS,
         categories=CATEGORIES,
+        max_name=MAX_NAME,
+        max_remarks=MAX_REMARKS,
         choices=choices,
         new_value=NEW_INSTRUMENT,
     )

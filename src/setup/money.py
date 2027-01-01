@@ -87,6 +87,14 @@ def fmt_units(units: Decimal) -> str:
         return f"{_sign(rounded)}{_grouped(rounded, 0)}"
 
 
+def shown_gain(value: Decimal, cost: Decimal) -> Decimal:
+    """The unrealised figure to show beside a value and a cost: the difference
+    of the two as they are shown, so that the three always agree to the cent.
+    """
+    with localcontext(_WIDE):
+        return _round(value, 2) - _round(cost, 2)
+
+
 def trend(amount: Decimal) -> Literal["gain", "loss", "flat"]:
     """Which way a money figure points, judged as it is shown (to 2 places)."""
     with localcontext(_WIDE):

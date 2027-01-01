@@ -3,11 +3,13 @@
 {% block title %}{{ instrument.name }} — Portfolio{% endblock %}
 {% block add_url %}{{ url_for("transaction.new", instrument=instrument.id) }}{% endblock %}
 
-{% macro field(name, label, hint="", mode="text") %}
+{% macro field(name, label, hint="", mode="text", amount=false) %}
   <div class="col-sm-6">
     <label class="form-label" for="{{ name }}">{{ label }}</label>
-    <input class="form-control{% if errors[name] %} is-invalid{% endif %}" id="{{ name }}" name="{{ name }}"
+    <input class="form-control{% if amount %} amount-input{% endif %}{% if errors[name] %} is-invalid{% endif %}"
+           id="{{ name }}" name="{{ name }}"
            value="{{ form.get(name, '') }}" inputmode="{{ mode }}" autocomplete="off"
+           {% if name in max_lengths %}maxlength="{{ max_lengths[name] }}"{% endif %}
            {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"
            {% elif hint %}aria-describedby="{{ name }}-hint"{% endif %}>
     {% if errors[name] %}<div class="invalid-feedback" id="{{ name }}-error">{{ errors[name] }}</div>
@@ -49,7 +51,7 @@
             <div><dt>Cost</dt><dd>{{ money(v.position.cost, symbol) }}</dd></div>
             <div>
               <dt>Last price
-                {% if not holding.closed and v.price_source %}{{ price_tag(v.price_source, holding.stale) }}{% endif %}
+                {% if not holding.closed and v.price_source %}{{ price_tag(v.price_source, holding.stale, holding.split_adjusted) }}{% endif %}
                 {% if holding.price_date %}<span class="dt-note">as of {{ fmt_date(holding.price_date) }}</span>{% endif %}
               </dt>
               <dd>{{ price(v.last_price, symbol) }}</dd>
@@ -116,9 +118,9 @@
             {{ field("sector", "Sector") }}
             {{ field("ticker", "Ticker") }}
             {{ field("manual_price", "Manual price (" ~ symbol ~ ")",
-                     "Overrides the price feed. Leave blank to use the feed.", "decimal") }}
+                     "Overrides the price feed. Leave blank to use the feed.", "decimal", true) }}
             {{ field("annual_dividend_per_unit", "Yearly dividend per unit (" ~ symbol ~ ")",
-                     "Used for expected dividends and yield.", "decimal") }}
+                     "Used for expected dividends and yield.", "decimal", true) }}
             <div class="col-12">
               <button type="submit" class="btn btn-success">Save details</button>
             </div>

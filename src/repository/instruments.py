@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
@@ -16,6 +17,7 @@ class Instrument:
     sector: str | None
     ticker: str | None
     manual_price: Decimal | None
+    manual_price_date: dt.date | None
     annual_dividend_per_unit: Decimal | None
     archived: bool
 
@@ -37,6 +39,11 @@ def _instrument(row: sqlite3.Row) -> Instrument:
         sector=row["sector"],
         ticker=row["ticker"],
         manual_price=_decimal(row["manual_price"]),
+        manual_price_date=(
+            dt.date.fromisoformat(row["manual_price_date"])
+            if row["manual_price_date"]
+            else None
+        ),
         annual_dividend_per_unit=_decimal(row["annual_dividend_per_unit"]),
         archived=bool(row["archived"]),
     )
@@ -109,21 +116,34 @@ def update_details(
     ticker: str | None,
     manual_price: Decimal | None,
     annual_dividend_per_unit: Decimal | None,
+    today: dt.date | None = None,
 ) -> None:
-    cursor = conn.execute(
+    """Save the edit form.
+
+    A manual price is dated ``today`` (default: the current date) when it is
+    new. Saving the same figure again keeps its date, so that changing some
+    other detail does not pass an old price off as a current one.
+    """
+    old = get(conn, id)
+    if old is None:
+        raise LookupError(f"No instrument {id}")
+    price_date = old.manual_price_date
+    if manual_price != old.manual_price:
+        price_date = None if manual_price is None else today or dt.date.today()
+    conn.execute(
         "UPDATE instruments SET category = ?, sector = ?, ticker = ?, "
-        "manual_price = ?, annual_dividend_per_unit = ? WHERE id = ?",
+        "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ? "
+        "WHERE id = ?",
         (
             category,
             sector,
             ticker,
             _text(manual_price),
+            None if price_date is None else price_date.isoformat(),
             _text(annual_dividend_per_unit),
             id,
         ),
     )
-    if not cursor.rowcount:
-        raise LookupError(f"No instrument {id}")
 
 
 def search(

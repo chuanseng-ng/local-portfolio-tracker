@@ -110,8 +110,8 @@ def test_seed_prices_and_rates(seeded: sqlite3.Connection) -> None:
     assert len(ages) == 14
     assert sorted(ages)[-1] == 10
     assert all(0 <= age <= 2 for age in sorted(ages)[:-1])
-    assert prices.latest_rate(seeded, "USD-SGD") == Decimal("1.30")
-    assert prices.latest_rate(seeded, "GBP-SGD") == Decimal("1.30")
+    assert prices.latest_rate(seeded, "USD-SGD") == (Decimal("1.30"), TODAY)
+    assert prices.latest_rate(seeded, "GBP-SGD") == (Decimal("1.30"), TODAY)
 
 
 def _dump(conn: sqlite3.Connection) -> list[str]:

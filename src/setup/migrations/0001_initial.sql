@@ -25,6 +25,10 @@ CREATE TABLE instruments (
     sector                   TEXT,
     ticker                   TEXT,
     manual_price             TEXT,
+    -- When the manual price was typed; with none, it counts as current.
+    manual_price_date        TEXT CHECK (
+        manual_price_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+    ),
     annual_dividend_per_unit TEXT,
     archived                 INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
     UNIQUE (market_code, name COLLATE NOCASE)

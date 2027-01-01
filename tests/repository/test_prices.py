@@ -37,7 +37,8 @@ def test_latest_rate(conn: sqlite3.Connection) -> None:
     prices.set_rate(conn, "USD-SGD", date(2024, 3, 2), Decimal("1.30"))
     prices.set_rate(conn, "USD-SGD", date(2024, 3, 1), Decimal("1.40"))
     prices.set_rate(conn, "GBP-SGD", date(2024, 4, 1), Decimal("1.70"))
-    rate = prices.latest_rate(conn, "USD-SGD")
-    assert str(rate) == "1.30"
+    found = prices.latest_rate(conn, "USD-SGD")
+    assert found
+    assert (str(found[0]), found[1]) == ("1.30", date(2024, 3, 2))
     prices.set_rate(conn, "USD-SGD", date(2024, 3, 2), Decimal("1.35"))
-    assert prices.latest_rate(conn, "USD-SGD") == Decimal("1.35")
+    assert prices.latest_rate(conn, "USD-SGD") == (Decimal("1.35"), date(2024, 3, 2))

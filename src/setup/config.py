@@ -7,6 +7,7 @@ for ``PORTFOLIO_ADMIN_PASSWORD_HASH``.
 from __future__ import annotations
 
 import getpass
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -16,6 +17,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 DEFAULT_PORT = 7171
 DEFAULT_DATA_DIR = "./data"
+
+# method "scrypt:N:r:p", a salt, then 64 bytes in hex.
+_SCRYPT_HASH = re.compile(r"scrypt:[0-9]+:[0-9]+:[0-9]+\$[^$]+\$[0-9a-f]{128}")
 
 _TRUE = frozenset({"1", "true", "yes", "on"})
 _FALSE = frozenset({"0", "false", "no", "off"})
@@ -77,9 +81,9 @@ class Config:
         secret_key = _required(env, "PORTFOLIO_SECRET_KEY")
         username = _required(env, "PORTFOLIO_ADMIN_USERNAME")
         password_hash = _required(env, "PORTFOLIO_ADMIN_PASSWORD_HASH")
-        # Catches a plain password, or a hash whose "$" a shell or compose file
-        # has expanded; either would otherwise just fail every login.
-        if not (password_hash.startswith("scrypt:") and password_hash.count("$") == 2):
+        # Catches a plain password, or a hash that was cut short or whose "$" a
+        # shell or compose file has expanded; each would just fail every login.
+        if not _SCRYPT_HASH.fullmatch(password_hash):
             raise ConfigError(
                 "PORTFOLIO_ADMIN_PASSWORD_HASH is not a werkzeug scrypt hash; "
                 "make one with: python -m setup.config"

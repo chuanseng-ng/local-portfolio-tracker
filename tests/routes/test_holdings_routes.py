@@ -78,7 +78,7 @@ def test_holdings_labels_currency(
         ("", ["alpha", "Bravo", "Charlie"]),
         ("name", ["alpha", "Bravo", "Charlie"]),
         ("value", ["Bravo", "alpha", "Charlie"]),  # unpriced goes last
-        ("gain", ["alpha", "Bravo", "Charlie"]),
+        ("gain", ["Bravo", "alpha", "Charlie"]),  # Bravo gains 7, alpha 4
         ("nonsense", ["alpha", "Bravo", "Charlie"]),
     ],
 )
@@ -87,7 +87,7 @@ def test_holdings_sorting(
 ) -> None:
     for name, price, cost in (
         ("Charlie", None, "1"),
-        ("Bravo", "9", "8"),
+        ("Bravo", "9", "2"),
         ("alpha", "5", "1"),
     ):
         held = portfolio.instrument(name, price=price)

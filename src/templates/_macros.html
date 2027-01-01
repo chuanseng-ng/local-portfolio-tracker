@@ -23,11 +23,14 @@
 {%- endmacro %}
 
 {#- Where a held position's price comes from, when that is worth saying. -#}
-{% macro price_tag(source, stale) -%}
+{% macro price_tag(source, stale, split_adjusted=false) -%}
   {%- if source is none %}<span class="tag tag-warn">no price</span>
   {%- elif source == "manual" %}<span class="tag">manual</span>
   {%- elif stale %}<span class="tag tag-warn">stale</span>
+  {#- A fresh feed price is only named when there is more to say about it. #}
+  {%- elif split_adjusted %}<span class="tag">feed</span>
   {%- endif -%}
+  {%- if source is not none and split_adjusted %} <span class="tag">split-adjusted</span>{% endif -%}
 {%- endmacro %}
 
 {#- What was traded, under a transaction's headline. -#}

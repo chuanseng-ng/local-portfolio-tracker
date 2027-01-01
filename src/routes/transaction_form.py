@@ -28,8 +28,8 @@ TYPES: tuple[TxnType, ...] = get_args(TxnType)
 NEW_INSTRUMENT = "new"
 _UNITS_DP = 8
 _PRICE_DP = 6
-_MAX_NAME = 100
-_MAX_REMARKS = 500
+MAX_NAME = 80
+MAX_REMARKS = 200
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # The furthest ahead of UTC that any time zone is.
 _LATEST_ZONE = timedelta(hours=14)
@@ -134,8 +134,8 @@ def _new_instrument(
     known = code in {market.code for market in markets.list_markets(conn)}
     if not name:
         change.errors["new_name"] = "Enter a name"
-    elif len(name) > _MAX_NAME:
-        change.errors["new_name"] = f"At most {_MAX_NAME} characters"
+    elif len(name) > MAX_NAME:
+        change.errors["new_name"] = f"At most {MAX_NAME} characters"
     elif known and instruments.find_by_name(conn, code, name):
         change.errors["new_name"] = "Already there: choose it from the list"
     if not known:
@@ -212,8 +212,8 @@ def evaluate(
             change.held = earlier.units
 
     change.remarks = form.get("remarks", "").strip() or None
-    if change.remarks and len(change.remarks) > _MAX_REMARKS:
-        change.errors["remarks"] = f"At most {_MAX_REMARKS} characters"
+    if change.remarks and len(change.remarks) > MAX_REMARKS:
+        change.errors["remarks"] = f"At most {MAX_REMARKS} characters"
 
     kind = next((t for t in TYPES if t == form.get("type")), None)
     if kind is None:

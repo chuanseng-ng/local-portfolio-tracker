@@ -430,6 +430,23 @@ body.signed-in main {
     content: "•••";
 }
 
+/* A typed amount is masked too, except while it is being typed. */
+.amounts-hidden .amount-input:not(:focus) {
+    -webkit-text-security: disc;
+}
+
+/* What the user typed may have no spaces: break it rather than the page. */
+.page-head p,
+.row-name,
+.row-detail,
+.cell-sub,
+.name-link,
+.fixed-field,
+.typeahead-list li {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .figure-change {
     font-weight: 600;
 }

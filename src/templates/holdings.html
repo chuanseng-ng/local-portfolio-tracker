@@ -38,7 +38,7 @@
         <p class="metric-label" id="market-value-label">Market value</p>
         <p class="metric-value">{{ money(total.value, market.symbol) }}</p>
         <p class="metric-change">
-          {{ gain(total.unrealised, total_pct, market.symbol) }}
+          {{ gain(total_gain, total_pct, market.symbol) }}
           <span class="text-body-secondary">unrealised</span>
         </p>
         {% if total.unpriced_count %}
@@ -86,7 +86,7 @@
               </span>
               <span class="row-sub">
                 {{ fmt_units(v.position.units) }} units
-                {% if not holding.closed and v.price_source %}{{ price_tag(v.price_source, holding.stale) }}{% endif %}
+                {% if not holding.closed and v.price_source %}{{ price_tag(v.price_source, holding.stale, holding.split_adjusted) }}{% endif %}
               </span>
               <span class="row-sub row-end">
                 {% if holding.closed %}Realised {{ gain(v.position.realised, none, market.symbol) }}
@@ -125,7 +125,7 @@
                   <th scope="row">
                     <a class="name-link" href="/instruments/{{ holding.instrument.id }}">{{ holding.instrument.name }}</a>
                     {% if holding.closed %}<span class="tag">closed</span>
-                    {% else %}{{ price_tag(v.price_source, holding.stale) }}{% endif %}
+                    {% else %}{{ price_tag(v.price_source, holding.stale, holding.split_adjusted) }}{% endif %}
                   </th>
                   <td class="num">{{ fmt_units(v.position.units) }}</td>
                   <td class="num">{{ price(v.position.avg_cost, market.symbol) }}</td>

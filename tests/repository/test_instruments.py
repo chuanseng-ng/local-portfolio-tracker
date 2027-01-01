@@ -40,6 +40,7 @@ def test_create_and_get(conn: sqlite3.Connection) -> None:
         sector="Financials",
         ticker="ORC.DEMO",
         manual_price=None,
+        manual_price_date=None,
         annual_dividend_per_unit=None,
         archived=False,
     )
