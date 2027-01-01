@@ -77,9 +77,7 @@ def load_holding(
             manual, instrument.manual_price_date, history
         )
     elif feed:
-        feed_price, adjusted = adjust_price_for_splits(
-            feed[0], feed[1], history, same_day_is_after=False
-        )
+        feed_price, adjusted = adjust_price_for_splits(feed[0], feed[1], history)
     valuation = value(
         compute_position(history),
         manual,

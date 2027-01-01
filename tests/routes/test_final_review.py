@@ -75,17 +75,18 @@ def test_a_manual_price_saved_on_the_day_of_a_split_is_not_divided(
     assert "split-adjusted" not in text
 
 
-def test_a_feed_price_of_the_day_of_a_split_is_from_before_it(
+def test_a_feed_price_of_the_day_of_a_split_is_already_post_split(
     auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     held = portfolio.instrument("Northwind Tech")
     portfolio.txn(held, "Buy", "10", "300")
     portfolio.txn(held, "Split", "0", "0", day="2024-03-01", ratio="4")
-    prices.set_price(portfolio.conn, held, date(2024, 3, 1), Decimal(400), "feed")
+    prices.set_price(portfolio.conn, held, date(2024, 3, 1), Decimal(100), "feed")
     portfolio.conn.commit()
     text = visible_text(auth_client.get(f"/instruments/{held}").text)
     assert "S$ 100.00" in text
-    assert "split-adjusted" in text
+    assert "S$ 25.00" not in text
+    assert "split-adjusted" not in text
 
 
 def test_a_date_after_today_in_the_zone_is_in_the_future(

@@ -37,16 +37,12 @@ def test_price_of_the_split_day_or_later_is_left_alone() -> None:
         assert adjust_price_for_splits(D("100"), day, history) == (D("100"), False)
 
 
-def test_a_feed_price_of_the_split_day_is_from_before_it() -> None:
+def test_a_price_of_the_split_day_is_already_post_split() -> None:
     history = [txn("Split", "2024-03-02", ratio="4")]
-    found = adjust_price_for_splits(
-        D("400"), date(2024, 3, 2), history, same_day_is_after=False
-    )
-    assert found == (D("100"), True)
-    later = adjust_price_for_splits(
-        D("100"), date(2024, 3, 3), history, same_day_is_after=False
-    )
-    assert later == (D("100"), False)
+    on_the_day = adjust_price_for_splits(D("100"), date(2024, 3, 2), history)
+    assert on_the_day == (D("100"), False)
+    day_before = adjust_price_for_splits(D("400"), date(2024, 3, 1), history)
+    assert day_before == (D("100"), True)
 
 
 def test_every_later_split_counts() -> None:
