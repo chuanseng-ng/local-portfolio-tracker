@@ -4,9 +4,11 @@ version = "0.1.0"
 description = "A self-hosted investment portfolio tracker"
 requires-python = ">=3.12"
 dependencies = [
+    "defusedxml>=0.7.1",
     "flask>=3.1",
     "flask-wtf>=1.2",
     # The zone database: the Alpine image has none of its own.
+    "openpyxl>=3.1.5",
     "tzdata>=2024.1",
     "waitress>=3.0",
 ]
@@ -17,6 +19,7 @@ dev = [
     "pytest>=8.3",
     "pytest-playwright>=0.6",
     "ruff>=0.8",
+    "types-openpyxl>=3.1.5.20270101",
     "types-waitress>=3.0",
 ]
 
