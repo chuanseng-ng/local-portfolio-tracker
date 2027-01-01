@@ -28,12 +28,13 @@ Colour (light / dark). Name them as CSS custom properties with these names.
 | `--ink` | `#16202E` | `#E9EFE9` | text, filled buttons, the cost bar |
 | `--ink-soft` | `#4A5768` | `#A9B8AE` | secondary text |
 | `--rule` | `#C5D0C3` | `#2F4239` | ruled lines, the margin line |
-| `--blue-ink` | `#1F4FD8` | `#8FB0FF` | gains |
+| `--green-ink` | `#0B6B3A` | `#6FD39A` | gains, and nothing else |
 | `--red-ink` | `#C22F2F` | `#FF8A80` | losses, errors |
 | `--ochre` | `#8A5A00` | `#E7B95A` | warnings and price tags |
 
-Gains are blue ink and losses red ink, as in a hand-kept ledger, always with
-the arrow and sign. No green/red pair. Adjust a value only if a WCAG AA
+Gains are green and losses red (the owner's decision), always with the arrow
+and sign so colour is never the only cue. Green means a gain and is used for
+nothing else: buttons and the "Add" item stay `--ink`. Adjust a value only if a WCAG AA
 contrast test fails, and then by the smallest step.
 
 Type: one family, **Archivo** (variable, weight and width axes), served
@@ -107,7 +108,7 @@ own currency ("Your USD holdings are worth US$ 30,492.00. …").
 
 One horizontal bar per market on a shared scale (the longest of any cost or
 value = 100%). Solid `--ink` from zero to the cost; a marker line at the
-cost; then, for a gain, a `--blue-ink` extension from cost to value; for a
+cost; then, for a gain, a `--green-ink` extension from cost to value; for a
 loss, the part of the cost bar between value and cost is hatched in
 `--red-ink` instead. The same bar, smaller, sits under each holding on the
 holdings pages (scale shared within the page). An unpriced holding shows its
