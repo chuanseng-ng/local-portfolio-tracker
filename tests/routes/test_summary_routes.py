@@ -2,11 +2,12 @@
 
 import json
 import re
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from flask.testing import FlaskClient
+from tests.conftest import today
 from tests.routes.conftest import Portfolio
 
 
@@ -72,7 +73,7 @@ def test_summary_stale_banner(auth_client: FlaskClient, portfolio: Portfolio) ->
     for name, age in (("Older", 12), ("Old", 5), ("Recent", 4)):
         held = portfolio.instrument(name, price="2", age_days=age)
         portfolio.txn(held, "Buy", "1", "1")
-    oldest = date.today() - timedelta(days=12)
+    oldest = today() - timedelta(days=12)
     text = visible_text(auth_client.get("/").text)
     assert f"2 prices stale since {oldest.day} {oldest:%b %Y}" in text
     assert "no price" not in text

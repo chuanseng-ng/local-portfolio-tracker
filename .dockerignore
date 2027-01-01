@@ -14,8 +14,10 @@ test-results/
 tests/
 docs/
 # Secrets and real financial data never go into an image.
-.env
-**/.env
+.env*
+**/.env*
+!.env.example
+!**/.env.example
 data/
 **/*.db
 **/*.db-wal

@@ -173,7 +173,7 @@ def test_position_without_price_has_no_value() -> None:
     assert v.price_source is None
     assert v.last_price is None
     assert v.expected_annual_dividends == D("0")
-    assert v.yield_on_cost is None
+    assert v.yield_on_cost == D("0")
 
 
 def test_manual_price_wins_over_feed() -> None:

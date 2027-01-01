@@ -1,6 +1,8 @@
 """Shared fixtures. All credentials here are invented."""
 
+from datetime import date
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from flask import Flask
@@ -8,7 +10,14 @@ from flask.testing import FlaskClient
 from werkzeug.security import generate_password_hash
 
 from main import create_app
-from setup.config import Config
+from setup import clock
+from setup.config import DEFAULT_TIMEZONE, Config
+
+
+def today() -> date:
+    """The app's today, which need not be the machine's."""
+    return clock.today_in(ZoneInfo(DEFAULT_TIMEZONE))
+
 
 USERNAME = "tester"
 PASSWORD = "not-a-real-password"

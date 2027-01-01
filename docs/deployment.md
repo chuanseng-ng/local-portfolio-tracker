@@ -39,6 +39,9 @@ Then open <http://localhost:7171>.
 - Single-quote the hash, so that the shell leaves its `$` alone.
 - Make the secret key once (`openssl rand -hex 32`) and keep it: a new one logs
   everyone out.
+- "Today" is the date in `PORTFOLIO_TIMEZONE` (default `Asia/Singapore`), not
+  the container's UTC. Add e.g. `-e PORTFOLIO_TIMEZONE=Europe/London` if you
+  live elsewhere.
 
 **Who owns the data.** The container starts as root only long enough to give
 `/app/data` to `PUID:PGID` (default `100:101`), then runs the app as that user.
@@ -87,6 +90,7 @@ yourself.
      | `PORTFOLIO_ADMIN_USERNAME` | your choice |
      | `PORTFOLIO_ADMIN_PASSWORD_HASH` | the line from step 4, without quotes |
      | `PORTFOLIO_SECRET_KEY` | a long random string (`openssl rand -hex 32`) |
+     | `PORTFOLIO_TIMEZONE` | your time zone, if not `Asia/Singapore` |
      | `PUID` | from step 5 |
      | `PGID` | from step 5 |
 

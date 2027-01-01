@@ -1,11 +1,11 @@
 """Sizes, labels and colours, measured in a real browser."""
 
 from contextlib import closing
-from datetime import date
 from decimal import Decimal
 
 import pytest
 from playwright.sync_api import Page, expect
+from tests.conftest import today
 from tests.e2e.conftest import DESKTOP, NARROW, PHONE, Site, log_in, pages
 
 from domain.ledger import Txn
@@ -45,8 +45,9 @@ def add_unbroken_text(site: Site) -> tuple[int, int]:
             ticker="T" * 200,
             manual_price=Decimal(2),
             annual_dividend_per_unit=None,
+            today=today(),
         )
-        buy = Txn(None, date.today(), "Buy", Decimal(1), Decimal(1), Decimal(1), None)
+        buy = Txn(None, today(), "Buy", Decimal(1), Decimal(1), Decimal(1), None)
         txn_id = transactions.insert(conn, instrument_id, buy, "R" * 200)
         conn.commit()
     return instrument_id, txn_id

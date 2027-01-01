@@ -22,6 +22,11 @@
   </span>
 {%- endmacro %}
 
+{#- The unrealised figure beside a value and a cost, on every page. -#}
+{% macro unrealised(value, cost, pct, symbol) -%}
+  {{ gain(shown_gain(value, cost), pct, symbol) }}
+{%- endmacro %}
+
 {#- Where a held position's price comes from, when that is worth saying. -#}
 {% macro price_tag(source, stale, split_adjusted=false) -%}
   {%- if source is none %}<span class="tag tag-warn">no price</span>

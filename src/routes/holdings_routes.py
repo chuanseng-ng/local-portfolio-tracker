@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
 from decimal import Decimal
 
 from flask import Blueprint, abort, render_template, request
@@ -11,10 +10,9 @@ from flask.typing import ResponseReturnValue
 
 from domain.summary import bucket_for_market
 from repository import markets
-from routes.portfolio import MARKET_LABELS, Holding, load_market
+from routes.portfolio import MARKET_LABELS, Holding, load_market, today
 from setup.auth import login_required
 from setup.db import get_db
-from setup.money import shown_gain
 
 bp = Blueprint("holdings", __name__)
 
@@ -51,7 +49,7 @@ def holdings(market_code: str) -> ResponseReturnValue:
     market = next((m for m in listed if m.code == market_code), None)
     if market is None:
         abort(404)
-    everything = load_market(conn, market.code, date.today())
+    everything = load_market(conn, market.code, today())
     show_closed = request.args.get("closed") == "1"
     sort = request.args.get("sort", "name")
     if sort not in SORTS:
@@ -73,6 +71,5 @@ def holdings(market_code: str) -> ResponseReturnValue:
         sort=sort,
         sorts=SORTS,
         total=total,
-        total_gain=shown_gain(total.value, total.cost),
         total_pct=total.unrealised / total.cost if total.cost else None,
     )

@@ -12,7 +12,7 @@ import re
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import Any, Literal, get_args
 
@@ -22,7 +22,7 @@ from repository.instruments import Instrument
 from repository.markets import Market
 from repository.transactions import TxnRow
 from routes.instrument_routes import CATEGORIES
-from routes.portfolio import plain, trade_total
+from routes.portfolio import plain, today, trade_total
 from setup.money import fmt_money, fmt_price, fmt_units, parse_decimal, trend
 
 TxnType = Literal["Buy", "Sell", "Div", "Split"]
@@ -34,8 +34,6 @@ MAX_NAME = 80
 MAX_REMARKS = 200
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _ID = re.compile(r"[0-9]{1,12}")
-# The furthest ahead of UTC that any time zone is.
-_LATEST_ZONE = timedelta(hours=14)
 _TOTAL_LABELS = {"Buy": "Total paid", "Sell": "You receive", "Div": "Dividend"}
 BREAKS_LATER = "This would break a later transaction."
 
@@ -107,18 +105,6 @@ def parse_date(text: str) -> date | None:
     except ValueError:
         return None
     return day if day.year >= 1900 else None
-
-
-def _today(form: Mapping[str, str]) -> date:
-    """The later of the server's date and the browser's.
-
-    A phone in a time zone ahead of the server is already on the next day.
-    """
-    today = date.today()
-    claimed = parse_date(form.get("client_today", ""))
-    if claimed and claimed <= (datetime.now(UTC) + _LATEST_ZONE).date():
-        return max(today, claimed)
-    return today
 
 
 def _number(
@@ -227,10 +213,11 @@ def evaluate(
     if change.instrument or change.new_instrument:
         change.before = compute_position(history)
 
+    now = today()
     day = parse_date(form.get("date", "").strip())
     if day is None:
         change.errors["date"] = "Enter a date"
-    elif day > _today(form):
+    elif day > now:
         change.errors["date"] = "Date cannot be in the future"
 
     earlier: Position | None = None
@@ -250,9 +237,7 @@ def evaluate(
     if kind is None:
         change.errors["type"] = "Choose Buy, Sell, Div or Split"
         return change
-    txn = _read_txn(
-        change, form, kind, day or date.today(), editing.id if editing else None
-    )
+    txn = _read_txn(change, form, kind, day or now, editing.id if editing else None)
     if change.errors or change.before is None:
         return change
 

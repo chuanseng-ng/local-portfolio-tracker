@@ -161,11 +161,10 @@ def value(
             unrealised_pct = unrealised / position.cost
 
     expected = _ZERO
-    yield_on_cost = None
     if annual_dividend_per_unit is not None:
         expected = position.units * annual_dividend_per_unit
-        if position.cost:
-            yield_on_cost = expected / position.cost
+    # Nothing expected is a yield of nothing; without a cost there is no yield.
+    yield_on_cost = expected / position.cost if position.cost else None
 
     return Valuation(
         position=position,

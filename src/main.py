@@ -24,10 +24,19 @@ from routes import (
     transaction_routes,
 )
 from routes.portfolio import plain
+from setup import clock
 from setup.auth import LoginLimiter, make_local_only_guard, require_login
 from setup.config import Config, ConfigError
 from setup.db import DB_FILENAME, close_db, connect, migrate
-from setup.money import fmt_money, fmt_pct, fmt_price, fmt_share, fmt_units, trend
+from setup.money import (
+    fmt_money,
+    fmt_pct,
+    fmt_price,
+    fmt_share,
+    fmt_units,
+    shown_gain,
+    trend,
+)
 from setup.security_headers import init_security_headers
 
 # Not in every system's table, and the manifest is served as a plain file.
@@ -49,7 +58,8 @@ def _prepare_database(config: Config) -> None:
     with closing(connect(config.data_dir / DB_FILENAME)) as conn:
         migrate(conn)
         if config.demo:
-            seed(conn)  # only fills a database that has no instruments
+            # Only fills a database that has no instruments.
+            seed(conn, today=clock.today(config))
 
 
 def create_app(config: Config) -> Flask:
@@ -79,7 +89,15 @@ def create_app(config: Config) -> Flask:
     app.register_error_handler(CSRFError, _csrf_failed)
     app.before_request(require_login)
 
-    for helper in (fmt_money, fmt_pct, fmt_price, fmt_share, fmt_units, trend):
+    for helper in (
+        fmt_money,
+        fmt_pct,
+        fmt_price,
+        fmt_share,
+        fmt_units,
+        shown_gain,
+        trend,
+    ):
         app.add_template_global(helper)
     app.add_template_global(_fmt_date, "fmt_date")
     app.add_template_global(plain)

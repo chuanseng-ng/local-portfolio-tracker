@@ -11,9 +11,12 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from domain.ledger import Txn, compute_position
 from repository import instruments, prices, transactions
+from setup import clock
+from setup.config import DEFAULT_TIMEZONE
 
 # Months are counted from January of this year; the history covers 60 of them.
 _FIRST_YEAR = 2022
@@ -220,9 +223,10 @@ def _add(
 def seed(conn: sqlite3.Connection, today: date | None = None) -> None:
     """Fill an empty database and commit; do nothing if it has instruments.
 
-    Feed prices are dated relative to ``today`` (default: the current date).
+    Feed prices are dated relative to ``today`` (default: the current date in
+    the default ``PORTFOLIO_TIMEZONE``).
     """
-    today = today or date.today()
+    today = today or clock.today_in(ZoneInfo(DEFAULT_TIMEZONE))
     rng = random.Random(7)  # noqa: S311 - invented data, not a secret
     with conn:  # all or nothing
         # The write lock comes before the check, so that two processes starting

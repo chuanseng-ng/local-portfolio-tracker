@@ -6,12 +6,13 @@ from decimal import Decimal
 
 import pytest
 from flask.testing import FlaskClient
+from tests.conftest import today
 from tests.routes.conftest import Portfolio
 from tests.routes.test_summary_routes import visible_text
 
 from repository import instruments
 
-YESTERDAY = (date.today() - timedelta(days=1)).isoformat()
+YESTERDAY = (today() - timedelta(days=1)).isoformat()
 DETAILS = {
     "category": "Growth",
     "sector": "",
@@ -28,9 +29,7 @@ def long_date(day: date) -> str:
 def split_today(portfolio: Portfolio, instrument_id: int) -> None:
     """10 units bought at 300, then a 4 for 1 split today."""
     portfolio.txn(instrument_id, "Buy", "10", "300")
-    portfolio.txn(
-        instrument_id, "Split", "0", "0", day=date.today().isoformat(), ratio="4"
-    )
+    portfolio.txn(instrument_id, "Split", "0", "0", day=today().isoformat(), ratio="4")
 
 
 @pytest.mark.parametrize(
@@ -83,9 +82,9 @@ def test_saving_a_new_manual_price_dates_it_today(
 
     # Saving other details leaves the price as old as it was.
     auth_client.post(f"/instruments/{held}", data=DETAILS | {"sector": "Technology"})
-    assert saved_date() == date.today() - timedelta(days=30)
+    assert saved_date() == today() - timedelta(days=30)
     auth_client.post(f"/instruments/{held}", data=DETAILS | {"manual_price": "101"})
-    assert saved_date() == date.today()
+    assert saved_date() == today()
     auth_client.post(f"/instruments/{held}", data=DETAILS | {"manual_price": ""})
     assert saved_date() is None
 
@@ -97,7 +96,7 @@ def test_each_rate_shows_its_date(
     portfolio.txn(cobalt, "Buy", "10", "20")
     portfolio.rate("USD-SGD", "1.30", age_days=4)
     text = visible_text(auth_client.get("/").text)
-    day = long_date(date.today() - timedelta(days=4))
+    day = long_date(today() - timedelta(days=4))
     assert f"US$ 1 = S$ 1.30 (rate as of {day})" in text
     assert "Exchange rate for" not in text
 
@@ -109,7 +108,7 @@ def test_an_old_rate_is_warned_about(
     portfolio.txn(cobalt, "Buy", "10", "20")
     portfolio.rate("USD-SGD", "1.30", age_days=5)
     text = visible_text(auth_client.get("/").text)
-    day = long_date(date.today() - timedelta(days=5))
+    day = long_date(today() - timedelta(days=5))
     assert f"Exchange rate for US$ is from {day}" in text
 
 
@@ -190,6 +189,8 @@ def test_transaction_text_is_capped(
         "date": YESTERDAY,
         "units": "1",
         "price": "1",
+        # A refused form writes nothing, so the same id can be used again.
+        "submission_id": "e" * 22,
     }
     url = "/transactions/new"
     refused = auth_client.post(url, data=data | {field: "x" * (limit + 1)})
@@ -223,4 +224,4 @@ def test_manual_price_keeps_its_exact_value(
     found = instruments.get(portfolio.conn, held)
     assert found
     assert found.manual_price == Decimal(3)
-    assert found.manual_price_date == date.today() - timedelta(days=2)
+    assert found.manual_price_date == today() - timedelta(days=2)

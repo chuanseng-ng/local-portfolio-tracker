@@ -88,6 +88,9 @@ feed, daily job, backups, Tailscale docs.
   `PORTFOLIO_ALLOW_REMOTE=true` to be reachable through its published port,
   and CI installs its own Chromium (`playwright install --with-deps
   chromium`); the "do not install" rule applies only to the build machine.
+- `PORTFOLIO_PORT` applies when running `python src/main.py` directly; the
+  container image always listens on 7171 inside the container, and the host
+  port is chosen by the port mapping.
 
 ---
 

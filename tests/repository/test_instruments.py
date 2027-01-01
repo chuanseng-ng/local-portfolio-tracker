@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -57,11 +58,13 @@ def test_update_details_round_trips_decimals(conn: sqlite3.Connection) -> None:
         ticker=None,
         manual_price=Decimal("13.9951"),
         annual_dividend_per_unit=Decimal("0.0560"),
+        today=date(2024, 5, 6),
     )
     found = instruments.get(conn, made.id)
     assert found
     assert found.category == "Cold Storage"
     assert str(found.manual_price) == "13.9951"
+    assert found.manual_price_date == date(2024, 5, 6)
     assert str(found.annual_dividend_per_unit) == "0.0560"
 
 
@@ -77,6 +80,7 @@ def test_update_details_of_a_missing_instrument_raises(
             ticker=None,
             manual_price=None,
             annual_dividend_per_unit=None,
+            today=date(2024, 5, 6),
         )
 
 

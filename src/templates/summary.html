@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, gain, empty_state %}
+{% from "_macros.html" import money, gain, unrealised, empty_state %}
 {% block title %}Summary — Portfolio{% endblock %}
 {% block content %}
   <h1 class="visually-hidden">Summary</h1>
@@ -14,7 +14,7 @@
           <p class="metric-label" id="value-label">Portfolio value</p>
           <p class="metric-value">{{ money(total.value, "S$") }}</p>
           <p class="metric-change">
-            {{ gain(total_gain, unrealised_pct, "S$") }}
+            {{ unrealised(total.value, total.cost, unrealised_pct, "S$") }}
             <span class="text-body-secondary">unrealised</span>
           </p>
           <p class="text-body-secondary mb-0">Cost {{ money(total.cost, "S$") }}</p>
@@ -44,8 +44,17 @@
             <h2 class="card-title" id="allocation-title">Allocation by value</h2>
             <div class="chart-ring">
               <canvas id="allocation-chart" role="img"
-                      aria-label="Share of portfolio value by market, listed with figures under Markets"></canvas>
+                      aria-label="Share of portfolio value by market, as in the list that follows"></canvas>
             </div>
+            <ul class="chart-legend">
+              {% for part in chart %}
+                <li>
+                  <span class="swatch series-{{ part.slot }}" aria-hidden="true"></span>
+                  <span>{{ part.label }}</span>
+                  <span class="chart-share">{{ part.share }}</span>
+                </li>
+              {% endfor %}
+            </ul>
           </div>
         </section>
         <script type="application/json" id="allocation-data">{{ chart|tojson }}</script>
@@ -71,7 +80,7 @@
                       {% if row.bucket.unpriced_count %}<span class="tag tag-warn">{{ row.bucket.unpriced_count }} no price</span>{% endif %}
                     </span>
                     <span class="row-sub row-end">
-                      {{ gain(shown_gains[row.market.code],
+                      {{ unrealised(row.bucket.value, row.bucket.cost,
                               row.bucket.unrealised / row.bucket.cost if row.bucket.cost else none,
                               "S$") }}
                     </span>

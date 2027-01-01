@@ -12,11 +12,13 @@ import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
 DEFAULT_PORT = 7171
 DEFAULT_DATA_DIR = "./data"
+DEFAULT_TIMEZONE = "Asia/Singapore"
 
 # method "scrypt:N:r:p", a salt, then 64 bytes in hex.
 _SCRYPT_HASH = re.compile(r"scrypt:[0-9]+:[0-9]+:[0-9]+\$[^$]+\$[0-9a-f]{128}")
@@ -65,6 +67,18 @@ def _port(env: Mapping[str, str]) -> int:
     return int(text)
 
 
+def _timezone(env: Mapping[str, str]) -> ZoneInfo:
+    name = env.get("PORTFOLIO_TIMEZONE", "").strip() or DEFAULT_TIMEZONE
+    try:
+        return ZoneInfo(name)
+    # Unknown, not a relative path, or the name of a folder of zones.
+    except (KeyError, ValueError, OSError) as error:
+        raise ConfigError(
+            "PORTFOLIO_TIMEZONE must be an IANA time zone name, "
+            f"such as {DEFAULT_TIMEZONE}"
+        ) from error
+
+
 @dataclass(frozen=True)
 class Config:
     admin_username: str
@@ -75,6 +89,7 @@ class Config:
     data_dir: Path
     port: int
     demo: bool
+    timezone: ZoneInfo = ZoneInfo(DEFAULT_TIMEZONE)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Config:
@@ -100,6 +115,7 @@ class Config:
             ),
             port=_port(env),
             demo=_flag(env, "PORTFOLIO_DEMO"),
+            timezone=_timezone(env),
         )
 
 

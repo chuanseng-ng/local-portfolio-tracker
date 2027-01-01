@@ -12,15 +12,6 @@
   const panel = document.getElementById("preview");
   const select = document.getElementById("instrument_id"); // absent when editing
 
-  // --- dates, in the browser's own time zone --------------------------------
-
-  const now = new Date();
-  const two = (number) => String(number).padStart(2, "0");
-  const today = now.getFullYear() + "-" + two(now.getMonth() + 1) + "-" + two(now.getDate());
-  field("client_today").value = today;
-  field("date").max = today;
-  if (form.hasAttribute("data-fresh")) field("date").value = today;
-
   // --- preview --------------------------------------------------------------
 
   let latest = 0;

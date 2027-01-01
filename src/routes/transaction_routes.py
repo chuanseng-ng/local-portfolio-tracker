@@ -29,7 +29,7 @@ from domain.ledger import LedgerError, Txn, compute_position
 from repository import instruments, markets, submissions, transactions, undo_entries
 from repository.transactions import TxnRow
 from routes.instrument_routes import CATEGORIES
-from routes.portfolio import MARKET_LABELS, trade_total
+from routes.portfolio import MARKET_LABELS, today, trade_total
 from routes.transaction_form import (
     MAX_NAME,
     MAX_REMARKS,
@@ -55,6 +55,7 @@ PAGE_SIZE = 50
 _UNDO_KEY = "undo"
 _MAX_QUERY = 100
 _SUBMISSION_ID = re.compile(r"[A-Za-z0-9_-]{16,64}")
+_UNSENDABLE = "This form could not be submitted. Reload the page and try again."
 
 
 # --- the list ---------------------------------------------------------------
@@ -125,7 +126,7 @@ def _blank_form() -> dict[str, str]:
         "instrument_id": chosen,
         "new_market": "SGD",
         "new_category": "Growth",
-        "date": date.today().isoformat(),
+        "date": today().isoformat(),
     }
 
 
@@ -167,6 +168,7 @@ def _form_page(
         editing=editing,
         version=row_version(editing) if editing else None,
         submission_id=lambda: secrets.token_urlsafe(16),  # one for each form
+        latest_date=today().isoformat(),
         delete=delete,
         symbol=symbols.get(code, ""),
         symbols=symbols,
@@ -188,6 +190,20 @@ def _submission_id() -> str | None:
     """The one-time id of the form that was sent."""
     sent = request.form.get("submission_id", "")
     return sent if _SUBMISSION_ID.fullmatch(sent) else None
+
+
+def _without_id(row: TxnRow | None) -> tuple[str, int]:
+    """The form again, with an id to send it with; nothing is written.
+
+    ``row`` is what is being changed or deleted, or None for a new one.
+    """
+    # Typed values go back only beside the version they were typed against.
+    form: Mapping[str, str] = request.form
+    if row and not _is_as_seen(row):
+        form = stored_form(row)
+    change = evaluate(get_db(), form, row)
+    change.errors["form"] = _UNSENDABLE
+    return _form_page(form, change, row), 400
 
 
 def _digest() -> str:
@@ -233,6 +249,7 @@ def _commit(
 ) -> Response:
     """Commit a change, together with the way back from it and the form's id."""
     sent = _submission_id()
+    assert sent  # noqa: S101 - every caller has refused a form without one
     token = secrets.token_urlsafe(16)
     entry = {
         "action": action,
@@ -247,8 +264,7 @@ def _commit(
     }
     undo_entries.keep(conn, token, json.dumps(entry))
     url = url_for("transaction.index")
-    if sent:
-        submissions.record(conn, sent, url)
+    submissions.record(conn, sent, url)
     conn.commit()
     session[_UNDO_KEY] = token
     flash(message, "undo")
@@ -360,6 +376,8 @@ def new() -> ResponseReturnValue:
 @bp.post("/transactions/new")
 @login_required
 def create() -> ResponseReturnValue:
+    if _submission_id() is None:
+        return _without_id(None)
     conn = get_db()
     # Nothing else may write between the check and the save.
     conn.execute("BEGIN IMMEDIATE")
@@ -406,6 +424,9 @@ def edit(txn_id: int) -> ResponseReturnValue:
 @login_required
 def save(txn_id: int) -> ResponseReturnValue:
     conn = get_db()
+    if _submission_id() is None:
+        row = find_row(conn, str(txn_id))
+        return _without_id(row) if row else _refuse_stale()
     conn.execute("BEGIN IMMEDIATE")
     if answer := _repeated(conn):
         return answer
@@ -433,6 +454,9 @@ def save(txn_id: int) -> ResponseReturnValue:
 @login_required
 def delete(txn_id: int) -> ResponseReturnValue:
     conn = get_db()
+    if _submission_id() is None:
+        row = find_row(conn, str(txn_id))
+        return _without_id(row) if row else _refuse_stale()
     conn.execute("BEGIN IMMEDIATE")
     if answer := _repeated(conn):
         return answer

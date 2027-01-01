@@ -685,6 +685,28 @@ body.signed-in main {
     padding: 1rem;
 }
 
+/* A phone: the "+" is small, just above the bottom bar, in a strip at the right
+   edge that no column of figures reaches into. */
+@media (max-width: 767.98px) {
+    #add-transaction {
+        right: 0.25rem;
+        bottom: calc(53px + env(safe-area-inset-bottom) + 0.5rem);
+        width: 48px;
+        height: 48px;
+        font-size: 1.5rem;
+    }
+
+    .row-list .row-link,
+    .row-list .txn-row,
+    .stat-list {
+        padding-right: 1.75rem;
+    }
+
+    .holding-cards .row-link {
+        padding-right: 3rem;
+    }
+}
+
 .swatch {
     display: inline-block;
     width: 0.7rem;
@@ -712,6 +734,28 @@ body.signed-in main {
 .chart-ring {
     position: relative;
     height: 13rem;
+}
+
+/* The ring's key: which colour is which market, and its share. */
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem 1.25rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-legend .swatch {
+    margin-right: 0.35rem;
+}
+
+.chart-share {
+    margin-left: 0.25rem;
+    font-weight: 600;
 }
 
 .empty-state {

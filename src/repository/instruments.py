@@ -116,20 +116,20 @@ def update_details(
     ticker: str | None,
     manual_price: Decimal | None,
     annual_dividend_per_unit: Decimal | None,
-    today: dt.date | None = None,
+    today: dt.date,
 ) -> None:
     """Save the edit form.
 
-    A manual price is dated ``today`` (default: the current date) when it is
-    new. Saving the same figure again keeps its date, so that changing some
-    other detail does not pass an old price off as a current one.
+    A manual price is dated ``today`` when it is new. Saving the same figure
+    again keeps its date, so that changing some other detail does not pass an
+    old price off as a current one.
     """
     old = get(conn, id)
     if old is None:
         raise LookupError(f"No instrument {id}")
     price_date = old.manual_price_date
     if manual_price != old.manual_price:
-        price_date = None if manual_price is None else today or dt.date.today()
+        price_date = None if manual_price is None else today
     conn.execute(
         "UPDATE instruments SET category = ?, sector = ?, ticker = ?, "
         "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ? "

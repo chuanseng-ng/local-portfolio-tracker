@@ -43,9 +43,34 @@ def test_dockerfile_uses_port_7171_only() -> None:
 
 def test_dockerignore_excludes_data_and_env() -> None:
     ignored = set(read(".dockerignore").splitlines())
-    assert {"data/", ".env", "**/*.db", "**/*.db-wal", "**/*.xlsx", "**/*.csv"} <= (
+    assert {"data/", ".env*", "**/*.db", "**/*.db-wal", "**/*.xlsx", "**/*.csv"} <= (
         ignored
     )
+
+
+@pytest.mark.parametrize(
+    ("path", "ignored"),
+    [
+        (".env", True),
+        (".env.local", True),
+        (".env.production", True),
+        ("src/.env.backup", True),
+        (".env.example", False),
+    ],
+)
+def test_git_ignores_env_files_but_the_example(path: str, ignored: bool) -> None:
+    found = subprocess.run(  # noqa: S603 - a fixed command
+        ["git", "check-ignore", "-q", "--no-index", path],  # noqa: S607
+        cwd=ROOT,
+    )
+    assert (found.returncode == 0) is ignored
+
+
+def test_the_image_leaves_env_files_out_but_the_example() -> None:
+    lines = read(".dockerignore").splitlines()
+    # A later line wins, so the exceptions come after what they except.
+    for pattern, kept in ((".env*", "!.env.example"), ("**/.env*", "!**/.env.example")):
+        assert lines.index(pattern) < lines.index(kept)
 
 
 def test_repo_never_links_the_sheet() -> None:

@@ -6,6 +6,8 @@ requires-python = ">=3.12"
 dependencies = [
     "flask>=3.1",
     "flask-wtf>=1.2",
+    # The zone database: the Alpine image has none of its own.
+    "tzdata>=2024.1",
     "waitress>=3.0",
 ]
 

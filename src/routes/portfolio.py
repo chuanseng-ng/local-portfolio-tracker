@@ -7,10 +7,13 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from flask import current_app
+
 from domain.ledger import Txn, Valuation, compute_position, value
 from domain.pricing import adjust_price_for_splits
 from repository import instruments, prices, transactions
 from repository.instruments import Instrument
+from setup import clock
 
 BASE_CURRENCY = "SGD"
 # A feed price older than this is flagged.
@@ -34,6 +37,11 @@ class Holding:
     @property
     def unpriced(self) -> bool:
         return not self.closed and self.valuation.last_price is None
+
+
+def today() -> date:
+    """Today in the running app's ``PORTFOLIO_TIMEZONE``."""
+    return clock.today(current_app.extensions["portfolio_config"])
 
 
 def trade_total(txn: Txn) -> Decimal | None:
@@ -69,7 +77,9 @@ def load_holding(
             manual, instrument.manual_price_date, history
         )
     elif feed:
-        feed_price, adjusted = adjust_price_for_splits(feed[0], feed[1], history)
+        feed_price, adjusted = adjust_price_for_splits(
+            feed[0], feed[1], history, same_day_is_after=False
+        )
     valuation = value(
         compute_position(history),
         manual,

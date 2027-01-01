@@ -17,10 +17,11 @@ from routes.portfolio import (
     STALE_AFTER,
     load_market,
     rate_to_base,
+    today,
 )
 from setup.auth import login_required
 from setup.db import get_db
-from setup.money import fmt_share, shown_gain
+from setup.money import fmt_share
 
 bp = Blueprint("summary", __name__)
 
@@ -53,13 +54,13 @@ def _ratio(part: Decimal, whole: Decimal) -> Decimal | None:
 @login_required
 def summary() -> ResponseReturnValue:
     conn = get_db()
-    today = date.today()
+    day_now = today()
     rows: list[Row] = []
     rates: dict[str, Rate] = {}  # by currency
     unpriced = 0
     stale_dates: list[date] = []
     for slot, market in enumerate(markets.list_markets(conn), 1):
-        holdings = load_market(conn, market.code, today)
+        holdings = load_market(conn, market.code, day_now)
         if not holdings:
             continue
         unpriced += sum(h.unpriced for h in holdings)
@@ -72,7 +73,7 @@ def summary() -> ResponseReturnValue:
             valuations = [h.valuation for h in holdings]
             bucket = bucket_for_market(label, market.code, valuations, rate)
             if day is not None:
-                old = today - day > STALE_AFTER
+                old = day_now - day > STALE_AFTER
                 rates[market.currency] = Rate(market.symbol, rate, day, old)
         rows.append(Row(market, slot, label, bucket))
 
@@ -98,12 +99,6 @@ def summary() -> ResponseReturnValue:
         total=total,
         shares=shares,
         rates=list(rates.values()),
-        shown_gains={
-            row.market.code: shown_gain(row.bucket.value, row.bucket.cost)
-            for row in rows
-            if row.bucket
-        },
-        total_gain=shown_gain(total.value, total.cost),
         chart=chart,
         unrealised_pct=_ratio(total.unrealised, total.cost),
         yield_on_cost=_ratio(total.expected_annual_dividends, total.cost),

@@ -9,6 +9,7 @@ from typing import Literal
 
 import pytest
 from flask import Flask
+from tests.conftest import today
 
 from domain.ledger import Txn
 from repository import instruments, prices, transactions
@@ -41,10 +42,10 @@ class Portfolio:
             ticker=None,
             manual_price=None if manual is None else Decimal(manual),
             annual_dividend_per_unit=None if dividend is None else Decimal(dividend),
-            today=date.today() - timedelta(days=manual_age),
+            today=today() - timedelta(days=manual_age),
         )
         if price is not None:
-            day = date.today() - timedelta(days=age_days)
+            day = today() - timedelta(days=age_days)
             prices.set_price(self.conn, new_id, day, Decimal(price), "feed")
         self.conn.commit()
         return new_id
@@ -72,7 +73,7 @@ class Portfolio:
         self.conn.commit()
 
     def rate(self, pair: str, rate: str, age_days: int = 0) -> None:
-        day = date.today() - timedelta(days=age_days)
+        day = today() - timedelta(days=age_days)
         prices.set_rate(self.conn, pair, day, Decimal(rate))
         self.conn.commit()
 

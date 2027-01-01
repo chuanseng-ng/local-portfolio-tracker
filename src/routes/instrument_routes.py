@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date
 from decimal import Decimal
 
 from flask import (
@@ -20,7 +19,7 @@ from flask.typing import ResponseReturnValue
 
 from repository import instruments, markets, transactions
 from repository.instruments import Instrument
-from routes.portfolio import MARKET_LABELS, load_holding, trade_total
+from routes.portfolio import MARKET_LABELS, load_holding, today, trade_total
 from setup.auth import login_required
 from setup.db import get_db
 from setup.money import parse_decimal
@@ -109,7 +108,7 @@ def _page(
         instrument=instrument,
         market=market,
         market_label=MARKET_LABELS.get(market.code, market.code),
-        holding=load_holding(conn, instrument, date.today()),
+        holding=load_holding(conn, instrument, today()),
         history=[(txn, trade_total(txn)) for txn in history],
         categories=CATEGORIES,
         max_lengths=MAX_LENGTHS,
@@ -141,7 +140,7 @@ def edit(instrument_id: int) -> ResponseReturnValue:
     if details is None:
         return _page(instrument, request.form, errors)
     conn = get_db()
-    instruments.update_details(conn, instrument.id, **vars(details))
+    instruments.update_details(conn, instrument.id, **vars(details), today=today())
     conn.commit()
     flash("Details saved")
     return redirect(url_for("instrument.show", instrument_id=instrument.id))

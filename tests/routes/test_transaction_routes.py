@@ -1,13 +1,15 @@
 """The transactions list and the entry flow. All figures here are invented."""
 
 import re
-from datetime import date, timedelta
+import secrets
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from tests.conftest import today
 from tests.routes.conftest import Portfolio
 from tests.routes.test_summary_routes import visible_text
 from werkzeug.test import TestResponse
@@ -18,8 +20,8 @@ from repository.transactions import TxnRow
 
 NEW = "/transactions/new"
 PREVIEW = "/api/transactions/preview"
-TODAY = date.today().isoformat()
-FUTURE = (date.today() + timedelta(days=2)).isoformat()
+TODAY = today().isoformat()
+FUTURE = (today() + timedelta(days=1)).isoformat()
 
 
 def form(instrument_id: int | str, **fields: str) -> dict[str, str]:
@@ -34,6 +36,7 @@ def form(instrument_id: int | str, **fields: str) -> dict[str, str]:
         "split_new": "",
         "split_old": "",
         "remarks": "",
+        "submission_id": secrets.token_urlsafe(16),  # a new form each time
     } | fields
 
 
@@ -51,7 +54,8 @@ def stamp(client: FlaskClient, txn_id: int | None) -> dict[str, str]:
     """What the edit page adds to its forms: which row, as it was then."""
     page = client.get(f"/transactions/{txn_id}/edit").text
     version = re.search(r'name="version" value="([^"]+)"', page)
-    return {"version": version[1]} if version else {}
+    sent = {"submission_id": secrets.token_urlsafe(16)}
+    return sent | ({"version": version[1]} if version else {})
 
 
 def undo(client: FlaskClient, page: str) -> TestResponse:
@@ -153,14 +157,14 @@ def test_missing_instrument_is_refused(auth_client: FlaskClient) -> None:
         assert "Choose an instrument" in response.text
 
 
-def test_the_browsers_today_is_not_the_future(
+def test_tomorrow_is_the_future(
     auth_client: FlaskClient, portfolio: Portfolio, orchid: int
 ) -> None:
-    """A phone ahead of the server's time zone is already on the next day."""
-    tomorrow = (date.today() + timedelta(days=1)).isoformat()
-    data = form(orchid, date=tomorrow, client_today=FUTURE)
-    assert auth_client.post(NEW, data=data).status_code == 200
+    tomorrow = (today() + timedelta(days=1)).isoformat()
+    response = auth_client.post(NEW, data=form(orchid, date=tomorrow))
+    assert "Date cannot be in the future" in response.text
     assert len(rows(portfolio)) == 1
+    assert auth_client.post(NEW, data=form(orchid, date=TODAY)).status_code == 302
 
 
 def test_sell_more_than_held_is_refused(
@@ -433,7 +437,9 @@ def test_instrument_search_api(auth_client: FlaskClient, portfolio: Portfolio) -
 def test_unknown_transaction_is_404(auth_client: FlaskClient) -> None:
     for path in ("/transactions/99/edit", f"/transactions/{'9' * 30}/edit"):
         assert auth_client.get(path).status_code == 404
-    gone = auth_client.post("/transactions/99/delete", follow_redirects=True)
+    gone = auth_client.post(
+        "/transactions/99/delete", data=stamp(auth_client, 99), follow_redirects=True
+    )
     assert "changed or removed since you opened this page" in gone.text
 
 

@@ -28,10 +28,8 @@
 
   <form id="txn-form" class="txn-form" method="post" novalidate
         data-preview-url="{{ url_for('transaction.preview') }}"
-        data-search-url="{{ url_for('transaction.search') }}"
-        {% if not editing and request.method == "GET" %}data-fresh{% endif %}>
+        data-search-url="{{ url_for('transaction.search') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="client_today" value="{{ form.get('client_today', '') }}">
     <input type="hidden" name="submission_id" value="{{ submission_id() }}">
     {% if editing %}
       <input type="hidden" name="txn_id" value="{{ editing.id }}">
@@ -121,7 +119,7 @@
 
             <div>
               <label class="form-label" for="date">Date</label>
-              <input type="date" class="form-control{{ invalid('date') }}" {{ attrs("date") }}>
+              <input type="date" class="form-control{{ invalid('date') }}" {{ attrs("date") }} max="{{ latest_date }}">
               {{ error("date") }}
             </div>
 

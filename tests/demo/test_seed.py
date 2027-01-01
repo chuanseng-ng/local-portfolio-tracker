@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from tests.conftest import today as app_today
 
 from demo.seed import seed
 from domain.ledger import Valuation, compute_position, value
@@ -133,14 +134,14 @@ def test_seed_is_deterministic(tmp_path: Path) -> None:
 
 def test_seed_defaults_to_the_current_date(tmp_path: Path) -> None:
     with closing(_open(tmp_path / "now.db")) as conn:
-        before = date.today()
+        before = app_today()
         seed(conn)
         newest = max(
             found[1]
             for i in _all_instruments(conn)
             if (found := prices.latest_feed_price(conn, i.id))
         )
-    assert before - timedelta(days=2) <= newest <= date.today()
+    assert before - timedelta(days=2) <= newest <= app_today()
 
 
 def test_seed_is_skipped_when_instruments_exist(tmp_path: Path) -> None:
