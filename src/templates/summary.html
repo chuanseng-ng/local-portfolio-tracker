@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, gain, change_pct, statement, cost_bar, empty_sheet %}
+{% from "_macros.html" import money, gain, change_pct, statement, cost_bar, empty_sheet, bar_key %}
 {% block title %}Summary — Portfolio{% endblock %}
 {% block content %}
   <h1 class="visually-hidden">Summary</h1>
@@ -8,7 +8,7 @@
   {% else %}
   <div class="sheet">
     <div class="part">
-      {% if total.cost %}
+      {% if anything_priced %}
         {{ statement("You hold", total.value, total.cost, unrealised_pct, "S$") }}
       {% elif unpriced %}
         <p class="statement">None of your holdings has a price yet, so there is no total to show.</p>
@@ -21,15 +21,7 @@
 
     <section class="markets" aria-labelledby="markets-title">
       <h2 class="visually-hidden" id="markets-title">Markets</h2>
-      <p class="bar-key">
-        <span class="key-item"><svg class="key-swatch" aria-hidden="true" focusable="false"><rect class="bar-ink" width="100%" height="100%"/></svg> What you put in</span>
-        <span class="key-marker" aria-hidden="true"></span>
-        <span class="key-item">What it is worth
-          {%- if rows|selectattr("bar")|selectattr("bar.gain")|list %} <svg class="key-swatch" aria-hidden="true" focusable="false"><rect class="bar-gain" width="100%" height="100%"/></svg>{% endif %}</span>
-        {% if rows|selectattr("bar")|selectattr("bar.loss")|list %}
-          <span class="key-item"><svg class="key-swatch" aria-hidden="true" focusable="false"><rect class="bar-loss" width="100%" height="100%" fill="url(#hatch)"/></svg> What is lost</span>
-        {% endif %}
-      </p>
+      {{ bar_key(rows|map(attribute="bar")|list) }}
       <ul class="market-list">
         {% for row in rows %}
           <li>
@@ -37,13 +29,17 @@
               <span class="margin">{{ labels.get(row.market.code, row.market.code) }}<span class="visually-hidden"> securities</span></span>
               {% if row.bucket %}
                 {% set b = row.bucket %}
-                <span class="market-bar">{{ cost_bar(row.bar, b.cost, b.value if b.cost or not b.unpriced_count else none, "S$") }}</span>
+                <span class="market-bar">{{ cost_bar(row.bar, row.bar_cost, none if row.unpriced_only else b.value, "S$") }}</span>
                 <span class="market-value">
-                  {%- if b.cost or not b.unpriced_count %}{{ money(b.value, "S$") }}
+                  {%- if not row.unpriced_only %}{{ money(b.value, "S$") }}
                   {%- else %}<span class="tag">no price</span>{% endif -%}
                 </span>
-                <span class="market-note">{{ fmt_share(shares[row.market.code]) }} of total
-                  {%- if b.unpriced_count and b.cost %}, {{ b.unpriced_count }} without a price{% endif %}</span>
+                <span class="market-note">
+                  {%- if not row.unpriced_only and shares[row.market.code] is not none -%}
+                    {{ fmt_share(shares[row.market.code]) }} of total
+                    {%- if b.unpriced_count %}, {{ b.unpriced_count }} without a price{% endif %}
+                  {%- endif -%}
+                </span>
                 <span class="market-change">
                   {%- if b.cost %}{{ change_pct(shown_gain(b.value, b.cost), b.unrealised / b.cost) }}{% endif -%}
                 </span>
@@ -81,7 +77,7 @@
 
     <section class="part" aria-labelledby="income-title">
       <h2 class="visually-hidden" id="income-title">Realised and income</h2>
-      <dl class="lines">
+      <dl class="lines summary-lines">
         <div><dt>Realised gain</dt><dd>{{ gain(total.realised, none, "S$") }}</dd></div>
         <div><dt>Dividends collected</dt><dd>{{ money(total.dividends, "S$") }}</dd></div>
         <div><dt>Expected yearly dividends</dt><dd>{{ money(total.expected_annual_dividends, "S$") }}</dd></div>

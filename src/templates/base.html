@@ -42,8 +42,9 @@
           </svg>
         </button>
         {% if signed_in %}
+          {#- Where the header is short of room only "Add" shows; the name stays. #}
           <a id="add-transaction" class="btn btn-primary d-none d-md-inline-flex"
-             href="{{ add_url }}">Add transaction</a>
+             href="{{ add_url }}" aria-label="Add transaction"><span>Add<span class="add-rest"> transaction</span></span></a>
         {% endif %}
       </div>
     </div>

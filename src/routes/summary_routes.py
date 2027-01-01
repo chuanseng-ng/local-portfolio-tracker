@@ -33,7 +33,15 @@ class Row:
     market: Market
     label: str
     bucket: Bucket | None
+    priced: bool = False  # something still held has a price
+    # What the bar calls cost: that of the priced holdings, or, where nothing held
+    # has a price, what those holdings cost. The totals leave the latter out.
+    bar_cost: Decimal = Decimal(0)
     bar: Bar | None = None  # cost against value, on the page's shared scale
+
+    @property
+    def unpriced_only(self) -> bool:
+        return bool(self.bucket and self.bucket.unpriced_count and not self.priced)
 
 
 @dataclass(frozen=True)
@@ -68,6 +76,8 @@ def summary() -> ResponseReturnValue:
         label = f"{MARKET_LABELS.get(market.code, market.code)} securities"
         found = rate_to_base(conn, market.currency)
         bucket = None
+        priced = any(not h.closed and not h.unpriced for h in holdings)
+        bar_cost = Decimal(0)
         if found is not None:
             rate, day = found
             valuations = [h.valuation for h in holdings]
@@ -75,10 +85,24 @@ def summary() -> ResponseReturnValue:
             if day is not None:
                 old = day_now - day > STALE_AFTER
                 rates[market.currency] = Rate(market.symbol, rate, day, old)
-        rows.append(Row(market, label, bucket))
+            bar_cost = bucket.cost
+            if not priced:
+                unpriced_cost = (
+                    h.valuation.position.cost for h in holdings if h.unpriced
+                )
+                bar_cost += sum(unpriced_cost, Decimal(0)) * rate
+        rows.append(Row(market, label, bucket, priced, bar_cost))
 
     buckets = [row.bucket for row in rows if row.bucket]
-    bars = iter(layout([(bucket.cost, bucket.value) for bucket in buckets]))
+    bars = iter(
+        layout(
+            [
+                (row.bar_cost, None if row.unpriced_only else row.bucket.value)
+                for row in rows
+                if row.bucket
+            ]
+        )
+    )
     rows = [replace(row, bar=next(bars)) if row.bucket else row for row in rows]
     total = totals(buckets)
     shares = {
@@ -98,4 +122,5 @@ def summary() -> ResponseReturnValue:
         unpriced=unpriced,
         stale_count=len(stale_dates),
         stale_since=min(stale_dates, default=None),
+        anything_priced=any(row.priced for row in rows if row.bucket),
     )

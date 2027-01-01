@@ -33,10 +33,16 @@
     return response.json();
   }
 
-  // An error is worth showing once the field it is about has been typed in.
+  // An error is worth showing once the field it is about has been typed in, and
+  // only if the page does not already say it: "units" has its own line beside
+  // the field, and a refused save has marked the others.
   function problem(errors) {
     const name = Object.keys(errors).find((key) => {
-      if (key === "form") return true;
+      if (key === "units" || document.getElementById(key + "-error")) return false;
+      if (key === "form") {
+        const shown = document.getElementById("form-error");
+        return !shown || shown.textContent.trim() !== errors.form;
+      }
       const input = field(key);
       return input && input.value !== "";
     });
@@ -69,10 +75,25 @@
     part("total").textContent = data.total || "";
     part("held_hint").textContent = data.held === null ? "" : "Held on this date: " + data.held;
     // Also beside the field: on a phone the panel may be off the screen.
-    const tooMany = units.value && !document.getElementById("units-error") ? data.errors.units : "";
-    part("units_live").textContent = tooMany || "";
-    part("units_live").hidden = !tooMany;
+    const refused = document.getElementById("units-error"); // by the last save
+    const tooMany = (units.value && !refused && data.errors.units) || "";
+    const live = part("units_live");
+    // Written only when it changes, so that it is announced once.
+    if (live.textContent !== tooMany) live.textContent = tooMany;
+    live.hidden = !tooMany;
+    if (!refused) describe(units, tooMany ? live.id : "");
     units.classList.toggle("is-invalid", Boolean(data.errors.units && units.value));
+  }
+
+  // Mark a field as wrong, and say where it is explained; or neither.
+  function describe(input, messageId) {
+    if (messageId) {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", messageId);
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    }
   }
 
   // A dividend is usually paid on everything held, so offer that figure. Once the
@@ -135,7 +156,11 @@
     }
     // The message from the last save is about what was there before.
     input.classList.remove("is-invalid");
-    document.getElementById(input.id + "-error")?.remove();
+    const message = document.getElementById(input.id + "-error");
+    if (message) {
+      message.remove();
+      describe(input, "");
+    }
     later();
   });
 
@@ -159,6 +184,7 @@
       if (data.held !== null) {
         units.value = data.held;
         document.getElementById("units-error")?.remove();
+        describe(units, "");
         refresh();
       } else {
         part("error").textContent = "Choose an instrument and a date first";
@@ -333,9 +359,15 @@
 
     if (select.value === "new") search.value = field("new_name").value;
     else if (select.value) search.value = optionFor(select.value).dataset.name;
+    // A refused save focuses the field at fault: the box now stands for it.
+    const refused = select.hasAttribute("autofocus");
     select.hidden = true;
     box.hidden = false;
     document.getElementById("instrument-label").htmlFor = search.id;
+    if (refused) {
+      search.focus();
+      close(); // no list over the message
+    }
   }
 
   if (select) typeahead();

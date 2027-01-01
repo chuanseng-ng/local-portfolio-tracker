@@ -3,13 +3,21 @@
 {% set title = "Edit transaction" if editing else "Add transaction" %}
 {% block title %}{{ title }} — Portfolio{% endblock %}
 
+{#- The first field, down the form, that a refused save is about. #}
+{% set first_invalid = ["type", "instrument_id", "new_name", "new_market", "new_category",
+    "date", "units", "price", "fees", "split_new", "split_old", "remarks"]
+    |select("in", errors)|first|default("") %}
+
 {% macro error(name) %}
-  {%- if errors[name] %}<div class="invalid-feedback d-block" id="{{ name }}-error">{{ errors[name] }}</div>{% endif -%}
+  {%- if errors[name] %}<div class="invalid-feedback d-block" id="{{ name }}-error" role="alert">{{ errors[name] }}</div>{% endif -%}
 {% endmacro %}
+
+{% macro focus(name) %}{% if first_invalid == name %} autofocus{% endif %}{% endmacro %}
 
 {% macro attrs(name) -%}
   id="{{ name }}" name="{{ name }}" value="{{ form.get(name, '') }}"
   {%- if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+  {{- focus(name) }}
 {%- endmacro %}
 
 {% macro invalid(name) %}{% if errors[name] %} is-invalid{% endif %}{% endmacro %}
@@ -52,7 +60,7 @@
     <div class="note-columns">
       <div class="part note-fields">
         {% if errors.form %}
-          <div class="flash flash-error" role="alert">{{ errors.form }}</div>
+          <div class="flash flash-error" role="alert" id="form-error">{{ errors.form }}</div>
         {% endif %}
 
         <fieldset>
@@ -78,7 +86,7 @@
           <div>
             <label class="form-label" for="instrument_id" id="instrument-label">Instrument</label>
             <select class="form-select{{ invalid('instrument_id') }}" id="instrument_id" name="instrument_id"
-                    {% if errors.instrument_id %}aria-invalid="true" aria-describedby="instrument_id-error"{% endif %}>
+                    {% if errors.instrument_id %}aria-invalid="true" aria-describedby="instrument_id-error"{% endif %}{{ focus("instrument_id") }}>
               <option value="">Choose…</option>
               <option value="{{ new_value }}" {% if chosen == new_value %}selected{% endif %}>Add a new instrument</option>
               {% for item in choices %}
@@ -108,7 +116,7 @@
               </div>
               <div class="col-6">
                 <label class="form-label" for="new_market">Market</label>
-                <select class="form-select{{ invalid('new_market') }}" id="new_market" name="new_market">
+                <select class="form-select{{ invalid('new_market') }}" id="new_market" name="new_market"{{ focus("new_market") }}>
                   {% for m in markets %}
                     <option value="{{ m.code }}" data-symbol="{{ m.symbol }}"
                             {% if form.get("new_market") == m.code %}selected{% endif %}>{{ labels.get(m.code, m.code) }} ({{ m.symbol }})</option>
@@ -118,7 +126,7 @@
               </div>
               <div class="col-6">
                 <label class="form-label" for="new_category">Category</label>
-                <select class="form-select{{ invalid('new_category') }}" id="new_category" name="new_category">
+                <select class="form-select{{ invalid('new_category') }}" id="new_category" name="new_category"{{ focus("new_category") }}>
                   {% for category in categories %}
                     <option {% if form.get("new_category") == category %}selected{% endif %}>{{ category }}</option>
                   {% endfor %}
@@ -144,7 +152,7 @@
             <button type="button" class="btn btn-secondary" id="sell-all" data-for="Sell" hidden>Sell all</button>
           </div>
           {{ error("units") }}
-          <div class="invalid-feedback d-block" data-p="units_live" role="alert" hidden></div>
+          <div class="invalid-feedback d-block" id="units-live" data-p="units_live" role="alert" hidden></div>
           <div class="form-text" data-for="Sell Div" data-p="held_hint" aria-live="polite">
             {%- if preview and preview.held is not none %}Held on this date: {{ preview.held }}{% endif -%}
           </div>
@@ -198,12 +206,13 @@
           {% set p = preview or {} %}
           {% set before = p.before %}
           {% set after = p.after %}
-          {% set problem = errors.form or errors.units %}
           <section class="preview" id="preview" aria-labelledby="preview-title" aria-live="polite"
                    {% if not preview %}hidden{% endif %}>
             <h2 class="preview-title" id="preview-title">Effect on your position</h2>
             <p class="soft preview-hint" data-p="hint" {% if before %}hidden{% endif %}>Fill in the form to see it here, before saving.</p>
-            <p class="preview-error" data-p="error" {% if not problem %}hidden{% endif %}>{{ problem or "" }}</p>
+            {#- For the script: what a save refused is said beside its field or
+                at the top of the form, and not again here. #}
+            <p class="preview-error" data-p="error" hidden></p>
             <div class="preview-entry" data-p="lines" {% if not before %}hidden{% endif %}>
               {{ entry("Now", "before", before, p.symbol) }}
               {{ entry("After", "after", after, p.symbol) }}

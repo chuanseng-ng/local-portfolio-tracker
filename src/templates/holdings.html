@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, price, gain, unrealised, statement, cost_bar, price_tag, empty_sheet %}
+{% from "_macros.html" import money, price, gain, unrealised, statement, cost_bar, price_tag, empty_sheet, bar_key %}
 {% set label = labels.get(market.code, market.code) %}
 {% block title %}{{ label }} holdings — Portfolio{% endblock %}
 
@@ -35,7 +35,7 @@
   {% else %}
   <div class="sheet">
     <div class="part">
-      {% if total.cost %}
+      {% if anything_priced %}
         {{ statement("Your " ~ label ~ " holdings are worth", total.value, total.cost, total_pct, market.symbol, "they") }}
       {% elif total.unpriced_count %}
         <p class="statement">None of your {{ label }} holdings has a price yet.</p>
@@ -72,6 +72,7 @@
         <p>Every position here is closed. Use "Show closed" to see them.</p>
       </div>
     {% else %}
+      {{ bar_key(bar_list, "bar-key-plain") }}
       <ul class="holding-list d-lg-none">
         {% for holding in holdings %}
           {% set v = holding.valuation %}
@@ -134,7 +135,7 @@
                     {{ gain(v.position.realised, none, market.symbol) }}
                     <span class="cell-sub">realised</span>
                   {% elif v.market_value is not none %}
-                    {{ unrealised(v.market_value, v.position.cost, v.unrealised_pct, market.symbol) }}
+                    {{ unrealised(v.market_value, v.position.cost, v.unrealised_pct, market.symbol, stacked=true) }}
                   {% else %}–{% endif %}
                 </td>
                 <td class="bar-cell">

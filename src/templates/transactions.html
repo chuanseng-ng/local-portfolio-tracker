@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, sentence, txn_total, empty_sheet %}
+{% from "_macros.html" import money, sentence, terms, txn_total, empty_sheet %}
 {% block title %}Transactions — Portfolio{% endblock %}
 
 {% block content %}
@@ -73,15 +73,16 @@
           {% set symbol = symbols[txn.market_code] %}
           <li>
             <a class="ledger-row" href="{{ url_for('transaction.edit', txn_id=txn.id) }}">
-              <span class="margin">{{ fmt_date(txn.date) }}</span>
+              {#- The year drops to its own line where the margin is narrow. #}
+              {% set day, year = fmt_date(txn.date).rsplit(" ", 1) %}
+              <span class="margin"><span class="date-day">{{ day }}</span> <span class="date-year">{{ year }}</span></span>
               <span class="entry">{{ sentence(txn, txn.instrument_name, symbol) }}</span>
               <span class="row-figure">{{ txn_total(txn, total, symbol) }}</span>
-              {% if txn.fees or txn.remarks %}
-                <span class="row-detail">
-                  {%- if txn.fees %}<span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}
-                  {%- if txn.remarks %} <span class="note">{{ txn.remarks }}</span>{% endif -%}
-                </span>
-              {% endif %}
+              <span class="row-detail">
+                <span>{{ terms(txn, symbol) }}</span>
+                {%- if txn.fees %} <span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}
+                {%- if txn.remarks %} <span class="note">{{ txn.remarks }}</span>{% endif -%}
+              </span>
             </a>
           </li>
         {% endfor %}

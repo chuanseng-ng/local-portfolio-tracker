@@ -687,6 +687,28 @@ main.page {
     white-space: nowrap;
 }
 
+.add-rest {
+    display: inline;
+}
+
+/* Between the phone's bottom bar and a window wide enough for the whole name,
+   the header has room for "Add" alone. */
+@media (min-width: 768px) and (max-width: 859.98px) {
+    .add-rest {
+        display: none;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .brand {
+        margin-right: 0.25rem;
+    }
+
+    .top-nav .nav-link {
+        padding-inline: 0.4rem;
+    }
+}
+
 /* Label on the left, figure on the right, a ruled line under each. */
 .lines {
     max-width: 34rem;
@@ -734,6 +756,27 @@ main.page {
     font-weight: 650;
 }
 
+/* On a wide sheet, two columns of two, read down and then across. */
+@media (min-width: 992px) {
+    .summary-lines {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, auto);
+        column-gap: 3rem;
+        max-width: none;
+    }
+
+    .summary-lines > div:nth-child(2) {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .summary-lines > div:nth-child(3) {
+        padding-top: 0;
+    }
+}
+
 .dt-note {
     display: block;
     font-size: var(--text-small);
@@ -767,9 +810,16 @@ main.page {
     min-height: 44px;
 }
 
+/* In line with the sheet under it; on a phone, with that sheet's writing. */
 .back-link {
     margin-left: 0.5rem;
     font-weight: 500;
+}
+
+@media (min-width: 768px) {
+    .back-link {
+        margin-left: 0;
+    }
 }
 
 .disclosure summary {
@@ -915,6 +965,35 @@ main.page {
     padding: 0 var(--pad) 0 0.75rem;
 }
 
+/* A date is "12 Oct" and "2026": on one line where the margin holds both, and
+   otherwise on two, the same for every row. */
+.date-day,
+.date-year {
+    white-space: nowrap;
+}
+
+.ledger-dates {
+    --margin: 4rem;
+}
+
+@media (max-width: 767.98px) {
+    .date-year {
+        display: block;
+    }
+}
+
+@media (min-width: 768px) {
+    .ledger-dates {
+        --margin: 6.5rem;
+    }
+}
+
+@media (min-width: 992px) {
+    .ledger-dates {
+        --margin: 8.5rem;
+    }
+}
+
 .row-name {
     font-weight: 600;
 }
@@ -959,17 +1038,23 @@ main.page {
     gap: 0.35rem;
 }
 
+/* Each swatch is a piece of a bar, drawn as the bars are. */
 .key-swatch {
     width: 1rem;
-    height: 0.6rem;
+    height: 0.9rem;
+    overflow: visible;
 }
 
-/* The cost marker, as it stands in the bars. */
-.key-marker {
-    width: 2px;
-    height: 0.9rem;
-    align-self: center;
-    background-color: var(--ink);
+/* "What you put in" ends in the cost marker. */
+.key-swatch-cost {
+    margin-right: 1px;
+}
+
+/* A holdings list has no margin column for the key to stand beside. */
+.bar-key-plain {
+    margin-left: 0;
+    padding: 0.75rem var(--pad) 0.25rem;
+    border-left: 0;
 }
 
 /* One set of columns for every market, so that the bars share a scale. */
@@ -1134,7 +1219,7 @@ main.page {
 }
 
 .ledger-table tbody th {
-    width: 24%;
+    width: 20%;
     font-weight: 600;
 }
 
@@ -1147,8 +1232,9 @@ main.page {
     display: block;
 }
 
+/* The bars get a quarter of the table: a small loss has to be seen. */
 .ledger-table .bar-cell {
-    width: 16%;
+    width: 26%;
     min-width: 7rem;
 }
 

@@ -11,14 +11,15 @@
   {%- endif -%}
 {%- endmacro %}
 
-{#- A gain or loss: arrow and sign as well as colour. -#}
-{% macro gain(amount, pct, symbol) -%}
+{#- A gain or loss: arrow and sign as well as colour. A percentage on the same
+    line as its amount is in parentheses; one "stacked" under it is not. -#}
+{% macro gain(amount, pct, symbol, stacked=false) -%}
   {%- set way = trend(amount) -%}
   <span class="figure-change {{ way }}">
     {%- if way == "gain" %}<span aria-hidden="true">▲</span> {{ money(amount, symbol, "+") }}
     {%- elif way == "loss" %}<span aria-hidden="true">▼</span> {{ money(amount, symbol) }}
     {%- else %}{{ money(amount, symbol) }}{% endif %}
-    {%- if pct is not none %} <span class="figure-pct">{{ fmt_pct(pct) }}</span>{% endif -%}
+    {%- if pct is not none %} <span class="figure-pct">{{ fmt_pct(pct) if stacked else "(" ~ fmt_pct(pct) ~ ")" }}</span>{% endif -%}
   </span>
 {%- endmacro %}
 
@@ -31,8 +32,8 @@
 {%- endmacro %}
 
 {#- The unrealised figure beside a value and a cost, on every page. -#}
-{% macro unrealised(value, cost, pct, symbol) -%}
-  {{ gain(shown_gain(value, cost), pct, symbol) }}
+{% macro unrealised(value, cost, pct, symbol, stacked=false) -%}
+  {{ gain(shown_gain(value, cost), pct, symbol, stacked) }}
 {%- endmacro %}
 
 {#- The opening sentence of a page: what is held, and how that compares with
@@ -69,6 +70,23 @@
   </span>
 {%- endmacro %}
 
+{#- What the parts of the bars below mean; only the parts some bar has are
+    named. -#}
+{% macro bar_key(bars, extra="") -%}
+  {%- set drawn = bars|select|list -%}
+  {%- if drawn %}
+  <p class="bar-key{% if extra %} {{ extra }}{% endif %}">
+    <span class="key-item"><svg class="key-swatch key-swatch-cost" aria-hidden="true" focusable="false"><rect class="bar-ink" x="0" y="20%" width="100%" height="60%"/><line class="bar-marker" x1="100%" x2="100%" y1="0" y2="100%"/></svg> What you put in</span>
+    {%- if drawn|selectattr("gain")|list %}
+    <span class="key-item"><svg class="key-swatch" aria-hidden="true" focusable="false"><rect class="bar-gain" x="0" y="20%" width="100%" height="60%"/></svg> Gain</span>
+    {%- endif %}
+    {%- if drawn|selectattr("loss")|list %}
+    <span class="key-item"><svg class="key-swatch" aria-hidden="true" focusable="false"><rect class="bar-loss" x="0" y="20%" width="100%" height="60%" fill="url(#hatch)"/></svg> Loss</span>
+    {%- endif %}
+  </p>
+  {%- endif %}
+{%- endmacro %}
+
 {#- Where a held position's price comes from, when that is worth saying. -#}
 {% macro price_tag(source, stale, split_adjusted=false, price_date=none) -%}
   {%- if source is none %}<span class="tag">no price</span>
@@ -78,14 +96,21 @@
   {%- if source is not none and split_adjusted %} <span class="tag">split-adjusted</span>{% endif -%}
 {%- endmacro %}
 
-{#- A transaction as a line of the ledger: "Buy 100 Orchid Bank at S$ 41.20". -#}
+{#- A transaction as a line of the ledger, in two parts: what was done, "Buy 100
+    Orchid Bank", and on the softer line under it, at what: "at S$ 41.20". -#}
 {% macro sentence(txn, name, symbol) -%}
   {%- if txn.type == "Split" -%}
-    Split {{ name }}, {{ plain(txn.split_new) }} for {{ plain(txn.split_old) }}
-  {%- elif txn.type == "Div" -%}
-    Dividend on {{ fmt_units(txn.units) }} {{ name }} at {{ price(txn.price, symbol) }} each
+    Split {{ name }}
   {%- else -%}
-    {{ txn.type }} {{ fmt_units(txn.units) }} {{ name }} at {{ price(txn.price, symbol) }}
+    {{ txn.type }} {{ fmt_units(txn.units) }} {{ name }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro terms(txn, symbol) -%}
+  {%- if txn.type == "Split" -%}
+    {{ plain(txn.split_new) }} for {{ plain(txn.split_old) }}
+  {%- else -%}
+    at {{ price(txn.price, symbol) }}{% if txn.type == "Div" %} each{% endif %}
   {%- endif -%}
 {%- endmacro %}
 
@@ -108,10 +133,11 @@
     phone's has "Add" in the middle; `menu` is which way "More" opens. -#}
 {% macro nav_items(menu, add_url=none) %}
   {% set path = request.path %}
-  {% set adding = path == "/transactions/new" %}
+  {#- Adding or changing a transaction is the "Add" place. #}
+  {% set adding = path.startswith("/transactions/") %}
   {% for href, label, active in [
       ("/", "Summary", path == "/"),
-      ("/holdings/SGD", "Holdings", path.startswith("/holdings")),
+      ("/holdings/SGD", "Holdings", path.startswith(("/holdings", "/instruments/"))),
       (add_url, "Add", adding),
       ("/transactions", "Transactions", path.startswith("/transactions") and not adding)] %}
     {% if href %}

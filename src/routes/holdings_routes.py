@@ -72,6 +72,8 @@ def holdings(market_code: str) -> ResponseReturnValue:
         labels=MARKET_LABELS,
         tabs=listed,
         holdings=_sorted(shown, sort),
+        bar_list=drawn,
+        anything_priced=any(not h.unpriced for h in held),
         traded=bool(everything),
         closed_count=sum(h.closed for h in everything),
         show_closed=show_closed,
