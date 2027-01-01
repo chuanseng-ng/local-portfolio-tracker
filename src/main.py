@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from contextlib import closing
 from datetime import timedelta
 
 from flask import Flask, render_template
@@ -19,6 +20,7 @@ from setup.auth import (
     require_login,
 )
 from setup.config import Config, ConfigError
+from setup.db import DB_FILENAME, close_db, connect, migrate
 from setup.security_headers import init_security_headers
 
 
@@ -28,7 +30,14 @@ def _home() -> ResponseReturnValue:
     return render_template("base.html")
 
 
+def _prepare_database(config: Config) -> None:
+    config.data_dir.mkdir(parents=True, exist_ok=True)
+    with closing(connect(config.data_dir / DB_FILENAME)) as conn:
+        migrate(conn)
+
+
 def create_app(config: Config) -> Flask:
+    _prepare_database(config)
     app = Flask(__name__)
     app.secret_key = config.secret_key
     app.config.update(
@@ -44,6 +53,7 @@ def create_app(config: Config) -> Flask:
     app.extensions["portfolio_config"] = config
     app.extensions["login_limiter"] = LoginLimiter()
 
+    app.teardown_appcontext(close_db)
     init_security_headers(app)
     # Order matters: refuse remote clients before anything else looks at them.
     app.before_request(make_local_only_guard(config.allow_remote))
