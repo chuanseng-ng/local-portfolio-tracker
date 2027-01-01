@@ -1,0 +1,52 @@
+[project]
+name = "local-portfolio-tracker"
+version = "0.1.0"
+description = "A self-hosted investment portfolio tracker"
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.1",
+    "flask-wtf>=1.2",
+    "waitress>=3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-playwright>=0.6",
+    "ruff>=0.8",
+    "types-waitress>=3.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "tests"]
+# The plan and spec hold illustrative snippets, not code to format.
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "S", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use assert and invented passwords.
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+mypy_path = "src"
+files = ["src", "tests"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = "flask_wtf"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

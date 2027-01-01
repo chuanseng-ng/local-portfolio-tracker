@@ -1,0 +1,326 @@
+/*
+ * Portfolio: the Finance_Track_Web look (Bootstrap 5.3, Inter + Space Grotesk)
+ * with every asset served locally.
+ */
+
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../vendor/fonts/inter/inter-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../vendor/fonts/inter/inter-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../vendor/fonts/inter/inter-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Space Grotesk";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../vendor/fonts/space-grotesk/space-grotesk-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Space Grotesk";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../vendor/fonts/space-grotesk/space-grotesk-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Space Grotesk";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../vendor/fonts/space-grotesk/space-grotesk-latin-700-normal.woff2") format("woff2");
+}
+
+:root,
+[data-bs-theme="light"] {
+    --ft-bg: #f6f7f9;
+    --ft-surface: #ffffff;
+    --ft-text: #0f172a;
+    --ft-muted: #5b6779;
+    --ft-border: #e5e7eb;
+    --ft-accent: #047857;
+    --ft-accent-hover: #065f46;
+    --ft-accent-rgb: 4, 120, 87;
+    --ft-accent-contrast: #ffffff;
+    --ft-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+[data-bs-theme="dark"] {
+    --ft-bg: #0b1120;
+    --ft-surface: #111827;
+    --ft-text: #e5e7eb;
+    --ft-muted: #94a3b8;
+    --ft-border: rgba(255, 255, 255, 0.08);
+    --ft-accent: #34d399;
+    --ft-accent-hover: #6ee7b7;
+    --ft-accent-rgb: 52, 211, 153;
+    --ft-accent-contrast: #062014;
+    --ft-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* Bootstrap's own variables, pointed at the tokens above. */
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+    --bs-body-bg: var(--ft-bg);
+    --bs-body-color: var(--ft-text);
+    --bs-emphasis-color: var(--ft-text);
+    --bs-secondary-color: var(--ft-muted);
+    --bs-border-color: var(--ft-border);
+    --bs-border-radius: 10px;
+    --bs-primary: var(--ft-accent);
+    --bs-primary-rgb: var(--ft-accent-rgb);
+    --bs-success: var(--ft-accent);
+    --bs-success-rgb: var(--ft-accent-rgb);
+    --bs-link-color: var(--ft-accent);
+    --bs-link-color-rgb: var(--ft-accent-rgb);
+    --bs-link-hover-color: var(--ft-accent-hover);
+    --bs-body-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6,
+.card-title,
+.navbar-brand {
+    font-family: "Space Grotesk", var(--bs-body-font-family);
+    letter-spacing: -0.015em;
+    font-weight: 600;
+}
+
+/* Room for the bottom bar and the floating button. */
+body.signed-in main {
+    padding-bottom: 9rem !important;
+}
+
+.app-header {
+    background-color: var(--ft-surface);
+    border-bottom: 1px solid var(--ft-border);
+    box-shadow: var(--ft-shadow);
+    padding: 0.4rem 0;
+}
+
+.app-header .navbar-brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ft-text);
+}
+
+/* One row: the full-width links below would otherwise wrap "More". */
+.app-nav {
+    flex-wrap: nowrap;
+}
+
+.app-nav .nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--ft-muted);
+    font-weight: 500;
+}
+
+.app-nav .nav-link.active {
+    color: var(--ft-accent);
+    background-color: rgba(var(--ft-accent-rgb), 0.1);
+}
+
+.app-nav .dropdown-menu-end {
+    right: 0;
+    left: auto;
+}
+
+.dropdown-item {
+    min-height: 44px;
+}
+
+.bottom-nav {
+    position: fixed;
+    z-index: 1030;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+    background-color: var(--ft-surface);
+    border-top: 1px solid var(--ft-border);
+}
+
+#add-transaction {
+    position: fixed;
+    z-index: 1029;
+    right: 1rem;
+    bottom: 5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    font-size: 1.75rem;
+    box-shadow: var(--ft-shadow);
+}
+
+@media (min-width: 768px) {
+    #add-transaction {
+        bottom: 1.5rem;
+    }
+}
+
+.card {
+    background-color: var(--ft-surface);
+    border-radius: 14px;
+    box-shadow: var(--ft-shadow);
+}
+
+.btn,
+.form-control,
+.form-select {
+    min-height: 44px;
+}
+
+.btn {
+    min-width: 44px;
+    font-weight: 600;
+}
+
+.btn-success,
+.btn-primary {
+    --bs-btn-color: var(--ft-accent-contrast);
+    --bs-btn-bg: var(--ft-accent);
+    --bs-btn-border-color: var(--ft-accent);
+    --bs-btn-hover-color: var(--ft-accent-contrast);
+    --bs-btn-hover-bg: var(--ft-accent-hover);
+    --bs-btn-hover-border-color: var(--ft-accent-hover);
+    --bs-btn-active-color: var(--ft-accent-contrast);
+    --bs-btn-active-bg: var(--ft-accent-hover);
+    --bs-btn-active-border-color: var(--ft-accent-hover);
+}
+
+/* ----------------------------------------------------------------------------
+ * Bootstrap's embedded icons, which the content policy blocks, replaced
+ * by files. One rule per Bootstrap selector (a test checks the list).
+ * ------------------------------------------------------------------------- */
+
+.form-select {
+    --bs-form-select-bg-img: url("../icons/ui/chevron-down.svg");
+}
+
+[data-bs-theme=dark] .form-select {
+    --bs-form-select-bg-img: url("../icons/ui/chevron-down-2.svg");
+}
+
+.form-check-input:checked[type=checkbox] {
+    --bs-form-check-bg-image: url("../icons/ui/check.svg");
+}
+
+.form-check-input:checked[type=radio] {
+    --bs-form-check-bg-image: url("../icons/ui/radio-dot.svg");
+}
+
+.form-check-input[type=checkbox]:indeterminate {
+    --bs-form-check-bg-image: url("../icons/ui/check-indeterminate.svg");
+}
+
+.form-switch .form-check-input {
+    --bs-form-switch-bg: url("../icons/ui/switch-knob.svg");
+}
+
+.form-switch .form-check-input:focus {
+    --bs-form-switch-bg: url("../icons/ui/switch-knob-2.svg");
+}
+
+.form-switch .form-check-input:checked {
+    --bs-form-switch-bg: url("../icons/ui/switch-knob-3.svg");
+}
+
+[data-bs-theme=dark] .form-switch .form-check-input:not(:checked):not(:focus) {
+    --bs-form-switch-bg: url("../icons/ui/switch-knob-4.svg");
+}
+
+.form-control.is-valid,
+.was-validated .form-control:valid {
+    background-image: url("../icons/ui/valid.svg");
+}
+
+.form-select.is-valid:not([multiple]):not([size]),
+.form-select.is-valid:not([multiple])[size="1"],
+.was-validated .form-select:valid:not([multiple]):not([size]),
+.was-validated .form-select:valid:not([multiple])[size="1"] {
+    --bs-form-select-bg-icon: url("../icons/ui/valid.svg");
+}
+
+.form-control.is-invalid,
+.was-validated .form-control:invalid {
+    background-image: url("../icons/ui/invalid.svg");
+}
+
+.form-select.is-invalid:not([multiple]):not([size]),
+.form-select.is-invalid:not([multiple])[size="1"],
+.was-validated .form-select:invalid:not([multiple]):not([size]),
+.was-validated .form-select:invalid:not([multiple])[size="1"] {
+    --bs-form-select-bg-icon: url("../icons/ui/invalid.svg");
+}
+
+.navbar {
+    --bs-navbar-toggler-icon-bg: url("../icons/ui/menu.svg");
+}
+
+.navbar-dark,
+.navbar[data-bs-theme=dark] {
+    --bs-navbar-toggler-icon-bg: url("../icons/ui/menu-2.svg");
+}
+
+[data-bs-theme=dark] .navbar-toggler-icon {
+    --bs-navbar-toggler-icon-bg: url("../icons/ui/menu-2.svg");
+}
+
+.accordion {
+    --bs-accordion-btn-icon: url("../icons/ui/accordion.svg");
+    --bs-accordion-btn-active-icon: url("../icons/ui/accordion-open.svg");
+}
+
+[data-bs-theme=dark] .accordion-button::after {
+    --bs-accordion-btn-icon: url("../icons/ui/accordion-2.svg");
+    --bs-accordion-btn-active-icon: url("../icons/ui/accordion-2.svg");
+}
+
+.btn-close {
+    --bs-btn-close-bg: url("../icons/ui/close.svg");
+}
+
+.carousel-control-prev-icon {
+    background-image: url("../icons/ui/chevron-left.svg");
+}
+
+.carousel-control-next-icon {
+    background-image: url("../icons/ui/chevron-right.svg");
+}

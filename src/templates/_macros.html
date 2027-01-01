@@ -1,0 +1,26 @@
+{#- Navigation, shared by the top bar (desktop) and bottom bar (phone).
+    `menu` is "dropdown" or "dropup": which way the More menu opens. -#}
+{% macro nav_items(menu) %}
+  {% for href, label, prefix in [
+      ("/", "Summary", none),
+      ("/holdings/SGD", "Holdings", "/holdings"),
+      ("/transactions", "Transactions", "/transactions")] %}
+    {% set active = request.path.startswith(prefix) if prefix else request.path == href %}
+    <li class="nav-item">
+      <a class="nav-link{% if active %} active{% endif %}" href="{{ href }}"
+         {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+    </li>
+  {% endfor %}
+  <li class="nav-item {{ menu }}">
+    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown"
+            data-bs-display="static" aria-expanded="false">More</button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="dropdown-item">Log out</button>
+        </form>
+      </li>
+    </ul>
+  </li>
+{% endmacro %}

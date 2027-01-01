@@ -1,0 +1,104 @@
+"""Configuration from PORTFOLIO_* environment variables.
+
+Run ``python -m setup.config`` (from ``src/``) to turn a password into the value
+for ``PORTFOLIO_ADMIN_PASSWORD_HASH``.
+"""
+
+from __future__ import annotations
+
+import getpass
+import sys
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from werkzeug.security import generate_password_hash
+
+DEFAULT_PORT = 7171
+DEFAULT_DATA_DIR = "./data"
+
+_TRUE = frozenset({"1", "true", "yes", "on"})
+_FALSE = frozenset({"0", "false", "no", "off"})
+
+
+class ConfigError(ValueError):
+    """A PORTFOLIO_* variable is missing or unusable."""
+
+
+def _required(env: Mapping[str, str], name: str) -> str:
+    value = env.get(name, "").strip()
+    if not value:
+        raise ConfigError(f"{name} is not set")
+    return value
+
+
+def _flag(env: Mapping[str, str], name: str) -> bool:
+    value = env.get(name, "").strip().lower()
+    if not value or value in _FALSE:
+        return False
+    if value in _TRUE:
+        return True
+    raise ConfigError(f"{name} must be true or false")
+
+
+def _port(env: Mapping[str, str]) -> int:
+    text = env.get("PORTFOLIO_PORT", "").strip()
+    if not text:
+        return DEFAULT_PORT
+    if not (text.isascii() and text.isdigit() and 0 < int(text) < 65536):
+        raise ConfigError("PORTFOLIO_PORT must be a port number from 1 to 65535")
+    return int(text)
+
+
+@dataclass(frozen=True)
+class Config:
+    admin_username: str
+    admin_password_hash: str
+    secret_key: str
+    allow_remote: bool
+    secure_cookies: bool
+    data_dir: Path
+    port: int
+    demo: bool
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str]) -> Config:
+        secret_key = _required(env, "PORTFOLIO_SECRET_KEY")
+        username = _required(env, "PORTFOLIO_ADMIN_USERNAME")
+        password_hash = _required(env, "PORTFOLIO_ADMIN_PASSWORD_HASH")
+        # Catches a plain password, or a hash whose "$" a shell or compose file
+        # has expanded; either would otherwise just fail every login.
+        if not (password_hash.startswith("scrypt:") and password_hash.count("$") == 2):
+            raise ConfigError(
+                "PORTFOLIO_ADMIN_PASSWORD_HASH is not a werkzeug scrypt hash; "
+                "make one with: python -m setup.config"
+            )
+        return cls(
+            admin_username=username,
+            admin_password_hash=password_hash,
+            secret_key=secret_key,
+            allow_remote=_flag(env, "PORTFOLIO_ALLOW_REMOTE"),
+            secure_cookies=_flag(env, "PORTFOLIO_SECURE_COOKIES"),
+            data_dir=Path(
+                env.get("PORTFOLIO_DATA_DIR", "").strip() or DEFAULT_DATA_DIR
+            ),
+            port=_port(env),
+            demo=_flag(env, "PORTFOLIO_DEMO"),
+        )
+
+
+def main() -> int:
+    """Prompt for a password and print its scrypt hash."""
+    password = getpass.getpass("Password to hash: ")
+    if not password:
+        print("Password must not be empty.", file=sys.stderr)
+        return 1
+    if getpass.getpass("Repeat password: ") != password:
+        print("Passwords do not match.", file=sys.stderr)
+        return 1
+    print(generate_password_hash(password, method="scrypt"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
