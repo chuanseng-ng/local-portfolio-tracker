@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, sentence, terms, txn_total, empty_sheet %}
+{% block title %}Transactions — Portfolio{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Transactions</h1>
+    <p class="aside">Newest first. Open one to change or delete it.</p>
+  </div>
+
+  {% if not years %}
+    {{ empty_sheet("Nothing recorded yet. Add your first buy to start the ledger.") }}
+  {% else %}
+  <div class="sheet">
+    <details class="disclosure disclosure-top" {% if active %}open{% endif %}>
+      <summary>Filter{% if active %}ed{% endif %}</summary>
+      <form class="disclosure-body" method="get" action="{{ url_for('transaction.index') }}">
+        <div class="row g-2 align-items-end">
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="market">Market</label>
+            <select class="form-select" id="market" name="market">
+              <option value="">All</option>
+              {% for m in markets %}
+                <option value="{{ m.code }}" {% if filters.market == m.code %}selected{% endif %}>{{ labels.get(m.code, m.code) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="instrument">Instrument</label>
+            <select class="form-select" id="instrument" name="instrument">
+              <option value="">All</option>
+              {% for item in names %}
+                <option value="{{ item.id }}" {% if filters.instrument == item.id %}selected{% endif %}>{{ item.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="type">Type</label>
+            <select class="form-select" id="type" name="type">
+              <option value="">All</option>
+              {% for kind in types %}
+                <option {% if filters.type == kind %}selected{% endif %}>{{ kind }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="year">Year</label>
+            <select class="form-select" id="year" name="year">
+              <option value="">All</option>
+              {% for year in years %}
+                <option {% if filters.year == year %}selected{% endif %}>{{ year }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-secondary flex-fill">Show matches</button>
+            {% if active %}
+              <a class="btn btn-quiet flex-fill" href="{{ url_for('transaction.index') }}">Clear</a>
+            {% endif %}
+          </div>
+        </div>
+      </form>
+    </details>
+
+    {% if not rows %}
+      <div class="part">
+        <p>Nothing matches these filters. Change one, or clear them all.</p>
+        <a class="btn btn-secondary" href="{{ url_for('transaction.index') }}">Clear filters</a>
+      </div>
+    {% else %}
+      <ul class="ledger ledger-dates" id="txn-list">
+        {% for txn, total in rows %}
+          {% set symbol = symbols[txn.market_code] %}
+          <li>
+            <a class="ledger-row" href="{{ url_for('transaction.edit', txn_id=txn.id) }}">
+              {#- The year drops to its own line where the margin is narrow. #}
+              {% set day, year = fmt_date(txn.date).rsplit(" ", 1) %}
+              <span class="margin"><span class="date-day">{{ day }}</span> <span class="date-year">{{ year }}</span></span>
+              <span class="entry">{{ sentence(txn, txn.instrument_name, symbol) }}</span>
+              <span class="row-figure">{{ txn_total(txn, total, symbol) }}</span>
+              <span class="row-detail">
+                <span>{{ terms(txn, symbol) }}</span>
+                {%- if txn.fees %} <span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}
+                {%- if txn.remarks %} <span class="note">{{ txn.remarks }}</span>{% endif -%}
+              </span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+
+      {% if page > 1 or has_next %}
+        <nav aria-label="Pages" class="tools">
+          {% if page > 1 %}
+            <a class="btn btn-secondary" href="{{ url_for('transaction.index', page=page - 1, **active) }}">Newer transactions</a>
+          {% else %}<span></span>{% endif %}
+          {% if has_next %}
+            <a class="btn btn-secondary" href="{{ url_for('transaction.index', page=page + 1, **active) }}">Older transactions</a>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+{% endblock %}

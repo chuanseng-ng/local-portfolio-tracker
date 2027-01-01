@@ -1,0 +1,1687 @@
+/*
+ * Portfolio: the passbook. A dated ledger in ink on green paper
+ * (docs/superpowers/specs/2027-01-01-visual-direction.md). Bootstrap supplies
+ * the grid, the dropdown and the form reset; everything seen is set here.
+ * Every asset is served locally.
+ *
+ * In order: tokens, base, Bootstrap's variables, layout, components, pages.
+ */
+
+@font-face {
+    font-family: "Archivo";
+    font-style: normal;
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+    src: url("../vendor/fonts/archivo/archivo-latin-wdth-normal.woff2") format("woff2");
+}
+
+/* --- tokens ---------------------------------------------------------------- */
+
+:root,
+[data-bs-theme="light"] {
+    color-scheme: light;
+    --paper: #EEF3EC;
+    --sheet: #FFFFFF;
+    --ink: #16202E;
+    --ink-rgb: 22, 32, 46;
+    --ink-soft: #4A5768;
+    --rule: #C5D0C3;
+    --green-ink: #0B6B3A;
+    --red-ink: #C22F2F;
+    --ochre: #8A5A00;
+}
+
+[data-bs-theme="dark"] {
+    color-scheme: dark;
+    --paper: #14201B;
+    --sheet: #1B2A24;
+    --ink: #E9EFE9;
+    --ink-rgb: 233, 239, 233;
+    --ink-soft: #A9B8AE;
+    --rule: #2F4239;
+    --green-ink: #6FD39A;
+    --red-ink: #FF8A80;
+    --ochre: #E7B95A;
+}
+
+:root {
+    --font: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --wide: 110%;
+    --narrow: 82%;
+    --text-small: 0.8125rem;
+    --text: 0.9375rem;
+    --text-large: 1.0625rem;
+    --head: 1.25rem;
+    --head-large: 1.625rem;
+    --head-largest: 2.25rem;
+    /* Space between a sheet's edge and its writing. */
+    --pad: 1rem;
+    /* The ledger's margin column, up to its ruled line. */
+    --margin: 3.75rem;
+    --gutter: 0.5rem;
+    /* The bottom bar, where there is one. */
+    --nav-height: calc(60px + env(safe-area-inset-bottom));
+}
+
+/* --- base ------------------------------------------------------------------ */
+
+body {
+    font-stretch: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2 {
+    margin: 0;
+    font-stretch: var(--wide);
+    font-weight: 650;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+h1 {
+    font-size: var(--head-large);
+}
+
+h2 {
+    margin-bottom: 0.625rem;
+    font-size: var(--text-large);
+}
+
+p {
+    margin: 0;
+}
+
+/* One focus ring for everything reached by keyboard. "!important" because
+   Bootstrap takes the outline off buttons and fields with stronger selectors. */
+:focus-visible {
+    outline: 2px solid var(--ink) !important;
+    outline-offset: 2px;
+}
+
+/* While the day or month of a date is being typed, the field itself is not
+   ":focus-visible". */
+input[type="date"]:focus-within {
+    outline: 2px solid var(--ink) !important;
+    outline-offset: 2px;
+}
+
+/* A radio drawn as a button: the ring goes round what is seen. */
+.btn-check:focus-visible + .btn {
+    position: relative;
+    z-index: 1;
+    outline: 2px solid var(--ink) !important;
+    outline-offset: 2px;
+}
+
+/* --- Bootstrap's variables, pointed at the tokens --------------------------- */
+
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+    --bs-body-bg: var(--paper);
+    --bs-body-color: var(--ink);
+    --bs-body-font-family: var(--font);
+    --bs-body-font-size: var(--text);
+    --bs-body-line-height: 1.45;
+    --bs-emphasis-color: var(--ink);
+    --bs-heading-color: var(--ink);
+    --bs-secondary-color: var(--ink-soft);
+    --bs-secondary-bg: var(--paper);
+    --bs-tertiary-bg: var(--paper);
+    --bs-border-color: var(--rule);
+    --bs-border-radius: 6px;
+    --bs-border-radius-sm: 4px;
+    --bs-border-radius-lg: 6px;
+    --bs-box-shadow: none;
+    --bs-box-shadow-sm: none;
+    --bs-box-shadow-lg: none;
+    --bs-primary: var(--ink);
+    --bs-primary-rgb: var(--ink-rgb);
+    --bs-success: var(--ink);
+    --bs-success-rgb: var(--ink-rgb);
+    --bs-link-color: var(--ink);
+    --bs-link-color-rgb: var(--ink-rgb);
+    --bs-link-hover-color: var(--ink);
+    --bs-link-hover-color-rgb: var(--ink-rgb);
+    --bs-focus-ring-color: transparent;
+    --bs-form-invalid-color: var(--red-ink);
+    --bs-form-invalid-border-color: var(--red-ink);
+    --bs-form-valid-color: var(--ink);
+    --bs-form-valid-border-color: var(--ink);
+}
+
+.btn {
+    --bs-btn-color: var(--ink);
+    --bs-btn-hover-color: var(--ink);
+    --bs-btn-active-color: var(--ink);
+    --bs-btn-disabled-color: var(--ink-soft);
+    --bs-btn-disabled-border-color: var(--rule);
+    --bs-btn-focus-box-shadow: none;
+    --bs-btn-box-shadow: none;
+    --bs-btn-active-shadow: none;
+    --bs-btn-font-size: var(--text);
+    --bs-btn-font-weight: 600;
+    --bs-btn-border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.btn-primary {
+    --bs-btn-color: var(--sheet);
+    --bs-btn-bg: var(--ink);
+    --bs-btn-border-color: var(--ink);
+    --bs-btn-hover-color: var(--sheet);
+    --bs-btn-hover-bg: var(--ink-soft);
+    --bs-btn-hover-border-color: var(--ink-soft);
+    --bs-btn-active-color: var(--sheet);
+    --bs-btn-active-bg: var(--ink-soft);
+    --bs-btn-active-border-color: var(--ink-soft);
+    --bs-btn-disabled-color: var(--sheet);
+    --bs-btn-disabled-bg: var(--ink-soft);
+    --bs-btn-disabled-border-color: var(--ink-soft);
+}
+
+.btn-secondary {
+    --bs-btn-color: var(--ink);
+    --bs-btn-bg: var(--sheet);
+    --bs-btn-border-color: var(--ink);
+    --bs-btn-hover-color: var(--ink);
+    --bs-btn-hover-bg: var(--paper);
+    --bs-btn-hover-border-color: var(--ink);
+    --bs-btn-active-color: var(--ink);
+    --bs-btn-active-bg: var(--paper);
+    --bs-btn-active-border-color: var(--ink);
+}
+
+/* A button that is only its words, until pointed at. */
+.btn-quiet {
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-bg: transparent;
+    --bs-btn-hover-border-color: var(--ink);
+    --bs-btn-active-bg: transparent;
+    --bs-btn-active-border-color: var(--ink);
+}
+
+.btn-danger {
+    --bs-btn-color: var(--red-ink);
+    --bs-btn-bg: var(--sheet);
+    --bs-btn-border-color: var(--red-ink);
+    --bs-btn-hover-color: var(--sheet);
+    --bs-btn-hover-bg: var(--red-ink);
+    --bs-btn-hover-border-color: var(--red-ink);
+    --bs-btn-active-color: var(--sheet);
+    --bs-btn-active-bg: var(--red-ink);
+    --bs-btn-active-border-color: var(--red-ink);
+}
+
+.form-control,
+.form-select {
+    min-height: 44px;
+    border: 1px solid var(--ink-soft);
+    border-radius: 4px;
+    background-color: var(--sheet);
+    font-size: var(--text-large);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--ink);
+    background-color: var(--sheet);
+    box-shadow: none;
+}
+
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus {
+    box-shadow: none;
+}
+
+.form-control::placeholder {
+    color: var(--ink-soft);
+}
+
+.form-label,
+legend {
+    float: none;
+    margin-bottom: 0.25rem;
+    font-size: var(--text);
+    font-weight: 600;
+}
+
+.form-text {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.dropdown-menu {
+    --bs-dropdown-bg: var(--sheet);
+    --bs-dropdown-color: var(--ink);
+    --bs-dropdown-border-color: var(--ink);
+    --bs-dropdown-border-radius: 4px;
+    --bs-dropdown-inner-border-radius: 3px;
+    --bs-dropdown-font-size: var(--text);
+    --bs-dropdown-link-color: var(--ink);
+    --bs-dropdown-link-hover-color: var(--ink);
+    --bs-dropdown-link-hover-bg: var(--paper);
+    --bs-dropdown-link-active-color: var(--sheet);
+    --bs-dropdown-link-active-bg: var(--ink);
+    --bs-dropdown-box-shadow: none;
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+/* --- layout ---------------------------------------------------------------- */
+
+/* Against the left, not centred: a ledger begins at its left edge. */
+.page {
+    max-width: calc(65rem + 2 * var(--gutter));
+    padding-inline: var(--gutter);
+}
+
+main.page {
+    padding-block: 0.75rem 1.5rem;
+}
+
+.masthead {
+    border-bottom: 1px solid var(--rule);
+}
+
+.masthead-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.5rem;
+}
+
+.masthead-tools {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: auto;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-left: 0.5rem;
+    font-size: var(--head);
+    font-stretch: 118%;
+    font-weight: 750;
+    text-decoration: none;
+}
+
+.sheet {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background-color: var(--sheet);
+}
+
+/* Whatever follows a part of a sheet is ruled off from it. */
+.sheet > .part ~ :not(input),
+.sheet > .disclosure ~ * {
+    border-top: 1px solid var(--rule);
+}
+
+.part {
+    padding: var(--pad);
+}
+
+.part-head {
+    padding-bottom: 0.5rem;
+}
+
+.part > h1 ~ p,
+.part > h1 ~ .btn {
+    margin-top: 0.75rem;
+}
+
+.sheet-columns > section {
+    border-top: 1px solid var(--rule);
+}
+
+.sheet-columns > div > * + * {
+    border-top: 1px solid var(--rule);
+}
+
+.sheet-small {
+    max-width: 24rem;
+    margin-top: 1.5rem;
+}
+
+.sheet-small .flash {
+    margin: 0.75rem 0 0;
+}
+
+.page-head {
+    margin: 0.25rem 0 0.75rem;
+    padding-left: 0.5rem;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.25rem calc(var(--pad) - 0.75rem);
+}
+
+@media (min-width: 768px) {
+    :root {
+        --pad: 1.5rem;
+        --margin: 5.5rem;
+        --gutter: clamp(1.5rem, 5vw, 4rem);
+    }
+
+    main.page {
+        padding-top: 1.5rem;
+    }
+
+    .brand {
+        margin-right: 1rem;
+        padding-left: 0;
+    }
+
+    .page-head {
+        padding-left: 0;
+    }
+}
+
+@media (min-width: 992px) {
+    :root {
+        --pad: 2rem;
+        --margin: 8.5rem;
+    }
+
+    .sheet-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        /* An instrument's margin holds only a type mark. */
+        --margin: 5rem;
+    }
+
+    .sheet-columns > section {
+        border-top: 0;
+        border-left: 1px solid var(--rule);
+    }
+}
+
+/* --- components: navigation ------------------------------------------------ */
+
+/* Off screen until it is tabbed to. */
+.skip-link {
+    position: fixed;
+    z-index: 1080;
+    top: 0.5rem;
+    left: 0.5rem;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid var(--ink);
+    border-radius: 6px;
+    background-color: var(--sheet);
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+.app-nav {
+    flex-wrap: nowrap;
+}
+
+/* The current page: an ink bar above its label, and heavier writing. */
+.app-nav .nav-item {
+    position: relative;
+}
+
+.app-nav .nav-item:has(> .active)::before {
+    position: absolute;
+    top: 0;
+    right: 0.75rem;
+    left: 0.75rem;
+    height: 3px;
+    background-color: var(--ink);
+    content: "";
+}
+
+.app-nav .nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.25rem 0.6rem;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+    font-weight: 500;
+}
+
+.app-nav .nav-link.active {
+    color: var(--ink);
+    font-weight: 750;
+}
+
+/* On a desktop the bar stands on the masthead's rule, under its label. */
+.top-nav .nav-item:has(> .active)::before {
+    top: auto;
+    bottom: -0.4375rem;
+}
+
+.masthead .btn {
+    white-space: nowrap;
+}
+
+.app-nav .dropdown-menu-end {
+    right: 0;
+    left: auto;
+}
+
+.moon {
+    width: 1.125rem;
+    height: 1.125rem;
+    fill: currentColor;
+}
+
+.bottom-nav {
+    position: fixed;
+    z-index: 1030;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--nav-height);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--rule);
+    background-color: var(--sheet);
+}
+
+/* Five equal columns, however long each label is. */
+.bottom-nav .nav-item {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.bottom-nav .nav-link {
+    width: 100%;
+    height: 59px;
+    padding-inline: 0.125rem;
+    font-size: var(--text-small);
+    /* Condensed, so that "Transactions" has air on both sides at 360 px. */
+    font-stretch: 88%;
+    white-space: nowrap;
+}
+
+.bottom-nav .dropdown-toggle::after {
+    display: none;
+}
+
+.bottom-nav .nav-link.nav-add {
+    width: calc(100% - 0.75rem);
+    height: 44px;
+    margin: 8px auto 0;
+    border-radius: 6px;
+    background-color: var(--ink);
+    color: var(--sheet);
+    font-size: var(--text);
+    font-weight: 700;
+}
+
+@media (max-width: 767.98px) {
+    body.signed-in main.page {
+        padding-bottom: calc(var(--nav-height) + 0.75rem);
+    }
+
+    /* Whatever is tabbed to is scrolled clear of the bottom bar (WCAG 2.4.11,
+       focus not obscured). */
+    html:has(body.signed-in) {
+        scroll-padding-bottom: calc(var(--nav-height) + 1rem);
+    }
+}
+
+/* --- components: writing --------------------------------------------------- */
+
+/* Figures: narrower, and all of one width, so that long amounts fit and
+   columns line up. */
+.lines dd,
+.row-figure,
+.row-sub,
+.row-end,
+.row-detail,
+.market-value,
+.market-change,
+.market-note,
+.margin,
+.ledger-table td,
+.preview,
+.preview-table,
+.footnote {
+    font-stretch: var(--narrow);
+    font-variant-numeric: tabular-nums;
+}
+
+.amount,
+.figure-pct {
+    white-space: nowrap;
+}
+
+/* The "Hide" toggle: the figure goes altogether, so its length says nothing. */
+.amounts-hidden .amount-value {
+    display: none;
+}
+
+.amounts-hidden .amount::after {
+    content: "•••";
+}
+
+/* A typed amount is masked too, except while it is being typed. */
+.amounts-hidden .amount-input:not(:focus) {
+    -webkit-text-security: disc;
+}
+
+/* What the user typed may have no spaces: break it rather than the page. */
+.aside,
+.flash,
+.row-name,
+.row-detail,
+.entry,
+.note,
+.cell-sub,
+.name-link,
+.fixed-field,
+.typeahead-list li {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Green for a gain and red for a loss. Each also says which in words, or with
+   an arrow and a sign. Green is used for nothing else. */
+.gain {
+    color: var(--green-ink);
+}
+
+.loss {
+    color: var(--red-ink);
+}
+
+.figure-change {
+    font-weight: 600;
+}
+
+.statement {
+    max-width: 26em;
+    font-size: var(--head-large);
+    font-stretch: 104%;
+    line-height: 1.15;
+    text-wrap: pretty;
+}
+
+.statement strong {
+    font-weight: 750;
+}
+
+.statement + .btn {
+    margin-top: 1rem;
+}
+
+@media (min-width: 992px) {
+    .statement {
+        font-size: var(--head-largest);
+    }
+}
+
+.aside,
+.soft,
+.footnote {
+    color: var(--ink-soft);
+}
+
+.aside {
+    margin-top: 0.5rem;
+}
+
+.warning,
+.warnings {
+    color: var(--ochre);
+}
+
+.warning {
+    margin-top: 0.5rem;
+}
+
+.footnote {
+    margin-top: 0.75rem;
+    font-size: var(--text-small);
+}
+
+.tag {
+    display: inline-block;
+    padding: 0 0.3rem;
+    border: 1px solid var(--ochre);
+    border-radius: 2px;
+    color: var(--ochre);
+    font-size: var(--text-small);
+    font-stretch: var(--narrow);
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+.add-rest {
+    display: inline;
+}
+
+/* Between the phone's bottom bar and a window wide enough for the whole name,
+   the header has room for "Add" alone. */
+@media (min-width: 768px) and (max-width: 859.98px) {
+    .add-rest {
+        display: none;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .brand {
+        margin-right: 0.25rem;
+    }
+
+    .top-nav .nav-link {
+        padding-inline: 0.4rem;
+    }
+}
+
+/* Label on the left, figure on the right, a ruled line under each. */
+.lines {
+    max-width: 34rem;
+    margin: 0;
+}
+
+.lines > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.lines > div:first-child {
+    padding-top: 0;
+}
+
+.lines > div:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.lines dt {
+    color: var(--ink-soft);
+    font-weight: 400;
+}
+
+.lines dd {
+    margin: 0 0 0 auto;
+    font-size: var(--text-large);
+    font-weight: 500;
+    text-align: right;
+}
+
+.lines .line-lead dt {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.lines .line-lead dd {
+    font-size: var(--head-large);
+    font-weight: 650;
+}
+
+/* On a wide sheet, two columns of two, read down and then across. */
+@media (min-width: 992px) {
+    .summary-lines {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, auto);
+        column-gap: 3rem;
+        max-width: none;
+    }
+
+    .summary-lines > div:nth-child(2) {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .summary-lines > div:nth-child(3) {
+        padding-top: 0;
+    }
+}
+
+.dt-note {
+    display: block;
+    font-size: var(--text-small);
+}
+
+.flash {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    max-width: 65rem;
+    margin-bottom: 0.75rem;
+    padding: 0.5rem var(--pad);
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    background-color: var(--sheet);
+    font-weight: 600;
+}
+
+.flash-error {
+    border-color: var(--red-ink);
+    color: var(--red-ink);
+}
+
+.back-link,
+.name-link,
+.sort-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+/* In line with the sheet under it; on a phone, with that sheet's writing. */
+.back-link {
+    margin-left: 0.5rem;
+    font-weight: 500;
+}
+
+@media (min-width: 768px) {
+    .back-link {
+        margin-left: 0;
+    }
+}
+
+.disclosure summary {
+    min-height: 44px;
+    padding: 0.7rem var(--pad);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.disclosure-body {
+    padding: 0 var(--pad) var(--pad);
+}
+
+/* --- components: the bars -------------------------------------------------- */
+
+.svg-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+
+.bar {
+    display: block;
+}
+
+.bar-drawing {
+    display: block;
+    width: 100%;
+    height: 14px;
+    overflow: visible;
+}
+
+.bar-ink {
+    fill: var(--ink);
+}
+
+.bar-gain {
+    fill: var(--green-ink);
+}
+
+.bar-loss {
+    stroke: var(--red-ink);
+    stroke-width: 1px;
+}
+
+.hatch-line {
+    stroke: var(--red-ink);
+    stroke-width: 2px;
+}
+
+.bar-marker {
+    stroke: var(--ink);
+    stroke-width: 2px;
+}
+
+/* Once, as the page opens, the bars are drawn from the left. */
+@media (prefers-reduced-motion: no-preference) {
+    .bar-grow {
+        transform-origin: 0 0;
+        animation: bar-grow 600ms ease-out both;
+    }
+}
+
+@keyframes bar-grow {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+/* --- components: ledger rows ----------------------------------------------- */
+
+.ledger,
+.market-list,
+.holding-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ledger > li + li,
+.market-list > li + li,
+.holding-list > li + li {
+    border-top: 1px solid var(--rule);
+}
+
+.ledger-row,
+.market-row,
+.holding-row {
+    display: grid;
+    align-items: baseline;
+    min-height: 44px;
+    text-decoration: none;
+}
+
+.ledger-row:hover .entry,
+.market-row:hover .margin,
+.holding-row:hover .row-name {
+    text-decoration: underline;
+}
+
+/* The margin's ruled line runs the whole height of the row. */
+.ledger-row,
+.market-row {
+    position: relative;
+}
+
+.ledger-row::after,
+.market-row::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--margin) - 1px);
+    border-left: 1px solid var(--rule);
+    content: "";
+}
+
+.margin {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    padding-left: var(--pad);
+    padding-right: 0.35rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.ledger-row {
+    grid-template-columns: var(--margin) minmax(0, 1fr) auto;
+    padding: 0.625rem 0;
+}
+
+.entry {
+    grid-column: 2;
+    padding-left: 0.75rem;
+}
+
+.ledger-row .row-figure {
+    grid-column: 3;
+    padding: 0 var(--pad) 0 0.75rem;
+}
+
+.ledger-row .row-detail {
+    grid-column: 2 / -1;
+    padding: 0 var(--pad) 0 0.75rem;
+}
+
+/* A date is "12 Oct" and "2026": on one line where the margin holds both, and
+   otherwise on two, the same for every row. */
+.date-day,
+.date-year {
+    white-space: nowrap;
+}
+
+.ledger-dates {
+    --margin: 4rem;
+}
+
+@media (max-width: 767.98px) {
+    .date-year {
+        display: block;
+    }
+}
+
+@media (min-width: 768px) {
+    .ledger-dates {
+        --margin: 6.5rem;
+    }
+}
+
+@media (min-width: 992px) {
+    .ledger-dates {
+        --margin: 8.5rem;
+    }
+}
+
+.row-name {
+    font-weight: 600;
+}
+
+.row-figure {
+    font-size: var(--text-large);
+    font-weight: 500;
+    text-align: right;
+}
+
+.row-sub,
+.row-detail {
+    color: var(--ink-soft);
+}
+
+.row-end {
+    text-align: right;
+}
+
+.row-detail {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1rem;
+}
+
+/* --- pages: summary -------------------------------------------------------- */
+
+.bar-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    margin-left: calc(var(--margin) - 1px);
+    padding: 0.75rem var(--pad) 0 0.75rem;
+    border-left: 1px solid var(--rule);
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+/* Each swatch is a piece of a bar, drawn as the bars are. */
+.key-swatch {
+    width: 1rem;
+    height: 0.9rem;
+    overflow: visible;
+}
+
+/* "What you put in" ends in the cost marker. */
+.key-swatch-cost {
+    margin-right: 1px;
+}
+
+/* A holdings list has no margin column for the key to stand beside. */
+.bar-key-plain {
+    margin-left: 0;
+    padding: 0.75rem var(--pad) 0.25rem;
+    border-left: 0;
+}
+
+/* One set of columns for every market, so that the bars share a scale. */
+.market-list {
+    display: grid;
+    grid-template-columns: var(--margin) minmax(0, 1fr) auto;
+}
+
+.market-list > li,
+.market-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+}
+
+.market-row {
+    align-items: center;
+    padding: 0.75rem 0;
+}
+
+.market-row .margin {
+    color: var(--ink);
+    font-size: var(--text);
+    font-weight: 700;
+}
+
+.market-bar {
+    grid-column: 2;
+    grid-row: 1;
+    padding-left: 0.75rem;
+}
+
+.market-bar .bar-drawing {
+    height: 22px;
+}
+
+.market-missing {
+    grid-column: 2 / -1;
+    color: var(--ochre);
+}
+
+.market-value {
+    grid-column: 3;
+    grid-row: 1;
+    padding: 0 var(--pad) 0 0.75rem;
+    font-size: var(--text-large);
+    font-weight: 600;
+    text-align: right;
+}
+
+.market-note {
+    align-self: start;
+    grid-column: 2;
+    grid-row: 2;
+    padding-left: 0.75rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.market-change {
+    align-self: start;
+    grid-column: 3;
+    grid-row: 2;
+    padding-right: var(--pad);
+    text-align: right;
+}
+
+@media (min-width: 992px) {
+    .market-bar .bar-drawing {
+        height: 28px;
+    }
+}
+
+/* --- pages: holdings ------------------------------------------------------- */
+
+.market-tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.market-tabs a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 3.75rem;
+    min-height: 44px;
+    border-top: 3px solid transparent;
+    color: var(--ink-soft);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.market-tabs a.active {
+    border-top-color: var(--ink);
+    color: var(--ink);
+    font-weight: 750;
+}
+
+.holding-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    padding: 0.75rem var(--pad);
+}
+
+.row-bar {
+    grid-column: 1 / -1;
+    margin-top: 0.35rem;
+}
+
+.holding-row .row-name {
+    grid-column: 1;
+}
+
+.holding-row .row-figure {
+    grid-column: 2;
+}
+
+.holding-row .row-sub {
+    grid-column: 1;
+}
+
+.holding-row .row-end {
+    grid-column: 2;
+}
+
+.ledger-table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--ink);
+    --bs-table-border-color: var(--rule);
+    margin: 0;
+}
+
+.ledger-table > :not(caption) > * > * {
+    padding: 0.5rem;
+    box-shadow: none;
+}
+
+.ledger-table > :not(caption) > * > :first-child {
+    padding-left: var(--pad);
+}
+
+.ledger-table > :not(caption) > * > :last-child {
+    padding-right: var(--pad);
+}
+
+.ledger-table > thead th {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    font-weight: 500;
+    vertical-align: middle;
+}
+
+.ledger-table > tbody > tr > * {
+    vertical-align: middle;
+}
+
+.ledger-table > tbody > tr:last-child > * {
+    border-bottom: 0;
+}
+
+.ledger-table tbody th {
+    width: 20%;
+    font-weight: 600;
+}
+
+.ledger-table .num {
+    text-align: right;
+}
+
+.ledger-table .figure-pct,
+.ledger-table .cell-sub {
+    display: block;
+}
+
+/* The bars get a quarter of the table: a small loss has to be seen. */
+.ledger-table .bar-cell {
+    width: 26%;
+    min-width: 7rem;
+}
+
+.cell-sub {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.sort-link {
+    min-width: 44px;
+    gap: 0.2rem;
+    color: var(--ink-soft);
+    text-decoration: none;
+}
+
+.ledger-table .num .sort-link {
+    justify-content: flex-end;
+}
+
+.name-link {
+    margin-right: 0.35rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.name-link:hover {
+    text-decoration: underline;
+}
+
+/* --- pages: the contract note ---------------------------------------------- */
+
+.txn-form,
+.sheet-note {
+    max-width: 58rem;
+}
+
+.note-head {
+    padding-bottom: 0.75rem;
+}
+
+.note-columns {
+    border-top: 1px solid var(--rule);
+}
+
+.note-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.note-fields .flash {
+    margin: 0;
+}
+
+.type-picker {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.type-picker .btn {
+    --bs-btn-border-color: var(--ink);
+    --bs-btn-hover-border-color: var(--ink);
+    --bs-btn-hover-bg: var(--paper);
+    min-height: 48px;
+    margin: 0 0 0 -1px;
+    border-radius: 0;
+}
+
+.type-picker .btn:first-of-type {
+    margin-left: 0;
+    border-radius: 6px 0 0 6px;
+}
+
+.type-picker .btn:last-of-type {
+    border-radius: 0 6px 6px 0;
+}
+
+.type-picker .btn-check:checked + .btn {
+    border-color: var(--ink);
+    background-color: var(--ink);
+    color: var(--sheet);
+}
+
+/* Each type shows only its own fields and words, with or without script. */
+.txn-form:has(#type-Buy:checked) [data-for]:not([data-for~="Buy"]),
+.txn-form:has(#type-Sell:checked) [data-for]:not([data-for~="Sell"]),
+.txn-form:has(#type-Div:checked) [data-for]:not([data-for~="Div"]),
+.txn-form:has(#type-Split:checked) [data-for]:not([data-for~="Split"]) {
+    display: none !important;
+}
+
+.txn-form:not(:has(#instrument_id option[value="new"]:checked)) .new-instrument {
+    display: none;
+}
+
+.fixed-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.5rem;
+}
+
+.units-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.units-row .btn {
+    flex: none;
+}
+
+.typeahead {
+    position: relative;
+}
+
+.typeahead-list {
+    position: absolute;
+    z-index: 1040;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    left: 0;
+    max-height: 18rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    border: 1px solid var(--ink);
+    border-radius: 4px;
+    background-color: var(--sheet);
+    list-style: none;
+}
+
+.typeahead-list li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.35rem 0.75rem;
+    cursor: pointer;
+}
+
+.typeahead-list li + li {
+    border-top: 1px solid var(--rule);
+}
+
+.typeahead-list li:hover,
+.typeahead-list li[aria-selected="true"] {
+    background-color: var(--paper);
+}
+
+.typeahead-list small {
+    color: var(--ink-soft);
+}
+
+.form-side {
+    padding: var(--pad);
+}
+
+.btn-save {
+    width: 100%;
+    min-height: 48px;
+}
+
+.preview {
+    margin-bottom: 0.75rem;
+}
+
+.preview-title {
+    font-stretch: var(--wide);
+}
+
+/* The effect as a two-line entry, with its own margin: "Now" and "After". */
+.preview-line {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    font-size: var(--text-large);
+}
+
+.preview-line > * {
+    padding-block: 0.2rem;
+}
+
+.preview-line > :last-child {
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--rule);
+}
+
+.preview-when {
+    color: var(--ink-soft);
+}
+
+.preview-money {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 1rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid var(--rule);
+    font-size: var(--text-large);
+    font-weight: 600;
+}
+
+.preview-entry + .preview-money {
+    margin-top: 0.35rem;
+}
+
+/* A gain or loss is never its colour alone. */
+.preview-way.gain::before {
+    content: "▲ " / "";
+}
+
+.preview-way.loss::before {
+    content: "▼ " / "";
+}
+
+.preview-error {
+    margin-bottom: 0.5rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--red-ink);
+    border-radius: 4px;
+    color: var(--red-ink);
+    font-weight: 500;
+}
+
+.preview-table {
+    width: 100%;
+    margin: 0.5rem 0 1rem;
+}
+
+.preview-table th,
+.preview-table td {
+    padding: 0.4rem 0 0.4rem 0.75rem;
+    border-bottom: 1px solid var(--rule);
+    text-align: right;
+}
+
+.preview-table thead th,
+.preview-table tbody th {
+    color: var(--ink-soft);
+    font-weight: 400;
+}
+
+.preview-table tbody th {
+    padding-left: 0;
+    text-align: left;
+}
+
+@media (min-width: 992px) {
+    .note-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+
+    .form-column {
+        border-left: 1px solid var(--rule);
+    }
+
+    .form-side {
+        position: sticky;
+        top: 0;
+    }
+}
+
+/* Below that the form is one column: the effect and the save button stay just
+   above the bottom bar while the fields are typed in, drawn small. */
+@media (max-width: 991.98px) {
+    /* A field scrolled to must not end up under the panel. */
+    html:has(#txn-form) {
+        scroll-padding-bottom: 19rem;
+    }
+
+    .form-column {
+        position: sticky;
+        z-index: 1020;
+        bottom: var(--nav-height);
+        border-top: 1px solid var(--ink);
+        border-radius: 0 0 4px 4px;
+        background-color: var(--sheet);
+    }
+
+    .form-side {
+        padding-block: 0.5rem;
+    }
+
+    .preview {
+        margin-bottom: 0.5rem;
+    }
+
+    .preview-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .preview-hint {
+        font-size: var(--text-small);
+    }
+
+    .preview-line,
+    .preview-money {
+        font-size: var(--text);
+    }
+
+    .preview-line > * {
+        padding-block: 0.05rem;
+    }
+
+    .preview-error {
+        margin-bottom: 0.25rem;
+        padding-block: 0.25rem;
+        font-size: var(--text-small);
+    }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
+    :root {
+        --nav-height: 0px;
+    }
+}
+
+/* Too short a screen to give up part of it (a phone on its side). */
+@media (max-width: 991.98px) and (max-height: 500px) {
+    .form-column {
+        position: static;
+    }
+
+    html:has(#txn-form) {
+        scroll-padding-bottom: 0;
+    }
+}
+
+/* --- pages: login ---------------------------------------------------------- */
+
+.wordmark {
+    font-size: var(--head-largest);
+    font-stretch: 118%;
+    font-weight: 750;
+}
+
+/* ----------------------------------------------------------------------------
+ * Bootstrap's embedded icons, which the content policy blocks, replaced
+ * by files. One rule per Bootstrap selector (a test checks the list).
+ * The URLs are root-absolute: a url() inside a --bs-* variable resolves
+ * against Bootstrap's stylesheet, which uses it, not against this file.
+ * ------------------------------------------------------------------------- */
+
+.form-select {
+    --bs-form-select-bg-img: url("/static/icons/ui/chevron-down.svg");
+}
+
+[data-bs-theme=dark] .form-select {
+    --bs-form-select-bg-img: url("/static/icons/ui/chevron-down-2.svg");
+}
+
+.form-check-input:checked[type=checkbox] {
+    --bs-form-check-bg-image: url("/static/icons/ui/check.svg");
+}
+
+.form-check-input:checked[type=radio] {
+    --bs-form-check-bg-image: url("/static/icons/ui/radio-dot.svg");
+}
+
+.form-check-input[type=checkbox]:indeterminate {
+    --bs-form-check-bg-image: url("/static/icons/ui/check-indeterminate.svg");
+}
+
+.form-switch .form-check-input {
+    --bs-form-switch-bg: url("/static/icons/ui/switch-knob.svg");
+}
+
+.form-switch .form-check-input:focus {
+    --bs-form-switch-bg: url("/static/icons/ui/switch-knob-2.svg");
+}
+
+.form-switch .form-check-input:checked {
+    --bs-form-switch-bg: url("/static/icons/ui/switch-knob-3.svg");
+}
+
+[data-bs-theme=dark] .form-switch .form-check-input:not(:checked):not(:focus) {
+    --bs-form-switch-bg: url("/static/icons/ui/switch-knob-4.svg");
+}
+
+.form-control.is-valid,
+.was-validated .form-control:valid {
+    background-image: url("/static/icons/ui/valid.svg");
+}
+
+.form-select.is-valid:not([multiple]):not([size]),
+.form-select.is-valid:not([multiple])[size="1"],
+.was-validated .form-select:valid:not([multiple]):not([size]),
+.was-validated .form-select:valid:not([multiple])[size="1"] {
+    --bs-form-select-bg-icon: url("/static/icons/ui/valid.svg");
+}
+
+.form-control.is-invalid,
+.was-validated .form-control:invalid {
+    background-image: url("/static/icons/ui/invalid.svg");
+}
+
+.form-select.is-invalid:not([multiple]):not([size]),
+.form-select.is-invalid:not([multiple])[size="1"],
+.was-validated .form-select:invalid:not([multiple]):not([size]),
+.was-validated .form-select:invalid:not([multiple])[size="1"] {
+    --bs-form-select-bg-icon: url("/static/icons/ui/invalid.svg");
+}
+
+[data-bs-theme=dark] .form-control.is-invalid {
+    background-image: url("/static/icons/ui/invalid-dark.svg");
+}
+
+[data-bs-theme=dark] .form-select.is-invalid {
+    --bs-form-select-bg-icon: url("/static/icons/ui/invalid-dark.svg");
+}
+
+.navbar {
+    --bs-navbar-toggler-icon-bg: url("/static/icons/ui/menu.svg");
+}
+
+.navbar-dark,
+.navbar[data-bs-theme=dark] {
+    --bs-navbar-toggler-icon-bg: url("/static/icons/ui/menu-2.svg");
+}
+
+[data-bs-theme=dark] .navbar-toggler-icon {
+    --bs-navbar-toggler-icon-bg: url("/static/icons/ui/menu-2.svg");
+}
+
+.accordion {
+    --bs-accordion-btn-icon: url("/static/icons/ui/accordion.svg");
+    --bs-accordion-btn-active-icon: url("/static/icons/ui/accordion-open.svg");
+}
+
+[data-bs-theme=dark] .accordion-button::after {
+    --bs-accordion-btn-icon: url("/static/icons/ui/accordion-2.svg");
+    --bs-accordion-btn-active-icon: url("/static/icons/ui/accordion-2.svg");
+}
+
+.btn-close {
+    --bs-btn-close-bg: url("/static/icons/ui/close.svg");
+}
+
+.carousel-control-prev-icon {
+    background-image: url("/static/icons/ui/chevron-left.svg");
+}
+
+.carousel-control-next-icon {
+    background-image: url("/static/icons/ui/chevron-right.svg");
+}

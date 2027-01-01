@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, gain, change_pct, statement, cost_bar, empty_sheet, bar_key %}
+{% block title %}Summary — Portfolio{% endblock %}
+{% block content %}
+  <h1 class="visually-hidden">Summary</h1>
+  {% if not rows %}
+    {{ empty_sheet("Nothing recorded yet. Add your first buy to start the ledger.") }}
+  {% else %}
+  <div class="sheet">
+    <div class="part">
+      {% if anything_priced %}
+        {{ statement("You hold", total.value, total.cost, unrealised_pct, "S$") }}
+      {% elif unpriced %}
+        <p class="statement">None of your holdings has a price yet, so there is no total to show.</p>
+      {% elif rows|rejectattr("bucket")|list %}
+        <p class="statement">There is no total yet: an exchange rate is missing.</p>
+      {% else %}
+        <p class="statement">You hold nothing at the moment.</p>
+      {% endif %}
+    </div>
+
+    <section class="markets" aria-labelledby="markets-title">
+      <h2 class="visually-hidden" id="markets-title">Markets</h2>
+      {{ bar_key(rows|map(attribute="bar")|list) }}
+      <ul class="market-list">
+        {% for row in rows %}
+          <li>
+            <a class="market-row" href="/holdings/{{ row.market.code }}">
+              <span class="margin">{{ labels.get(row.market.code, row.market.code) }}<span class="visually-hidden"> securities</span></span>
+              {% if row.bucket %}
+                {% set b = row.bucket %}
+                <span class="market-bar">{{ cost_bar(row.bar, row.bar_cost, none if row.unpriced_only else b.value, "S$") }}</span>
+                <span class="market-value">
+                  {%- if not row.unpriced_only %}{{ money(b.value, "S$") }}
+                  {%- else %}<span class="tag">no price</span>{% endif -%}
+                </span>
+                <span class="market-note">
+                  {%- if not row.unpriced_only and shares[row.market.code] is not none -%}
+                    {{ fmt_share(shares[row.market.code]) }} of total
+                    {%- if b.unpriced_count %}, {{ b.unpriced_count }} without a price{% endif %}
+                  {%- endif -%}
+                </span>
+                <span class="market-change">
+                  {%- if b.cost %}{{ change_pct(shown_gain(b.value, b.cost), b.unrealised / b.cost) }}{% endif -%}
+                </span>
+              {% else %}
+                <span class="market-bar market-missing">No exchange rate</span>
+              {% endif %}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {% set old_rates = rates|selectattr("old")|list %}
+    {% set missing = rows|rejectattr("bucket")|list %}
+    {% if stale_count or unpriced or old_rates or missing %}
+      <div class="part warnings">
+        {% if stale_count == 1 %}
+          <p>1 price is from {{ fmt_date(stale_since) }}.</p>
+        {% elif stale_count %}
+          <p>{{ stale_count }} prices are out of date. The oldest is from {{ fmt_date(stale_since) }}.</p>
+        {% endif %}
+        {% if unpriced == 1 %}
+          <p>1 holding has no price and is left out.</p>
+        {% elif unpriced %}
+          <p>{{ unpriced }} holdings have no price and are left out.</p>
+        {% endif %}
+        {% for rate in old_rates %}
+          <p>The exchange rate for {{ rate.symbol }} is from {{ fmt_date(rate.day) }}.</p>
+        {% endfor %}
+        {% for row in missing %}
+          <p>There is no exchange rate for {{ row.market.symbol }}, so {{ row.label }} are left out of the total.</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <section class="part" aria-labelledby="income-title">
+      <h2 class="visually-hidden" id="income-title">Realised and income</h2>
+      <dl class="lines summary-lines">
+        <div><dt>Realised gain</dt><dd>{{ gain(total.realised, none, "S$") }}</dd></div>
+        <div><dt>Dividends collected</dt><dd>{{ money(total.dividends, "S$") }}</dd></div>
+        <div><dt>Expected yearly dividends</dt><dd>{{ money(total.expected_annual_dividends, "S$") }}</dd></div>
+        <div><dt>Yield on cost</dt><dd>{{ fmt_share(yield_on_cost) }}</dd></div>
+      </dl>
+      {% if rates %}
+        <p class="footnote">
+          Foreign amounts are converted to S$ at the latest rate:
+          {% for rate in rates %}{{ rate.symbol }} 1 = S$ {{ fmt_price(rate.rate) }}
+          (rate as of {{ fmt_date(rate.day) }}){{ ", " if not loop.last }}{% endfor %}.
+        </p>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+<!-- A cost-against-value bar on ledger paper: what was paid, the marker at
+     cost, and what lies beyond it. All in ink: green is kept for real gains. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#EEF3EC"/>
+  <rect x="104" width="12" height="512" fill="#C5D0C3"/>
+  <rect x="116" y="200" width="196" height="112" fill="#16202E"/>
+  <rect x="312" y="144" width="28" height="224" fill="#16202E"/>
+  <rect x="352" y="212" width="84" height="88" fill="none" stroke="#16202E" stroke-width="24"/>
+</svg>

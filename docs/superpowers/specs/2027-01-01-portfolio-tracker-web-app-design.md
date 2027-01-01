@@ -218,7 +218,22 @@ back to the owner before the sheet is retired.
 - The fetch sits behind one small interface so the source can be swapped.
 - Daily job, default 00:05 Asia/Singapore (the sheet snapshots at midnight):
   fetch prices and FX, write the day's snapshot row, take a database backup.
-  A "refresh now" button runs the fetch on demand.
+  Daily only: no hourly fetch (the owner's decision).
+- "Refresh prices" button on the summary and on each holdings page: runs the
+  price and FX fetch on demand for every instrument with a ticker. It does
+  not write a snapshot or a backup. It reports the result in a sentence
+  ("18 prices updated. 2 could not be fetched: <names>.") and is limited to
+  one run a minute so repeated taps cannot get the feed blocked.
+- Ticker check (the owner's decision): instruments are added and edited in
+  the app, and a ticker is looked up on the feed before it can be saved. The
+  form shows what was found ("D05.SI: DBS Group Holdings, SGD, last
+  S$ 41.20") and the owner confirms it. A ticker the feed does not know
+  cannot be saved. A ticker whose currency differs from the instrument's
+  market is shown as a warning the owner must acknowledge. The ticker stays
+  optional, since manual-only instruments have none. If the feed cannot be
+  reached, the check cannot run: the form says so and offers "Save without
+  checking", and the instrument is marked "ticker not checked" until a
+  later fetch returns a price for it.
 - Snapshot rows must line up with the imported history: each row uses the
   latest price available at job time for every market (as the sheet did) and
   is dated the way the sheet's script dates its rows. The script's dating is
@@ -385,7 +400,8 @@ usable on its own:
 2. Data model, calculation rules, importer, reconciliation report.
 3. Summary, holdings, instrument, transactions and entry flow.
 4. Cash, other assets, history, yearly, export.
-5. Price feed, daily job, stale handling, backups.
+5. Price feed, daily job, "Refresh prices" button, add and edit instrument
+   with the ticker check, stale handling, backups.
 6. Polish: accessibility pass, phone install, remaining docs.
 
 ## 14. Left to the builder

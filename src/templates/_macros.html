@@ -1,0 +1,163 @@
+{#- Every money figure goes through money() or price(), which is what the
+    "Hide" toggle masks. Percentages and units stay visible. -#}
+{% macro money(amount, symbol, sign="") -%}
+  <span class="amount"><span class="amount-value">{{ sign }}{{ fmt_money(amount, symbol) }}</span></span>
+{%- endmacro %}
+
+{#- A per-unit price or cost, to four places; "–" when there is none. -#}
+{% macro price(amount, symbol) -%}
+  {%- if amount is none -%}–{%- else -%}
+  <span class="amount"><span class="amount-value">{{ symbol }} {{ fmt_price(amount) }}</span></span>
+  {%- endif -%}
+{%- endmacro %}
+
+{#- A gain or loss: arrow and sign as well as colour. A percentage on the same
+    line as its amount is in parentheses; one "stacked" under it is not. -#}
+{% macro gain(amount, pct, symbol, stacked=false) -%}
+  {%- set way = trend(amount) -%}
+  <span class="figure-change {{ way }}">
+    {%- if way == "gain" %}<span aria-hidden="true">▲</span> {{ money(amount, symbol, "+") }}
+    {%- elif way == "loss" %}<span aria-hidden="true">▼</span> {{ money(amount, symbol) }}
+    {%- else %}{{ money(amount, symbol) }}{% endif %}
+    {%- if pct is not none %} <span class="figure-pct">{{ fmt_pct(pct) if stacked else "(" ~ fmt_pct(pct) ~ ")" }}</span>{% endif -%}
+  </span>
+{%- endmacro %}
+
+{#- A gain or loss as a percentage alone, where the bar says how much. -#}
+{% macro change_pct(amount, pct) -%}
+  {%- set way = trend(amount) -%}
+  <span class="figure-change {{ way }}">
+    {%- if way == "gain" %}<span aria-hidden="true">▲</span> {% elif way == "loss" %}<span aria-hidden="true">▼</span> {% endif -%}
+    <span class="figure-pct">{{ fmt_pct(pct) }}</span></span>
+{%- endmacro %}
+
+{#- The unrealised figure beside a value and a cost, on every page. -#}
+{% macro unrealised(value, cost, pct, symbol, stacked=false) -%}
+  {{ gain(shown_gain(value, cost), pct, symbol, stacked) }}
+{%- endmacro %}
+
+{#- The opening sentence of a page: what is held, and how that compares with
+    what was paid. "paid" is the subject of the comparison: "it" or "they". -#}
+{% macro statement(lead, value, cost, pct, symbol, paid="it") -%}
+  {%- set change = shown_gain(value, cost) -%}
+  {%- set way = trend(change) -%}
+  <p class="statement">{{ lead }} <strong>{{ money(value, symbol) }}</strong>.
+    {% if way == "flat" -%}
+      That is what {{ paid }} cost you.
+    {%- else -%}
+      That is <strong class="{{ way }}">{{ money(change|abs, symbol) }}</strong>
+      {{ "more" if way == "gain" else "less" }} than {{ paid }} cost you
+      {%- if pct is not none -%}
+        , {{ "up" if way == "gain" else "down" }} <strong class="{{ way }}">{{ fmt_share(pct|abs) }}</strong>
+      {%- endif -%}.
+    {%- endif %}</p>
+{%- endmacro %}
+
+{#- Cost against value, drawn; `bar` comes from domain.bars. The drawing is for
+    the eyes, the sentence beside it for everyone else. -#}
+{% macro cost_bar(bar, cost, value, symbol) -%}
+  <span class="bar">
+    <svg class="bar-drawing" aria-hidden="true" focusable="false">
+      <g class="bar-grow">
+        <rect class="bar-ink" x="0" y="20%" width="{{ bar.ink }}" height="60%"/>
+        {%- if bar.gain %}<rect class="bar-gain" x="{{ bar.gain.x }}" y="20%" width="{{ bar.gain.width }}" height="60%"/>{% endif %}
+        {%- if bar.loss %}<rect class="bar-loss" x="{{ bar.loss.x }}" y="20%" width="{{ bar.loss.width }}" height="60%" fill="url(#hatch)"/>{% endif %}
+        <line class="bar-marker" x1="{{ bar.cost }}" x2="{{ bar.cost }}" y1="0" y2="100%"/>
+      </g>
+    </svg>
+    <span class="visually-hidden">cost {{ money(cost, symbol) }},
+      {% if value is none %}no price{% else %}worth {{ money(value, symbol) }}{% endif %}</span>
+  </span>
+{%- endmacro %}
+
+{#- What the parts of the bars below mean; only the parts some bar has are
+    named. -#}
+{% macro bar_key(bars, extra="") -%}
+  {%- set drawn = bars|select|list -%}
+  {%- if drawn %}
+  <p class="bar-key{% if extra %} {{ extra }}{% endif %}">
+    <span class="key-item"><svg class="key-swatch key-swatch-cost" aria-hidden="true" focusable="false"><rect class="bar-ink" x="0" y="20%" width="100%" height="60%"/><line class="bar-marker" x1="100%" x2="100%" y1="0" y2="100%"/></svg> What you put in</span>
+    {%- if drawn|selectattr("gain")|list %}
+    <span class="key-item"><svg class="key-swatch" aria-hidden="true" focusable="false"><rect class="bar-gain" x="0" y="20%" width="100%" height="60%"/></svg> Gain</span>
+    {%- endif %}
+    {%- if drawn|selectattr("loss")|list %}
+    <span class="key-item"><svg class="key-swatch" aria-hidden="true" focusable="false"><rect class="bar-loss" x="0" y="20%" width="100%" height="60%" fill="url(#hatch)"/></svg> Loss</span>
+    {%- endif %}
+  </p>
+  {%- endif %}
+{%- endmacro %}
+
+{#- Where a held position's price comes from, when that is worth saying. -#}
+{% macro price_tag(source, stale, split_adjusted=false, price_date=none) -%}
+  {%- if source is none %}<span class="tag">no price</span>
+  {%- elif source == "manual" %}<span class="tag">manual price</span>
+  {%- elif stale %}<span class="tag">price from {{ price_date.day }} {{ price_date.strftime("%b") }}</span>
+  {%- endif -%}
+  {%- if source is not none and split_adjusted %} <span class="tag">split-adjusted</span>{% endif -%}
+{%- endmacro %}
+
+{#- A transaction as a line of the ledger, in two parts: what was done, "Buy 100
+    Orchid Bank", and on the softer line under it, at what: "at S$ 41.20". -#}
+{% macro sentence(txn, name, symbol) -%}
+  {%- if txn.type == "Split" -%}
+    Split {{ name }}
+  {%- else -%}
+    {{ txn.type }} {{ fmt_units(txn.units) }} {{ name }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro terms(txn, symbol) -%}
+  {%- if txn.type == "Split" -%}
+    {{ plain(txn.split_new) }} for {{ plain(txn.split_old) }}
+  {%- else -%}
+    at {{ price(txn.price, symbol) }}{% if txn.type == "Div" %} each{% endif %}
+  {%- endif -%}
+{%- endmacro %}
+
+{#- The money of a transaction: paid out plain, received with "+". -#}
+{% macro txn_total(txn, total, symbol) -%}
+  {%- if total is not none %}{{ money(total, symbol, "" if txn.type == "Buy" else "+") }}{% endif -%}
+{%- endmacro %}
+
+{#- A sheet that has nothing on it yet. -#}
+{% macro empty_sheet(text, action="Add your first buy") %}
+  <div class="sheet">
+    <div class="part">
+      <p class="statement">{{ text }}</p>
+      <a class="btn btn-primary" href="/transactions/new">{{ action }}</a>
+    </div>
+  </div>
+{% endmacro %}
+
+{#- Navigation, shared by the top bar (desktop) and bottom bar (phone). The
+    phone's has "Add" in the middle; `menu` is which way "More" opens. -#}
+{% macro nav_items(menu, add_url=none) %}
+  {% set path = request.path %}
+  {#- Adding or changing a transaction is the "Add" place. #}
+  {% set adding = path.startswith("/transactions/") %}
+  {% for href, label, active in [
+      ("/", "Summary", path == "/"),
+      ("/holdings/SGD", "Holdings", path.startswith(("/holdings", "/instruments/"))),
+      (add_url, "Add", adding),
+      ("/transactions", "Transactions", path.startswith("/transactions") and not adding)] %}
+    {% if href %}
+      <li class="nav-item">
+        <a class="nav-link{% if label == 'Add' %} nav-add{% endif %}{% if active %} active{% endif %}" href="{{ href }}"
+           {% if label == "Add" %}aria-label="Add transaction"{% endif %}
+           {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+      </li>
+    {% endif %}
+  {% endfor %}
+  <li class="nav-item {{ menu }}">
+    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown"
+            data-bs-display="static" aria-expanded="false">More</button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="dropdown-item">Log out</button>
+        </form>
+      </li>
+    </ul>
+  </li>
+{% endmacro %}

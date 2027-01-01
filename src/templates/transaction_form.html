@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, price %}
+{% set title = "Edit transaction" if editing else "Add transaction" %}
+{% block title %}{{ title }} — Portfolio{% endblock %}
+
+{#- The first field, down the form, that a refused save is about. #}
+{% set first_invalid = ["type", "instrument_id", "new_name", "new_market", "new_category",
+    "date", "units", "price", "fees", "split_new", "split_old", "remarks"]
+    |select("in", errors)|first|default("") %}
+
+{% macro error(name) %}
+  {%- if errors[name] %}<div class="invalid-feedback d-block" id="{{ name }}-error" role="alert">{{ errors[name] }}</div>{% endif -%}
+{% endmacro %}
+
+{% macro focus(name) %}{% if first_invalid == name %} autofocus{% endif %}{% endmacro %}
+
+{% macro attrs(name) -%}
+  id="{{ name }}" name="{{ name }}" value="{{ form.get(name, '') }}"
+  {%- if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+  {{- focus(name) }}
+{%- endmacro %}
+
+{% macro invalid(name) %}{% if errors[name] %} is-invalid{% endif %}{% endmacro %}
+
+{#- One side of the two-line ledger entry: "Now 400 units at S$ 32.5789". -#}
+{% macro entry(when, key, figures, symbol) %}
+  <p class="preview-line">
+    <span class="preview-when">{{ when }}</span>
+    <span>
+      <span data-p="{{ key }}_units">{{ figures.units if figures else "–" }}</span>
+      <span data-p="{{ key }}_word">{% if figures %}{{ "unit" if figures.units == "1" else "units" }}{% endif %}</span>
+      <span data-p="{{ key }}_at" {% if not figures or figures.avg_cost == "–" %}hidden{% endif %}>at
+        <span class="amount"><span class="amount-value" data-p="{{ key }}_avg">
+          {%- if figures and figures.avg_cost != "–" %}{{ symbol }} {{ figures.avg_cost }}{% endif -%}
+        </span></span></span>
+    </span>
+  </p>
+{% endmacro %}
+
+{% block content %}
+  {% set chosen = form.get("instrument_id", "") %}
+  {% set cur %}<span class="cur">{% if symbol %}({{ symbol }}){% endif %}</span>{% endset %}
+
+  <a class="back-link" href="{{ url_for('transaction.index') }}">Back to transactions</a>
+
+  <form id="txn-form" class="txn-form sheet" method="post" novalidate
+        data-preview-url="{{ url_for('transaction.preview') }}"
+        data-search-url="{{ url_for('transaction.search') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="submission_id" value="{{ submission_id() }}">
+    {% if editing %}
+      <input type="hidden" name="txn_id" value="{{ editing.id }}">
+      <input type="hidden" name="version" value="{{ version }}">
+    {% endif %}
+
+    <div class="part note-head">
+      <h1>{{ title }}</h1>
+    </div>
+
+    <div class="note-columns">
+      <div class="part note-fields">
+        {% if errors.form %}
+          <div class="flash flash-error" role="alert" id="form-error">{{ errors.form }}</div>
+        {% endif %}
+
+        <fieldset>
+          <legend class="visually-hidden">Type</legend>
+          <div class="type-picker">
+            {% for kind in types %}
+              <input type="radio" class="btn-check" name="type" id="type-{{ kind }}" value="{{ kind }}"
+                     {% if form.get("type") == kind %}checked{% endif %}>
+              <label class="btn" for="type-{{ kind }}">{{ kind }}</label>
+            {% endfor %}
+          </div>
+          {{ error("type") }}
+        </fieldset>
+
+        {% if editing %}
+          <div>
+            <p class="form-label">Instrument</p>
+            <p class="fixed-field"><a class="name-link" href="{{ url_for('instrument.show', instrument_id=editing.instrument_id) }}">{{ editing.instrument_name }}</a>
+              <span class="soft">{{ labels.get(editing.market_code, editing.market_code) }}, in {{ symbol }}</span></p>
+            <input type="hidden" name="instrument_id" value="{{ editing.instrument_id }}">
+          </div>
+        {% else %}
+          <div>
+            <label class="form-label" for="instrument_id" id="instrument-label">Instrument</label>
+            <select class="form-select{{ invalid('instrument_id') }}" id="instrument_id" name="instrument_id"
+                    {% if errors.instrument_id %}aria-invalid="true" aria-describedby="instrument_id-error"{% endif %}{{ focus("instrument_id") }}>
+              <option value="">Choose…</option>
+              <option value="{{ new_value }}" {% if chosen == new_value %}selected{% endif %}>Add a new instrument</option>
+              {% for item in choices %}
+                {% set market_label = labels.get(item.market_code, item.market_code) %}
+                <option value="{{ item.id }}" data-name="{{ item.name }}" data-market="{{ market_label }}" data-symbol="{{ symbols[item.market_code] }}"
+                        {% if chosen == item.id|string %}selected{% endif %}>{{ item.name }} ({{ market_label }})</option>
+              {% endfor %}
+            </select>
+            <div class="typeahead" hidden>
+              <input type="text" class="form-control{{ invalid('instrument_id') }}" id="instrument-search"
+                     role="combobox" aria-autocomplete="list" aria-expanded="false"
+                     aria-controls="instrument-options" autocomplete="off" placeholder="Type a name"
+                     {% if errors.instrument_id %}aria-invalid="true" aria-describedby="instrument_id-error"{% endif %}>
+              <ul class="typeahead-list" id="instrument-options" role="listbox" aria-label="Instruments" hidden></ul>
+            </div>
+            {{ error("instrument_id") }}
+          </div>
+
+          <fieldset class="new-instrument">
+            <legend>New instrument</legend>
+            <div class="row g-2">
+              <div class="col-12">
+                <label class="form-label" for="new_name">Name</label>
+                <input type="text" class="form-control{{ invalid('new_name') }}" {{ attrs("new_name") }} autocomplete="off"
+                       maxlength="{{ max_name }}">
+                {{ error("new_name") }}
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="new_market">Market</label>
+                <select class="form-select{{ invalid('new_market') }}" id="new_market" name="new_market"{{ focus("new_market") }}>
+                  {% for m in markets %}
+                    <option value="{{ m.code }}" data-symbol="{{ m.symbol }}"
+                            {% if form.get("new_market") == m.code %}selected{% endif %}>{{ labels.get(m.code, m.code) }} ({{ m.symbol }})</option>
+                  {% endfor %}
+                </select>
+                {{ error("new_market") }}
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="new_category">Category</label>
+                <select class="form-select{{ invalid('new_category') }}" id="new_category" name="new_category"{{ focus("new_category") }}>
+                  {% for category in categories %}
+                    <option {% if form.get("new_category") == category %}selected{% endif %}>{{ category }}</option>
+                  {% endfor %}
+                </select>
+                {{ error("new_category") }}
+              </div>
+            </div>
+          </fieldset>
+        {% endif %}
+
+        <div>
+          <label class="form-label" for="date">Date</label>
+          <input type="date" class="form-control{{ invalid('date') }}" {{ attrs("date") }} max="{{ latest_date }}">
+          {{ error("date") }}
+        </div>
+
+        <div data-for="Buy Sell Div">
+          <label class="form-label" for="units">
+            <span data-for="Buy Sell">Units</span><span data-for="Div">Units held</span></label>
+          <div class="units-row">
+            <input type="text" class="form-control{{ invalid('units') }}" {{ attrs("units") }}
+                   inputmode="decimal" autocomplete="off">
+            <button type="button" class="btn btn-secondary" id="sell-all" data-for="Sell" hidden>Sell all</button>
+          </div>
+          {{ error("units") }}
+          <div class="invalid-feedback d-block" id="units-live" data-p="units_live" role="alert" hidden></div>
+          <div class="form-text" data-for="Sell Div" data-p="held_hint" aria-live="polite">
+            {%- if preview and preview.held is not none %}Held on this date: {{ preview.held }}{% endif -%}
+          </div>
+        </div>
+
+        <div class="row g-2">
+          <div class="col" data-for="Buy Sell Div">
+            <label class="form-label" for="price">
+              <span data-for="Buy Sell">Price</span><span data-for="Div">Payout per unit</span>
+              {{ cur }}</label>
+            <input type="text" class="form-control amount-input{{ invalid('price') }}" {{ attrs("price") }}
+                   inputmode="decimal" autocomplete="off">
+            {{ error("price") }}
+          </div>
+          <div class="col-6" data-for="Buy Sell">
+            <label class="form-label" for="fees">Fees {{ cur }}</label>
+            <input type="text" class="form-control amount-input{{ invalid('fees') }}" {{ attrs("fees") }}
+                   inputmode="decimal" autocomplete="off" placeholder="0">
+            {{ error("fees") }}
+          </div>
+        </div>
+
+        <fieldset data-for="Split">
+          <legend>Split ratio</legend>
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label" for="split_new">New units</label>
+              <input type="text" class="form-control{{ invalid('split_new') }}" {{ attrs("split_new") }}
+                     inputmode="decimal" autocomplete="off">
+              {{ error("split_new") }}
+            </div>
+            <div class="col-6">
+              <label class="form-label" for="split_old">For every (old units)</label>
+              <input type="text" class="form-control{{ invalid('split_old') }}" {{ attrs("split_old") }}
+                     inputmode="decimal" autocomplete="off">
+              {{ error("split_old") }}
+            </div>
+          </div>
+          <div class="form-text">A 4-for-1 split is 4 and 1. A 1-for-3 consolidation is 1 and 3.</div>
+        </fieldset>
+
+        <div>
+          <label class="form-label" for="remarks">Note <span class="soft">(optional)</span></label>
+          <input type="text" class="form-control{{ invalid('remarks') }}" {{ attrs("remarks") }} maxlength="{{ max_remarks }}">
+          {{ error("remarks") }}
+        </div>
+      </div>
+
+      <div class="form-column">
+        <div class="form-side">
+          {% set p = preview or {} %}
+          {% set before = p.before %}
+          {% set after = p.after %}
+          <section class="preview" id="preview" aria-labelledby="preview-title" aria-live="polite"
+                   {% if not preview %}hidden{% endif %}>
+            <h2 class="preview-title" id="preview-title">Effect on your position</h2>
+            <p class="soft preview-hint" data-p="hint" {% if before %}hidden{% endif %}>Fill in the form to see it here, before saving.</p>
+            {#- For the script: what a save refused is said beside its field or
+                at the top of the form, and not again here. #}
+            <p class="preview-error" data-p="error" hidden></p>
+            <div class="preview-entry" data-p="lines" {% if not before %}hidden{% endif %}>
+              {{ entry("Now", "before", before, p.symbol) }}
+              {{ entry("After", "after", after, p.symbol) }}
+            </div>
+            <p class="preview-money" data-p="total_row" {% if not p.total %}hidden{% endif %}>
+              <span data-p="total_label">{{ p.total_label }}</span>
+              <span class="amount"><span class="amount-value" data-p="total">{{ p.total or "" }}</span></span>
+            </p>
+            <p class="preview-money" data-p="realised_row" {% if not p.realised %}hidden{% endif %}>
+              <span>Realised gain</span>
+              <span class="figure-change preview-way {{ p.realised_trend or '' }}" data-p="realised_way">
+                <span class="amount"><span class="amount-value" data-p="realised">{{ p.realised or "" }}</span></span></span>
+            </p>
+          </section>
+          {#- Which words show follows the type chosen, with or without script. #}
+          <button type="submit" class="btn btn-primary btn-save">
+            <span data-for="Buy">Save buy</span>
+            <span data-for="Sell">Save sale</span>
+            <span data-for="Div">Save dividend</span>
+            <span data-for="Split">Save split</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  {% if delete %}
+    <div class="sheet sheet-note">
+      <details class="disclosure disclosure-top">
+        <summary>Delete this {{ noun }}</summary>
+        <div class="disclosure-body">
+          {% if delete.error %}
+            <p class="preview-error">{{ delete.error }}</p>
+          {% else %}
+            <p>If you delete it:</p>
+            <table class="preview-table">
+              <thead><tr><td></td><th scope="col">Now</th><th scope="col">After</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Units</th>
+                  <td>{{ fmt_units(delete.before.units) }}</td><td>{{ fmt_units(delete.after.units) }}</td></tr>
+                <tr><th scope="row">Average cost</th>
+                  <td>{{ price(delete.before.avg_cost, symbol) }}</td><td>{{ price(delete.after.avg_cost, symbol) }}</td></tr>
+                <tr><th scope="row">Realised gain</th>
+                  <td>{{ money(delete.before.realised, symbol) }}</td><td>{{ money(delete.after.realised, symbol) }}</td></tr>
+                <tr><th scope="row">Dividends</th>
+                  <td>{{ money(delete.before.dividends, symbol) }}</td><td>{{ money(delete.after.dividends, symbol) }}</td></tr>
+              </tbody>
+            </table>
+            <form method="post" action="{{ url_for('transaction.delete', txn_id=editing.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="submission_id" value="{{ submission_id() }}">
+              <input type="hidden" name="version" value="{{ version }}">
+              <button type="submit" class="btn btn-danger">Delete {{ noun }}</button>
+            </form>
+          {% endif %}
+        </div>
+      </details>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/txn_form.js') }}"></script>
+{% endblock %}

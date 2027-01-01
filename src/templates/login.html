@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Log in — Portfolio{% endblock %}
+{% block content %}
+  <div class="sheet sheet-small">
+    <div class="part">
+      <h1 class="wordmark">Portfolio</h1>
+      {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+      <form class="stack" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+          <label class="form-label" for="username">Username</label>
+          <input class="form-control" id="username" name="username" value="{{ username|default('') }}"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div>
+          <label class="form-label" for="password">Password</label>
+          <input class="form-control" type="password" id="password" name="password"
+                 autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Log in</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

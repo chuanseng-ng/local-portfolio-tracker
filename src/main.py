@@ -1,0 +1,147 @@
+"""Application factory and waitress entry point."""
+
+from __future__ import annotations
+
+import mimetypes
+import os
+import sys
+from contextlib import closing
+from datetime import date, timedelta
+
+from flask import Flask, render_template
+from flask.typing import ResponseReturnValue
+from flask_wtf import CSRFProtect
+from flask_wtf.csrf import CSRFError
+from waitress import serve
+from werkzeug.exceptions import Forbidden, NotFound
+
+from demo.seed import seed
+from routes import (
+    auth_routes,
+    health_routes,
+    holdings_routes,
+    instrument_routes,
+    summary_routes,
+    transaction_routes,
+)
+from routes.portfolio import plain
+from setup import clock
+from setup.auth import LoginLimiter, make_local_only_guard, require_login
+from setup.config import Config, ConfigError
+from setup.db import DB_FILENAME, close_db, connect, migrate
+from setup.money import (
+    fmt_money,
+    fmt_pct,
+    fmt_price,
+    fmt_share,
+    fmt_units,
+    shown_gain,
+    trend,
+)
+from setup.security_headers import init_security_headers
+
+# Not in every system's table, and the manifest is served as a plain file.
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+
+
+def _fmt_date(day: date) -> str:
+    """For example "2 Jan 2024"."""
+    return f"{day.day} {day:%b %Y}"
+
+
+def _csrf_failed(_error: CSRFError) -> ResponseReturnValue:
+    # The session is left alone: a stale form must not log anyone out.
+    return render_template("csrf_error.html"), 400
+
+
+def _not_found(_error: NotFound) -> ResponseReturnValue:
+    return render_template("not_found.html"), 404
+
+
+def _forbidden(error: Forbidden) -> ResponseReturnValue:
+    return render_template("forbidden.html", reason=error.description), 403
+
+
+def _prepare_database(config: Config) -> None:
+    config.data_dir.mkdir(parents=True, exist_ok=True)
+    with closing(connect(config.data_dir / DB_FILENAME)) as conn:
+        migrate(conn)
+        if config.demo:
+            # Only fills a database that has no instruments.
+            seed(conn, today=clock.today(config))
+
+
+def create_app(config: Config) -> Flask:
+    _prepare_database(config)
+    app = Flask(__name__)
+    app.secret_key = config.secret_key
+    app.config.update(
+        # Browsers share cookies across ports of one host, so the default name
+        # "session" would clash with other apps on the same NAS.
+        SESSION_COOKIE_NAME="portfolio_session",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=config.secure_cookies,
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+        MAX_CONTENT_LENGTH=1024 * 1024,
+        # A token lasts as long as its session, so a form left open still works.
+        WTF_CSRF_TIME_LIMIT=None,
+    )
+    app.extensions["portfolio_config"] = config
+    app.extensions["login_limiter"] = LoginLimiter()
+
+    app.teardown_appcontext(close_db)
+    init_security_headers(app)
+    # Order matters: refuse remote clients before anything else looks at them.
+    app.before_request(make_local_only_guard(config.allow_remote))
+    CSRFProtect(app)
+    app.register_error_handler(CSRFError, _csrf_failed)
+    app.register_error_handler(NotFound, _not_found)
+    app.register_error_handler(Forbidden, _forbidden)
+    app.before_request(require_login)
+
+    for helper in (
+        fmt_money,
+        fmt_pct,
+        fmt_price,
+        fmt_share,
+        fmt_units,
+        shown_gain,
+        trend,
+    ):
+        app.add_template_global(helper)
+    app.add_template_global(_fmt_date, "fmt_date")
+    app.add_template_global(plain)
+
+    for module in (
+        auth_routes,
+        health_routes,
+        summary_routes,
+        holdings_routes,
+        instrument_routes,
+        transaction_routes,
+    ):
+        app.register_blueprint(module.bp)
+    return app
+
+
+def _config() -> Config:
+    try:
+        return Config.from_env(os.environ)
+    except ConfigError as error:
+        sys.exit(f"Configuration error: {error}")
+
+
+def app_from_env() -> Flask:
+    """The app, for a server that is given the address: the image's waitress."""
+    return create_app(_config())
+
+
+def main() -> None:
+    config = _config()
+    host = "0.0.0.0" if config.allow_remote else "127.0.0.1"  # noqa: S104
+    serve(create_app(config), host=host, port=config.port)
+
+
+if __name__ == "__main__":
+    main()

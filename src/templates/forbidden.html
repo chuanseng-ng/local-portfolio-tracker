@@ -1,0 +1,21 @@
+{#- On its own: a refused visitor gets no session, token or navigation. -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Not allowed — Portfolio</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  <main class="page">
+    <div class="sheet sheet-small">
+      <div class="part">
+        <h1>This computer cannot connect</h1>
+        <p>{{ reason }}</p>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

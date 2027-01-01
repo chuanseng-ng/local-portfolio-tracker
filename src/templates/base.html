@@ -1,0 +1,93 @@
+{% from "_macros.html" import nav_items with context %}
+{%- set signed_in = session.get("user") -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Portfolio{% endblock %}</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/icon-32.png') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/icon.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='site.webmanifest') }}">
+  <meta name="theme-color" content="#EEF3EC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14201B" media="(prefers-color-scheme: dark)">
+  {#- Not deferred: sets the theme before the first paint. #}
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/hide_amounts.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body{% if signed_in %} class="signed-in"{% endif %}>
+  <a class="skip-link" href="#main">Skip to content</a>
+  {%- set add_url %}{% block add_url %}/transactions/new{% endblock %}{% endset %}
+  <header class="masthead">
+    <div class="page masthead-row">
+      {% if signed_in %}
+        <a class="brand" href="/">Portfolio</a>
+        <nav aria-label="Main" class="top-nav d-none d-md-block">
+          <ul class="nav app-nav">{{ nav_items("dropdown") }}</ul>
+        </nav>
+      {% endif %}
+      <div class="masthead-tools">
+        {% if signed_in %}
+          <button type="button" id="hide-amounts-toggle" class="btn btn-quiet"
+                  aria-pressed="false">Hide</button>
+        {% endif %}
+        <button type="button" id="theme-toggle" class="btn btn-quiet"
+                aria-label="Dark theme" aria-pressed="false">
+          <svg class="moon" aria-hidden="true" focusable="false" viewBox="0 0 16 16">
+            <path d="M6.5 1.5a6.5 6.5 0 1 0 8 8 5.5 5.5 0 0 1-8-8Z"/>
+          </svg>
+        </button>
+        {% if signed_in %}
+          {#- Where the header is short of room only "Add" shows; the name stays. #}
+          <a id="add-transaction" class="btn btn-primary d-none d-md-inline-flex"
+             href="{{ add_url }}" aria-label="Add transaction"><span>Add<span class="add-rest"> transaction</span></span></a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  {% if signed_in %}
+    {#- What a losing bar is filled with; drawn once for the whole page. #}
+    <svg class="svg-defs" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="hatch" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(45)">
+          <line class="hatch-line" x1="1" y1="0" x2="1" y2="4"/>
+        </pattern>
+      </defs>
+    </svg>
+  {% endif %}
+
+  <main id="main" class="page" tabindex="-1">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      {% if category == "error" %}
+        <div class="flash flash-error" role="alert">{{ message }}</div>
+      {% else %}
+        <div class="flash" role="status">
+          <span>{{ message }}</span>
+          {% if category == "undo" and session.get("undo") %}
+            <form method="post" action="{{ url_for('transaction.undo') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="token" value="{{ session['undo'] }}">
+              <button type="submit" class="btn btn-secondary">Undo</button>
+            </form>
+          {% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if signed_in %}
+    <nav aria-label="Main" class="bottom-nav d-md-none">
+      <ul class="nav app-nav">{{ nav_items("dropup", add_url) }}</ul>
+    </nav>
+  {% endif %}
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

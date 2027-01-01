@@ -1,0 +1,71 @@
+# Portfolio tracker
+
+A self-hosted web app for keeping track of an investment portfolio: what you
+hold, what it cost, what it is worth and what it has paid. One user, one SQLite
+file, no account with anyone and nothing loaded from other sites. It is made to
+run on a home NAS and be used from a phone or a computer.
+
+Screenshots are not included.
+
+## Quick start with demo data
+
+You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
+
+```sh
+export PORTFOLIO_SECRET_KEY="$(openssl rand -hex 32)"
+export PORTFOLIO_ADMIN_USERNAME=admin
+export PORTFOLIO_ADMIN_PASSWORD_HASH="$(cd src && uv run python -m setup.config)"
+make demo
+```
+
+The third line asks for a password twice. Then open <http://127.0.0.1:7171> and
+log in. Everything shown is invented; it is kept in `data/demo`, apart from any
+data of your own. For your own records, use `make run` (data in `data/`).
+
+## Documentation
+
+- [Deployment](docs/deployment.md): Docker, Synology, Tailscale
+- [Configuration](docs/configuration.md): every setting
+- [Security notes](docs/security-notes.md)
+- [Design](docs/superpowers/specs/2027-01-01-portfolio-tracker-web-app-design.md)
+  of the whole app, including what is not built yet
+
+## Status
+
+**Exists now**
+
+- Login with lockout, CSRF protection and a strict content policy
+- Summary, holdings by market, and a page for each instrument
+- Transactions (Buy, Sell, Div, Split): list and filters, add, edit, delete,
+  undo of the latest change, and the effect shown before saving
+- Average cost, realised and unrealised gain, dividends
+- Prices and exchange rates read from the database; a manual price per
+  instrument
+- Light and dark theme, hiding of amounts, phone layout
+- Demo data, Docker image
+
+**Planned, not built**
+
+- Importer for the existing spreadsheet, with reconciliation
+- Cash ledger
+- Other assets
+- History
+- Yearly view
+- Export
+- Price feed and daily job. Until then prices do not update by themselves, and
+  there is no way to enter an exchange rate: with your own data, foreign
+  holdings are left out of the S$ totals (the summary says so). Demo data comes
+  with invented rates
+- Automatic backups
+
+## Development
+
+```sh
+uv sync --extra dev
+make test
+make lint
+```
+
+The browser tests need Chromium for Playwright
+(`uv run playwright install --with-deps chromium`), or set
+`PLAYWRIGHT_CHROMIUM_PATH` to one you have.

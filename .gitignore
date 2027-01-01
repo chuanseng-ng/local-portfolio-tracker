@@ -1,0 +1,17 @@
+# Real financial data and secrets never go into the repository.
+data/
+*.db
+*.db-wal
+*.db-shm
+.env*
+!.env.example
+*.xlsx
+*.csv
+
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+test-results/
