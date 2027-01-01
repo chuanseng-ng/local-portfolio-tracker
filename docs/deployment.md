@@ -134,12 +134,21 @@ A ticker quoted in another currency than its market's can be accepted when you
 add it. Its prices are then converted at the latest exchange rate, and the
 holding says so. With no rate from the last 7 days, no price is stored.
 
+Changing or removing an instrument's ticker removes the prices the feed gave for
+it, so it shows "no price" until the new ticker supplies one. Manual prices stay.
+
 ## The daily job and backups
 
 Each day at `PORTFOLIO_DAILY_JOB_TIME` (default `00:05`) the app fetches prices,
-records the day's totals and backs up the database. If it was not running then,
-it does so when it next starts that day; days it was off stay missing. With the
-feed off it still records and backs up.
+records the day's totals and backs up the database. A day counts as done once
+its totals are recorded: if the app was off, or stopped part-way, it finishes the
+day when it next starts that day, without fetching a second time. Days it was off
+stay missing. With the feed off it still records and backs up. The job follows
+the clock as it is, so putting the clock right does not stall it.
+
+If a market you hold has no exchange rate at all, the day's totals are not
+recorded, since they would leave that market out. The summary says so until a
+later day is recorded; the backup is still made.
 
 Backups are `backups/portfolio-YYYY-MM-DD.sqlite3` inside the data folder, e.g.
 `/volume1/docker/portfolio/data/backups/`. The newest 30 are kept; files with

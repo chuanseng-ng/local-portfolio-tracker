@@ -80,7 +80,9 @@
         {% if check.differs %}
           <p class="warning">This ticker trades in {{ quote.currency }}, but {{ check.market_label }} holdings are in {{ check.currency }}.
             Prices will be converted at the latest exchange rate.</p>
-          {% if check.missing %}
+          {% if check.rate_is_old %}
+            <p class="warning">The stored {{ check.missing }} exchange rate is more than 7 days old; the next refresh will fetch a new one.</p>
+          {% elif check.missing %}
             <p class="warning">No {{ check.missing }} exchange rate is stored yet; the first refresh will fetch one.</p>
           {% endif %}
           <div>
@@ -94,9 +96,13 @@
           </div>
         {% endif %}
         <input type="hidden" name="confirmed_ticker" value="{{ check.ticker }}">
+        <input type="hidden" name="shown_currency" value="{{ quote.currency }}">
+        <input type="hidden" name="shown_market" value="{{ check.market_code }}">
         <button type="submit" class="btn btn-primary">Save with this ticker</button>
       {% else %}
-        <p class="warning" id="ticker-check-found">This ticker could not be checked because the price feed could not be reached.</p>
+        <p class="warning" id="ticker-check-found">
+          {%- if check.unusable %}The price feed returned no usable price for {{ check.ticker }}, so this ticker could not be checked.
+          {%- else %}This ticker could not be checked because the price feed could not be reached.{% endif %}</p>
         <button type="submit" class="btn btn-primary" name="unchecked_ticker" value="{{ check.ticker }}">Save without checking</button>
       {% endif %}
     </div>

@@ -175,13 +175,13 @@ def test_a_run_is_not_repeated_on_the_day_it_happened(
         assert missed(conn, config, NOW + dt.timedelta(days=1, hours=1))
 
 
-def test_a_daily_fetch_counts_even_without_its_row(
+def test_a_daily_fetch_does_not_count_without_its_row(
     connected: Callable[[], sqlite3.Connection], config: Config
 ) -> None:
     run_daily(connected, FEED, config, NOW)
     with closing(connected()) as conn:
         conn.execute("DELETE FROM snapshots")
-        assert not missed(conn, config, NOW + dt.timedelta(hours=1))
+        assert missed(conn, config, NOW + dt.timedelta(hours=1))
 
 
 def test_the_thread_catches_up_and_then_waits_for_the_time(

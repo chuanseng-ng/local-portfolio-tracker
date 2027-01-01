@@ -42,7 +42,8 @@ data of your own. For your own records, use `make run` (data in `data/`).
 - Adding and editing instruments, with a check of the ticker
 - Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
   demand; a manual price per instrument
-- A daily record of the totals, and daily backups
+- A daily record of the totals (skipped, and said so, while a market has no
+  exchange rate), and daily backups
 - Light and dark theme, hiding of amounts, phone layout
 - Demo data, Docker image
 

@@ -318,7 +318,8 @@ def test_three_failures_at_the_start_end_the_run(conn: sqlite3.Connection) -> No
     add(conn, "Zed", "ZED", "USD")
     feed = Broken({})
     result = refresh_prices(conn, feed, TODAY, "manual")
-    assert feed.calls == ["N0", "N1", "N2"]
+    # Rates are asked for first, and count among the three.
+    assert feed.calls == ["USDSGD=X", "N0", "N1"]
     assert result.unavailable
     assert result.failed == (*(f"Name {n}" for n in range(5)), "Zed")
     assert result.rates_failed == ("USD-SGD",)

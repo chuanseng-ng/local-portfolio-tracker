@@ -54,13 +54,13 @@ def finish_run(
     )
 
 
-def last_started(conn: sqlite3.Connection, kind: Kind) -> dt.datetime | None:
-    """When the latest run of a kind began, finished or not."""
+def latest_run(conn: sqlite3.Connection, kind: Kind) -> tuple[int, int] | None:
+    """The id of the latest run of a kind, and how many prices it stored."""
     row = conn.execute(
-        "SELECT started_at FROM feed_runs WHERE kind = ? ORDER BY id DESC LIMIT 1",
+        "SELECT id, updated FROM feed_runs WHERE kind = ? ORDER BY id DESC LIMIT 1",
         (kind,),
     ).fetchone()
-    return dt.datetime.fromisoformat(row["started_at"]) if row else None
+    return (row["id"], row["updated"]) if row else None
 
 
 def last_finished(

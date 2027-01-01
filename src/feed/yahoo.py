@@ -13,6 +13,7 @@ import queue
 import re
 import threading
 import time
+import unicodedata
 from collections.abc import Callable
 from decimal import Decimal
 from http.client import HTTPException
@@ -36,6 +37,8 @@ _CHUNK_BYTES = 65_536
 # A price outside these powers of ten, or with more digits, is a fault.
 _EXPONENTS = range(-10, 13)
 _MAX_DIGITS = 20
+# As long as an instrument's name may be.
+_MAX_NAME = 200
 # How far from today a quote may be dated. A day ahead allows for exchanges east
 # of the owner; a month back is longer than any market stays shut.
 _AHEAD = dt.timedelta(days=1)
@@ -167,8 +170,15 @@ def _quote(symbol: str, meta: dict[str, Any]) -> Quote:
     zone = ZoneInfo(meta["exchangeTimezoneName"])
     date = dt.datetime.fromtimestamp(at, zone).date()
     names = (meta.get("longName"), meta.get("shortName"))
-    name = next((n.strip() for n in names if isinstance(n, str) and n.strip()), symbol)
+    cleaned = (_clean_name(n) for n in names if isinstance(n, str))
+    name = next((n for n in cleaned if n), symbol)
     return Quote(symbol, name, currency, price, date)
+
+
+def _clean_name(name: str) -> str:
+    """One line without control characters, and no longer than a name may be."""
+    spaced = "".join(" " if unicodedata.category(c) == "Cc" else c for c in name)
+    return " ".join(spaced.split())[:_MAX_NAME].rstrip()
 
 
 def _price(found: object) -> Decimal:

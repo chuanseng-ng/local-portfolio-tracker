@@ -141,9 +141,10 @@ def _run(
         )
     }
     in_use = {currencies[code] for code in instruments.markets_in_use(conn)}
-    first = [rate_pair(c) for c in sorted(converting - {BASE_CURRENCY})]
-    last = [rate_pair(c) for c in sorted(in_use - converting - {BASE_CURRENCY})]
-    if not listed and not last:
+    # Those prices are converted with, before the ones only totals use.
+    pairs = [rate_pair(c) for c in sorted(converting - {BASE_CURRENCY})]
+    pairs += [rate_pair(c) for c in sorted(in_use - converting - {BASE_CURRENCY})]
+    if not listed and not pairs:
         return RefreshResult(0, (), 0, (), False)
     run_id = feed_state.start_run(conn, kind, clock.utc_now())
     conn.commit()
@@ -163,8 +164,8 @@ def _run(
             rates_failed.append(pair)
 
     try:
-        # Before the prices that are converted with them.
-        for pair in first:
+        # Before the prices: a run cut short must not go without them.
+        for pair in pairs:
             fetch_rate(pair)
 
         for instrument in listed:
@@ -180,6 +181,7 @@ def _run(
                     if quote.currency == market
                     else convert(conn, quote.price, quote.currency, market, today)
                 )
+            stored = False
             if quote is None or price is None:
                 feed_state.mark_failed(conn, instrument.id, ticker, today)
                 failed.append(instrument.name)
@@ -188,11 +190,9 @@ def _run(
                 older += 1
             elif feed_state.mark_fetched(conn, instrument.id, ticker, quote.currency):
                 prices.set_feed_price(conn, instrument.id, quote.date, price)
-                updated += 1
+                stored = True
             conn.commit()
-
-        for pair in last:
-            fetch_rate(pair)
+            updated += stored  # counted once it is committed
     finally:
         # Whatever happened, the run is over. What was being written is not kept.
         conn.rollback()
@@ -200,7 +200,7 @@ def _run(
         conn.commit()
     return RefreshResult(
         updated,
-        tuple(failed),
+        tuple(sorted(failed, key=str.lower)),
         rates_updated,
         tuple(rates_failed),
         feed.unreachable,

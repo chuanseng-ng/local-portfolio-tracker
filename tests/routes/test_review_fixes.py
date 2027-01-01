@@ -9,6 +9,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from tests.conftest import today
 from tests.routes.conftest import Portfolio, sent
+from tests.routes.test_instrument_form import confirmed
 from tests.routes.test_summary_routes import statement, visible_text
 
 from feed.base import Quote
@@ -196,7 +197,7 @@ def test_instrument_details_are_capped(
     )
     data = DETAILS | sent() | {field: "x" * limit}
     if field == "ticker":
-        data["confirmed_ticker"] = symbol
+        data |= confirmed(symbol)
     assert auth_client.post(url, data=data).status_code == 302
     assert f'maxlength="{limit}"' in auth_client.get(url).text
 

@@ -55,8 +55,12 @@
 
     {% set old_rates = rates|selectattr("old")|list %}
     {% set missing = rows|rejectattr("bucket")|list %}
-    {% if stale_count or old_count or unpriced or old_rates or missing %}
+    {% if stale_count or old_count or unpriced or old_rates or missing or skipped %}
       <div class="part warnings">
+        {% if skipped %}
+          {% set whose = "Today's history snapshot" if skipped.day == today else "The history snapshot for " ~ fmt_date(skipped.day) %}
+          <p>{{ whose }} was skipped: no exchange rate for {{ skipped.currencies|join(", ") }}.</p>
+        {% endif %}
         {% if stale_count == 1 %}
           <p>1 price is stale since {{ fmt_date(stale_since) }}.</p>
         {% elif stale_count %}

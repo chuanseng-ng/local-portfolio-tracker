@@ -11,6 +11,7 @@ from tests.routes.test_instrument_form import (
     DIFFERS,
     NEW,
     add,
+    confirmed,
     only,
     quoted,
     stored_prices,
@@ -54,7 +55,7 @@ def test_saving_with_a_rate_stores_the_converted_price(
 ) -> None:
     portfolio.rate("USD-SGD", "1.3")
     use_feed(app, quoted(currency="USD"))
-    add(auth_client, confirmed_ticker="ORC.SI", use_anyway="1")
+    add(auth_client, **confirmed(currency="USD"), use_anyway="1")
     saved = only(portfolio)
     assert (saved.ticker_checked, saved.ticker_currency) == (True, "USD")
     assert stored_prices(portfolio, saved.id) == [(today().isoformat(), "53.56000000")]
@@ -64,7 +65,7 @@ def test_the_first_refresh_converts_and_the_value_follows(
     app: Flask, auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     use_feed(app, quoted(currency="USD", price="41.23"), USD_SGD)
-    add(auth_client, confirmed_ticker="ORC.SI", use_anyway="1")
+    add(auth_client, **confirmed(currency="USD"), use_anyway="1")
     saved = only(portfolio)
     assert stored_prices(portfolio, saved.id) == []
     portfolio.txn(saved.id, "Buy", "7", "40")
@@ -83,7 +84,7 @@ def test_a_manual_price_is_not_called_converted(
 ) -> None:
     portfolio.rate("USD-SGD", "1.3")
     use_feed(app, quoted(currency="USD"))
-    add(auth_client, confirmed_ticker="ORC.SI", use_anyway="1")
+    add(auth_client, **confirmed(currency="USD"), use_anyway="1")
     saved = only(portfolio)
     portfolio.txn(saved.id, "Buy", "10", "40")
     data = NEW | sent() | {"manual_price": "13"}
@@ -97,7 +98,7 @@ def test_an_ordinary_ticker_says_nothing_of_converting(
     app: Flask, auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     use_feed(app, quoted())
-    add(auth_client, confirmed_ticker="ORC.SI")
+    add(auth_client, **confirmed())
     saved = only(portfolio)
     page = auth_client.get(f"/instruments/{saved.id}").text
     assert "converted" not in page

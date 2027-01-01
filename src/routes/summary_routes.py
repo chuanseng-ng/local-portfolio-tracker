@@ -10,17 +10,11 @@ from flask import Blueprint, render_template
 from flask.typing import ResponseReturnValue
 
 from domain.bars import Bar, layout
+from domain.holdings import OLD_AFTER, load_market, rate_to_base
 from domain.summary import Bucket, bucket_for_market, totals
-from repository import markets
+from repository import markets, snapshots
 from repository.markets import Market
-from routes.portfolio import (
-    MARKET_LABELS,
-    OLD_AFTER,
-    load_market,
-    rate_to_base,
-    refresh_panel,
-    today,
-)
+from routes.portfolio import MARKET_LABELS, refresh_panel, today
 from setup.auth import login_required
 from setup.db import get_db
 
@@ -130,5 +124,7 @@ def summary() -> ResponseReturnValue:
         old_count=len(old_dates),
         old_since=min(old_dates, default=None),
         refresh=refresh_panel(conn),
+        skipped=snapshots.latest_skip(conn),
+        today=day_now,
         anything_priced=any(row.priced for row in rows if row.bucket),
     )

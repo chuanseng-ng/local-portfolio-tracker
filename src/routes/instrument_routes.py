@@ -18,6 +18,7 @@ from flask import (
 )
 from flask.typing import ResponseReturnValue
 
+from domain.holdings import load_holding
 from feed.base import Feed
 from repository import instruments, markets, transactions
 from repository.instruments import Instrument
@@ -35,7 +36,6 @@ from routes.portfolio import (
     MARKET_LABELS,
     SUBMISSION_ID,
     UNSENDABLE,
-    load_holding,
     today,
     trade_total,
 )

@@ -14,6 +14,9 @@
       <h1>{{ instrument.name }}</h1>
       <p class="aside">{{ [instrument.ticker, instrument.category, instrument.sector]|select|join(", ") }}.
         All amounts in {{ symbol }}.</p>
+      {% if instrument.ticker and not instrument.ticker_checked %}
+        <p class="warning">This ticker has not been checked yet. Save details to check it.</p>
+      {% endif %}
     </div>
 
     <div class="sheet-columns">

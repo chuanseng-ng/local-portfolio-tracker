@@ -55,6 +55,15 @@ def use_feed(app: Flask, *found: Quote, unavailable: bool = False) -> FakeFeed:
     return feed
 
 
+def confirmed(ticker: str = "ORC.SI", currency: str = "SGD") -> dict[str, str]:
+    """What the panel's button sends: the ticker, and what the panel showed."""
+    return {
+        "confirmed_ticker": ticker,
+        "shown_currency": currency,
+        "shown_market": "SGD",
+    }
+
+
 def add(client: FlaskClient, **changes: str) -> str:
     response = client.post(
         "/instruments/new", data=NEW | sent() | changes, follow_redirects=True
@@ -119,7 +128,7 @@ def test_confirming_saves_and_writes_the_price(
 ) -> None:
     friday = today() - dt.timedelta(days=2)
     use_feed(app, quoted(day=friday))
-    page = add(auth_client, confirmed_ticker="ORC.SI")
+    page = add(auth_client, **confirmed())
     assert flashes(page) == ["Instrument added."]
     saved = only(portfolio)
     assert (saved.name, saved.market_code, saved.category) == (
@@ -173,8 +182,9 @@ def test_another_currency_must_be_acknowledged(
     assert "ORC.SI: Orchid Bank, USD, last US$ 41.20." in text_of(page)
     assert re.search(r'<input type="checkbox"[^>]*name="use_anyway"[^>]*required', page)
     assert "Use it anyway" in page
-    refused = add(auth_client, confirmed_ticker="ORC.SI")
+    refused = add(auth_client, **confirmed(currency="USD"))
     assert DIFFERS in text_of(refused)
+    assert 'id="use-anyway-error"' in refused
     assert every(portfolio) == []
 
 
@@ -184,7 +194,7 @@ def test_an_old_price_stays_until_there_is_a_rate_to_convert_with(
     held = portfolio.instrument("Orchid Bank", price="12")
     portfolio.txn(held, "Buy", "10", "10")
     use_feed(app, quoted(currency="USD"))
-    data = NEW | sent() | {"confirmed_ticker": "ORC.SI", "use_anyway": "1"}
+    data = NEW | sent() | confirmed(currency="USD") | {"use_anyway": "1"}
     assert auth_client.post(f"/instruments/{held}", data=data).status_code == 302
     page = auth_client.get("/holdings/SGD").text
     assert "S$ 120.00" in page
@@ -200,7 +210,7 @@ def test_confirming_a_new_ticker_drops_later_prices_of_the_old_one(
     held = portfolio.instrument("Orchid Bank", price="999")
     friday = today() - dt.timedelta(days=2)
     use_feed(app, quoted(day=friday))
-    data = NEW | sent() | {"confirmed_ticker": "ORC.SI"}
+    data = NEW | sent() | confirmed()
     assert auth_client.post(f"/instruments/{held}", data=data).status_code == 302
     assert stored_prices(portfolio, held) == [(friday.isoformat(), "41.2")]
 
@@ -252,7 +262,8 @@ def test_an_unchanged_ticker_is_not_looked_up(
 ) -> None:
     held = portfolio.instrument("Orchid Bank")
     portfolio.conn.execute(
-        "UPDATE instruments SET ticker = 'orc.si' WHERE id = ?", (held,)
+        "UPDATE instruments SET ticker = 'orc.si', ticker_checked = 1 WHERE id = ?",
+        (held,),
     )
     portfolio.conn.commit()
     feed = use_feed(app)
@@ -274,7 +285,7 @@ def test_editing_a_ticker_goes_through_the_same_steps(
     assert "ORC.SI: Orchid Bank, SGD, last S$ 41.20." in text_of(shown.text)
     assert re.search(r'<details class="disclosure"\s+open', shown.text)
     assert only(portfolio).ticker is None
-    saved = auth_client.post(url, data=NEW | sent() | {"confirmed_ticker": "ORC.SI"})
+    saved = auth_client.post(url, data=NEW | sent() | confirmed())
     assert saved.headers["Location"] == url
     assert only(portfolio).ticker_checked
     assert prices.latest_feed_price(portfolio.conn, held) == (Decimal("41.2"), today())
@@ -326,7 +337,7 @@ def test_sending_the_form_twice_makes_one_instrument(
     app: Flask, auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     use_feed(app, quoted())
-    data = NEW | sent() | {"confirmed_ticker": "ORC.SI"}
+    data = NEW | sent() | confirmed()
     first = auth_client.post("/instruments/new", data=data)
     again = auth_client.post("/instruments/new", data=data, follow_redirects=True)
     assert first.status_code == 302

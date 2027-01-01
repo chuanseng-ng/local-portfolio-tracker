@@ -7,6 +7,8 @@ import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
 
+from repository import prices
+
 
 @dataclass(frozen=True)
 class Instrument:
@@ -60,11 +62,18 @@ def _instrument(row: sqlite3.Row) -> Instrument:
 
 
 def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
-    """Those to fetch a price for: not archived, with a ticker; by name."""
+    """Those to fetch a price for: not archived, with a ticker.
+
+    The one longest without a price comes first, so that a run that is cut short
+    does not leave the same ones out each time: never priced, then the oldest
+    latest feed price, then by name.
+    """
     rows = conn.execute(
         "SELECT * FROM instruments "
         "WHERE archived = 0 AND trim(ifnull(ticker, '')) <> '' "
-        "ORDER BY name COLLATE NOCASE, id"
+        # NULL, for none, sorts first.
+        "ORDER BY (SELECT max(date) FROM prices WHERE source = 'feed' "
+        "AND instrument_id = instruments.id), name COLLATE NOCASE, id"
     )
     return [_instrument(row) for row in rows]
 
@@ -153,7 +162,8 @@ def update_details(
     A manual price is dated ``today`` when it is new. Saving the same figure
     again keeps its date, so that changing some other detail does not pass an
     old price off as a current one. A different ticker has not been checked,
-    nor has it failed.
+    nor has it failed; and what the feed said of the old one, which is not a
+    price of the new one, is removed.
     """
     old = get(conn, id)
     if old is None:
@@ -167,6 +177,9 @@ def update_details(
             "ticker_currency = NULL WHERE id = ?",
             (id,),
         )
+        # Only a ticker can have brought prices that belong to another.
+        if old.ticker:
+            prices.delete_feed_prices(conn, id)
     conn.execute(
         "UPDATE instruments SET category = ?, sector = ?, ticker = ?, "
         "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ? "

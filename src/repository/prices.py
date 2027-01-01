@@ -59,6 +59,14 @@ def delete_feed_prices_after(
     )
 
 
+def delete_feed_prices(conn: sqlite3.Connection, instrument_id: int) -> None:
+    """Remove everything the feed said of an instrument; manual prices stay."""
+    conn.execute(
+        "DELETE FROM prices WHERE instrument_id = ? AND source = 'feed'",
+        (instrument_id,),
+    )
+
+
 def latest_rate(conn: sqlite3.Connection, pair: str) -> tuple[Decimal, dt.date] | None:
     """The newest rate for ``pair`` and the day it is from."""
     row = conn.execute(

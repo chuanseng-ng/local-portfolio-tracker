@@ -8,6 +8,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from tests.conftest import today
 from tests.routes.conftest import Portfolio, sent
+from tests.routes.test_instrument_form import confirmed
 from tests.routes.test_summary_routes import visible_text
 
 from feed.base import Quote
@@ -66,7 +67,7 @@ def test_edit_instrument_details_saves_manual_price(
     app.extensions["feed"].quotes["ORCB.DEMO"] = Quote(
         "ORCB.DEMO", "Orchid Bank", "SGD", Decimal(13), today()
     )
-    data = DETAILS | sent() | {"confirmed_ticker": "ORCB.DEMO"}
+    data = DETAILS | sent() | confirmed("ORCB.DEMO")
     response = auth_client.post(f"/instruments/{orchid}", data=data)
     assert response.status_code == 302
     assert response.headers["Location"] == f"/instruments/{orchid}"

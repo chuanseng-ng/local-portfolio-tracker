@@ -9,15 +9,10 @@ from flask import Blueprint, abort, render_template, request
 from flask.typing import ResponseReturnValue
 
 from domain.bars import layout
+from domain.holdings import Holding, load_market
 from domain.summary import bucket_for_market
 from repository import markets
-from routes.portfolio import (
-    MARKET_LABELS,
-    Holding,
-    load_market,
-    refresh_panel,
-    today,
-)
+from routes.portfolio import MARKET_LABELS, refresh_panel, today
 from setup.auth import login_required
 from setup.db import get_db
 

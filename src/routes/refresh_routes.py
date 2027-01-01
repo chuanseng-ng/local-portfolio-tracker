@@ -10,7 +10,7 @@ from flask.typing import ResponseReturnValue
 from domain import refresh as refreshing
 from domain.refresh import RefreshResult, RefreshRunning, RefreshTooSoon
 from feed.base import Feed
-from repository import submissions
+from repository import feed_state, submissions
 from routes.portfolio import SUBMISSION_ID, UNSENDABLE, today
 from setup import clock
 from setup.auth import login_required, safe_next_url
@@ -81,11 +81,22 @@ def _say_how_it_stands(conn: sqlite3.Connection) -> None:
         flash("This page was already submitted. Press Refresh prices again.")
 
 
+def _broke_down(conn: sqlite3.Connection, before: tuple[int, int] | None) -> str:
+    """What to say of a run that raised, by what it had stored before it did."""
+    run = feed_state.latest_run(conn, "manual")
+    count = run[1] if run and run != before else 0
+    if not count:
+        return "The refresh failed. Your prices are unchanged."
+    prices = "price was" if count == 1 else "prices were"
+    return f"The refresh stopped part-way. {count} {prices} updated before it stopped."
+
+
 def _refresh(conn: sqlite3.Connection) -> None:
     feed: Feed | None = current_app.extensions["feed"]
     if feed is None:
         flash("The price feed is switched off.")
         return
+    before = feed_state.latest_run(conn, "manual")
     try:
         result = refreshing.refresh_prices(conn, feed, today(), "manual")
     except RefreshRunning:
@@ -95,7 +106,7 @@ def _refresh(conn: sqlite3.Connection) -> None:
     # Whatever went wrong, the owner is told in words and the log has the rest.
     except Exception:
         current_app.logger.exception("The refresh failed")
-        flash("The refresh failed. Your prices are unchanged.", "error")
+        flash(_broke_down(conn, before), "error")
     else:
         _say(result)
 

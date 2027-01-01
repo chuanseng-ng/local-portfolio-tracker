@@ -52,17 +52,15 @@ def next_run(now: dt.datetime, at: dt.time, zone: ZoneInfo) -> dt.datetime:
 
 
 def missed(conn: sqlite3.Connection, config: Config, now: dt.datetime) -> bool:
-    """Whether today's run is due and has not happened.
+    """Whether today's run is due and not done.
 
-    A daily fetch shows that it has; so does today's row of totals, which is
-    all there is to show when the feed is off or nothing has a ticker.
+    A day is done when its row of totals is there: a fetch alone does not show
+    that the rest followed.
     """
     day = now.astimezone(config.timezone).date()
     if now < _due(day, config.daily_job_time, config.timezone):
         return False
-    started = feed_state.last_started(conn, "daily")
-    fetched = started is not None and started.astimezone(config.timezone).date() == day
-    return not (fetched or snapshots.exists(conn, day))
+    return not snapshots.exists(conn, day)
 
 
 def _step(name: str, work: Callable[[], object]) -> None:
@@ -81,11 +79,20 @@ def run_daily(
 
     def fetch(found: Feed) -> None:
         with closing(conn_factory()) as conn:
-            refresh_prices(conn, found, day, "daily")
+            # When catching up on a day whose fetch was made, it is not repeated.
+            done = feed_state.last_finished(conn, "daily")
+            if done is None or done.astimezone(config.timezone).date() != day:
+                refresh_prices(conn, found, day, "daily")
 
     def snapshot() -> None:
         with closing(conn_factory()) as conn:
-            take_snapshot(conn, day)
+            if missing := take_snapshot(conn, day):
+                log.warning(
+                    "Daily job: the history snapshot of %s was skipped: "
+                    "no exchange rate for %s",
+                    day.isoformat(),
+                    ", ".join(missing),
+                )
 
     def backup() -> None:
         write_backup(config.data_dir / DB_FILENAME, config.data_dir / "backups", day)
@@ -97,26 +104,33 @@ def run_daily(
 
 
 def run_forever(app: Flask) -> None:
-    """Catch up on today if it was missed, then run each day at the set time."""
+    """Run each day once its time has passed, starting with today if it has.
+
+    What is due is worked out afresh from the clock at every look, so that
+    putting it forward or back does not leave the job waiting for a far day.
+    """
     config: Config = app.extensions["portfolio_config"]
     feed: Feed | None = app.extensions["feed"]
     factory = partial(connect, config.data_dir / DB_FILENAME)
+    # A day is tried once by this thread, whatever came of it.
+    tried: set[dt.date] = set()
 
-    def run() -> None:
-        run_daily(factory, feed, config, utc_now())
-
-    def catch_up() -> None:
+    def look() -> None:
+        now = utc_now()
+        day = now.astimezone(config.timezone).date()
+        if day in tried:
+            return
         with closing(factory()) as conn:
-            due = missed(conn, config, utc_now())
+            due = missed(conn, config, now)
         if due:
-            run()
+            tried.add(day)
+            run_daily(factory, feed, config, now)
 
-    _step("catch-up", catch_up)
     while True:
-        due = next_run(utc_now(), config.daily_job_time, config.timezone)
-        while (left := (due - utc_now()).total_seconds()) > 0:
-            time.sleep(min(left, _LOOK_EVERY_S))
-        _step("run", run)
+        _step("run", look)
+        now = utc_now()
+        left = next_run(now, config.daily_job_time, config.timezone) - now
+        time.sleep(min(left.total_seconds(), _LOOK_EVERY_S))
 
 
 def start_scheduler(app: Flask) -> None:

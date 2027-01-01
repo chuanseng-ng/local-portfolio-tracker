@@ -14,8 +14,8 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
-from domain.conversion import convert, missing_rate
-from feed.base import Feed, FeedUnavailable, Quote, UnknownSymbol
+from domain.conversion import convert, missing_rate, rate_pair
+from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol
 from repository import feed_state, instruments, markets, prices, submissions
 from repository.instruments import Instrument
 from repository.markets import Market
@@ -58,12 +58,15 @@ class Check:
 
     ticker: str
     quote: Quote | None  # None when it could not be looked up
+    market_code: str
     market_label: str
     currency: str  # the market's
     symbol: str  # of the quote's currency
     market_symbol: str
     converted: Decimal | None = None  # the price in the market's currency
     missing: str | None = None  # the currency there is no rate for, to convert
+    rate_is_old: bool = False  # there is one for it, too old to convert with
+    unusable: bool = False  # the feed answered, with nothing fit to use
     unaccepted: bool = False  # sent again without "Use it anyway" ticked
 
     @property
@@ -205,33 +208,49 @@ def _look_up(
     """The quote to save with, None to save unchecked, or why to save nothing."""
     ticker = details.ticker
     assert ticker  # noqa: S101 - only one that is there is looked up
+    quote: Quote | None = None
+    unusable = False
     try:
         quote = feed.quote(ticker) if feed else None
     except UnknownSymbol:
         return Refused({"ticker": UNKNOWN_TICKER.format(ticker)})
+    except BadQuote:
+        unusable = True
     except FeedUnavailable:
-        quote = None
+        pass
 
     market = details.market
     check = Check(
         ticker,
         quote,
+        market.code,
         MARKET_LABELS.get(market.code, market.code),
         market.currency,
         _symbol(conn, quote.currency) if quote else "",
         market.symbol,
+        unusable=unusable,
     )
     if quote and quote.currency != market.currency:
         money = (quote.currency, market.currency)
+        missing = missing_rate(conn, *money, today)
         check = replace(
             check,
             converted=convert(conn, quote.price, *money, today),
-            missing=missing_rate(conn, *money, today),
+            missing=missing,
+            rate_is_old=bool(
+                missing and prices.latest_rate(conn, rate_pair(missing)) is not None
+            ),
         )
     if quote is None:
         if _typed_ticker(form.get("unchecked_ticker", "")) == ticker:
             return None
-    elif _typed_ticker(form.get("confirmed_ticker", "")) == ticker:
+    # What is confirmed is what the panel showed: if the currency or the market
+    # is another by now, it is shown again.
+    elif (
+        _typed_ticker(form.get("confirmed_ticker", "")) == ticker
+        and form.get("shown_currency") == quote.currency
+        and form.get("shown_market") == market.code
+    ):
         if not check.differs or form.get("use_anyway"):
             return quote
         return Refused(check=replace(check, unaccepted=True))
@@ -243,7 +262,8 @@ def _write(
     details: Details,
     instrument: Instrument | None,
     today: date,
-) -> int:
+) -> tuple[int, str | None]:
+    """Save, and say which instrument and which ticker, as it is now stored."""
     ticker = details.ticker
     if instrument and _unchanged(details, instrument):
         ticker = instrument.ticker  # kept as it was written
@@ -267,27 +287,27 @@ def _write(
         annual_dividend_per_unit=details.annual_dividend_per_unit,
         today=today,
     )
-    return instrument_id
+    return instrument_id, ticker
 
 
 def _record_quote(
     conn: sqlite3.Connection,
     instrument_id: int,
+    ticker: str,
     details: Details,
     quote: Quote,
     today: date,
 ) -> None:
     """Keep what the owner has just confirmed: the currency, and the price in
     the market's, if there is a rate to convert it with."""
-    assert details.ticker  # noqa: S101 - the quote is of it
-    feed_state.mark_fetched(conn, instrument_id, details.ticker, quote.currency)
+    feed_state.mark_fetched(conn, instrument_id, ticker, quote.currency)
     price: Decimal | None = quote.price
     if quote.currency != details.market.currency:
         price = convert(
             conn, quote.price, quote.currency, details.market.currency, today
         )
-    # Dated as the feed dates it, so that the next close replaces it. Any
-    # later-dated one was fetched under another ticker, and would hide this.
+    # Dated as the feed dates it, so that the next close replaces it. A
+    # later-dated one, from before there was a ticker, would hide this.
     prices.delete_feed_prices_after(conn, instrument_id, quote.date)
     if price is not None:
         prices.set_feed_price(conn, instrument_id, quote.date, price)
@@ -310,7 +330,11 @@ def submit(
         return Refused(errors)
 
     quote: Quote | None = None
-    if details.ticker and not _unchanged(details, instrument):
+    # One never checked is looked up again, though its text is the same.
+    checked = _unchanged(details, instrument) and bool(
+        instrument and instrument.ticker_checked
+    )
+    if details.ticker and not checked:
         # Before the write lock is taken: the feed may be slow to answer.
         found = _look_up(conn, form, details, feed, today)
         if isinstance(found, Refused):
@@ -325,9 +349,9 @@ def submit(
     if problem := _check_name(conn, details.name, details.market, instrument):
         conn.rollback()
         return Refused({"name": problem})
-    instrument_id = _write(conn, details, instrument, today)
-    if quote:
-        _record_quote(conn, instrument_id, details, quote, today)
+    instrument_id, ticker = _write(conn, details, instrument, today)
+    if quote and ticker:
+        _record_quote(conn, instrument_id, ticker, details, quote, today)
     submissions.record(conn, sent, saved_url.format(instrument_id))
     conn.commit()
     return Saved(instrument_id)
