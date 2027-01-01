@@ -24,6 +24,7 @@ from routes import (
     health_routes,
     holdings_routes,
     instrument_routes,
+    refresh_routes,
     summary_routes,
     transaction_routes,
 )
@@ -135,6 +136,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
         holdings_routes,
         instrument_routes,
         transaction_routes,
+        refresh_routes,
     ):
         app.register_blueprint(module.bp)
     return app

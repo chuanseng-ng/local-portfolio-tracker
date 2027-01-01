@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, gain, change_pct, statement, cost_bar, empty_sheet, bar_key %}
+{% from "_macros.html" import money, gain, change_pct, statement, cost_bar, empty_sheet, bar_key, refresh_button %}
 {% block title %}Summary — Portfolio{% endblock %}
 {% block content %}
   <h1 class="visually-hidden">Summary</h1>
@@ -17,6 +17,7 @@
       {% else %}
         <p class="statement">You hold nothing at the moment.</p>
       {% endif %}
+      {{ refresh_button(refresh) }}
     </div>
 
     <section class="markets" aria-labelledby="markets-title">
@@ -54,12 +55,17 @@
 
     {% set old_rates = rates|selectattr("old")|list %}
     {% set missing = rows|rejectattr("bucket")|list %}
-    {% if stale_count or unpriced or old_rates or missing %}
+    {% if stale_count or old_count or unpriced or old_rates or missing %}
       <div class="part warnings">
         {% if stale_count == 1 %}
-          <p>1 price is from {{ fmt_date(stale_since) }}.</p>
+          <p>1 price is stale since {{ fmt_date(stale_since) }}.</p>
         {% elif stale_count %}
-          <p>{{ stale_count }} prices are out of date. The oldest is from {{ fmt_date(stale_since) }}.</p>
+          <p>{{ stale_count }} prices are stale since {{ fmt_date(stale_since) }}.</p>
+        {% endif %}
+        {% if old_count == 1 %}
+          <p>1 price is from {{ fmt_date(old_since) }}.</p>
+        {% elif old_count %}
+          <p>{{ old_count }} prices are out of date. The oldest is from {{ fmt_date(old_since) }}.</p>
         {% endif %}
         {% if unpriced == 1 %}
           <p>1 holding has no price and is left out.</p>

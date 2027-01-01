@@ -2,22 +2,27 @@
 
 from __future__ import annotations
 
+import re
+import secrets
 import sqlite3
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from flask import current_app
 
 from domain.ledger import Txn, Valuation, compute_position, value
 from domain.pricing import adjust_price_for_splits
-from repository import instruments, prices, transactions
+from repository import feed_state, instruments, prices, transactions
 from repository.instruments import Instrument
 from setup import clock
 
 BASE_CURRENCY = "SGD"
+# The one-time id a form is sent with, so that sending it twice acts once.
+SUBMISSION_ID = re.compile(r"[A-Za-z0-9_-]{16,64}")
+UNSENDABLE = "This form could not be submitted. Reload the page and try again."
 # A feed price older than this is flagged.
-STALE_AFTER = timedelta(days=4)
+OLD_AFTER = timedelta(days=4)
 MARKET_LABELS = {"SGD": "SGD", "USD": "USD", "GBP": "UK", "TWD": "TWD"}
 
 
@@ -26,7 +31,9 @@ class Holding:
     instrument: Instrument
     valuation: Valuation
     price_date: date | None  # of the feed price, when that is the one used
-    stale: bool
+    old: bool  # that price is more than a few days old
+    stale: bool  # the latest fetch of it failed
+    unchecked: bool  # has a ticker the feed has never answered for
     traded: bool  # has at least one transaction
     split_adjusted: bool  # the price is from before a split, and divided by it
 
@@ -85,10 +92,36 @@ def load_holding(
         instrument.annual_dividend_per_unit,
     )
     price_date = feed[1] if feed and valuation.price_source == "feed" else None
-    stale = bool(
-        price_date and valuation.position.units and today - price_date > STALE_AFTER
+    # Only what is still held, and has a price from the feed, can be behind.
+    shown = price_date if valuation.position.units else None
+    old = bool(shown and today - shown > OLD_AFTER)
+    # Without a ticker nothing is fetched, so nothing can be stale.
+    stale = bool(shown and instrument.ticker and instrument.last_fetch_failed_on)
+    unchecked = bool(instrument.ticker and not instrument.ticker_checked)
+    return Holding(
+        instrument,
+        valuation,
+        price_date,
+        old,
+        stale,
+        unchecked,
+        bool(history),
+        adjusted,
     )
-    return Holding(instrument, valuation, price_date, stale, bool(history), adjusted)
+
+
+@dataclass(frozen=True)
+class RefreshPanel:
+    """What the "Refresh prices" button is drawn with."""
+
+    submission_id: str
+    last: datetime | None  # when prices last came in, in the owner's zone
+
+
+def refresh_panel(conn: sqlite3.Connection) -> RefreshPanel:
+    zone = current_app.extensions["portfolio_config"].timezone
+    at = feed_state.last_updated(conn)
+    return RefreshPanel(secrets.token_urlsafe(16), at and at.astimezone(zone))
 
 
 def load_market(

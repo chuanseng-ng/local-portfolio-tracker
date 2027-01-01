@@ -841,6 +841,43 @@ main.page {
     padding: 0 var(--pad) var(--pad);
 }
 
+/* --- components: the refresh button ----------------------------------------- */
+
+.refresh {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+}
+
+.refresh p {
+    font-size: var(--text-small);
+}
+
+.part > .refresh {
+    margin-top: 1rem;
+}
+
+/* On a holdings page it has a row of its own under the other controls, its
+   words in line with the sheet's writing. Those controls keep their own height
+   beside it. */
+.tools:has(> .refresh) {
+    align-items: flex-start;
+}
+
+.tools > .refresh {
+    flex: 1 0 100%;
+    padding: 0.25rem 0.75rem 0.5rem;
+}
+
+@media (min-width: 768px) {
+    .tools > .refresh {
+        flex: 0 0 auto;
+        align-items: flex-end;
+        margin-left: auto;
+    }
+}
+
 /* --- components: the bars -------------------------------------------------- */
 
 .svg-defs {

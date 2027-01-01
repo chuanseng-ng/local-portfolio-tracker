@@ -15,9 +15,10 @@ from repository import markets
 from repository.markets import Market
 from routes.portfolio import (
     MARKET_LABELS,
-    STALE_AFTER,
+    OLD_AFTER,
     load_market,
     rate_to_base,
+    refresh_panel,
     today,
 )
 from setup.auth import login_required
@@ -66,13 +67,17 @@ def summary() -> ResponseReturnValue:
     rows: list[Row] = []
     rates: dict[str, Rate] = {}  # by currency
     unpriced = 0
-    stale_dates: list[date] = []
+    stale_dates: list[date] = []  # of prices whose latest fetch failed
+    old_dates: list[date] = []  # of the others that are some days old
     for market in markets.list_markets(conn):
         holdings = load_market(conn, market.code, day_now)
         if not holdings:
             continue
         unpriced += sum(h.unpriced for h in holdings)
         stale_dates += [h.price_date for h in holdings if h.stale and h.price_date]
+        old_dates += [
+            h.price_date for h in holdings if h.old and not h.stale and h.price_date
+        ]
         label = f"{MARKET_LABELS.get(market.code, market.code)} securities"
         found = rate_to_base(conn, market.currency)
         bucket = None
@@ -83,7 +88,7 @@ def summary() -> ResponseReturnValue:
             valuations = [h.valuation for h in holdings]
             bucket = bucket_for_market(label, market.code, valuations, rate)
             if day is not None:
-                old = day_now - day > STALE_AFTER
+                old = day_now - day > OLD_AFTER
                 rates[market.currency] = Rate(market.symbol, rate, day, old)
             bar_cost = bucket.cost
             if not priced:
@@ -122,5 +127,8 @@ def summary() -> ResponseReturnValue:
         unpriced=unpriced,
         stale_count=len(stale_dates),
         stale_since=min(stale_dates, default=None),
+        old_count=len(old_dates),
+        old_since=min(old_dates, default=None),
+        refresh=refresh_panel(conn),
         anything_priced=any(row.priced for row in rows if row.bucket),
     )

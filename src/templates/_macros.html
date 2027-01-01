@@ -87,14 +87,37 @@
   {%- endif %}
 {%- endmacro %}
 
-{#- Where a held position's price comes from, when that is worth saying. -#}
-{% macro price_tag(source, stale, split_adjusted=false, price_date=none) -%}
+{#- Where a held position's price comes from, and what is wrong with its ticker,
+    when that is worth saying. -#}
+{% macro price_tag(holding) -%}
+  {%- set source = holding.valuation.price_source -%}
+  {%- set day = holding.price_date -%}
   {%- if source is none %}<span class="tag">no price</span>
   {%- elif source == "manual" %}<span class="tag">manual price</span>
-  {%- elif stale %}<span class="tag">price from {{ price_date.day }} {{ price_date.strftime("%b") }}</span>
+  {%- elif holding.stale %}<span class="tag">stale since {{ day.day }} {{ day.strftime("%b") }}</span>
+  {%- elif holding.old %}<span class="tag">price from {{ day.day }} {{ day.strftime("%b") }}</span>
   {%- endif -%}
-  {%- if source is not none and split_adjusted %} <span class="tag">split-adjusted</span>{% endif -%}
+  {%- if source is not none and holding.split_adjusted %} <span class="tag">split-adjusted</span>{% endif -%}
+  {%- if holding.unchecked %} <span class="tag">ticker not checked</span>{% endif -%}
 {%- endmacro %}
+
+{#- The button that fetches every price, as a plain form, and when that last
+    brought anything in; `panel` comes from routes.portfolio. -#}
+{% macro refresh_button(panel) %}
+  <form class="refresh" method="post" action="{{ url_for('refresh.refresh') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="submission_id" value="{{ panel.submission_id }}">
+    <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+    <button type="submit" class="btn btn-secondary">Refresh prices</button>
+    <p class="soft">
+      {%- if panel.last -%}
+        Prices last refreshed {{ fmt_date(panel.last) }}, {{ panel.last.strftime("%H:%M") }}.
+      {%- else -%}
+        Prices have not been refreshed yet.
+      {%- endif -%}
+    </p>
+  </form>
+{% endmacro %}
 
 {#- A transaction as a line of the ledger, in two parts: what was done, "Buy 100
     Orchid Bank", and on the softer line under it, at what: "at S$ 41.20". -#}

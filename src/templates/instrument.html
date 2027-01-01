@@ -45,7 +45,7 @@
             <div><dt>Cost</dt><dd>{{ money(v.position.cost, symbol) }}</dd></div>
             <div>
               <dt>Last price
-                {% if not holding.closed and v.price_source %}{{ price_tag(v.price_source, holding.stale, holding.split_adjusted, holding.price_date) }}{% endif %}
+                {% if not holding.closed and (v.price_source or holding.unchecked) %}{{ price_tag(holding) }}{% endif %}
                 {% if holding.price_date %}<span class="dt-note">as of {{ fmt_date(holding.price_date) }}</span>{% endif %}
               </dt>
               <dd>{{ price(v.last_price, symbol) }}</dd>

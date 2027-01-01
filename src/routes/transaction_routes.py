@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import secrets
 import sqlite3
 from collections.abc import Mapping
@@ -29,7 +28,13 @@ from domain.ledger import LedgerError, Txn, compute_position
 from repository import instruments, markets, submissions, transactions, undo_entries
 from repository.transactions import TxnRow
 from routes.instrument_routes import CATEGORIES
-from routes.portfolio import MARKET_LABELS, today, trade_total
+from routes.portfolio import (
+    MARKET_LABELS,
+    SUBMISSION_ID,
+    UNSENDABLE,
+    today,
+    trade_total,
+)
 from routes.transaction_form import (
     MAX_NAME,
     MAX_REMARKS,
@@ -55,8 +60,6 @@ bp = Blueprint("transaction", __name__)
 PAGE_SIZE = 50
 _UNDO_KEY = "undo"
 _MAX_QUERY = 100
-_SUBMISSION_ID = re.compile(r"[A-Za-z0-9_-]{16,64}")
-_UNSENDABLE = "This form could not be submitted. Reload the page and try again."
 
 
 # --- the list ---------------------------------------------------------------
@@ -191,7 +194,7 @@ def _form_page(
 def _submission_id() -> str | None:
     """The one-time id of the form that was sent."""
     sent = request.form.get("submission_id", "")
-    return sent if _SUBMISSION_ID.fullmatch(sent) else None
+    return sent if SUBMISSION_ID.fullmatch(sent) else None
 
 
 def _without_id(row: TxnRow | None) -> tuple[str, int]:
@@ -204,7 +207,7 @@ def _without_id(row: TxnRow | None) -> tuple[str, int]:
     if row and not _is_as_seen(row):
         form = stored_form(row)
     change = evaluate(get_db(), form, row)
-    change.errors["form"] = _UNSENDABLE
+    change.errors["form"] = UNSENDABLE
     return _form_page(form, change, row), 400
 
 

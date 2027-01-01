@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, price, gain, unrealised, statement, cost_bar, price_tag, empty_sheet, bar_key %}
+{% from "_macros.html" import money, price, gain, unrealised, statement, cost_bar, price_tag, empty_sheet, bar_key, refresh_button %}
 {% set label = labels.get(market.code, market.code) %}
 {% block title %}{{ label }} holdings — Portfolio{% endblock %}
 
@@ -16,7 +16,7 @@
 
 {% macro tags(holding) -%}
   {%- if holding.closed %}<span class="tag">closed</span>
-  {%- else %}{{ price_tag(holding.valuation.price_source, holding.stale, holding.split_adjusted, holding.price_date) }}{% endif -%}
+  {%- else %}{{ price_tag(holding) }}{% endif -%}
 {%- endmacro %}
 
 {% block content %}
@@ -65,6 +65,7 @@
         <a class="btn btn-quiet" href="{{ here(sort, not show_closed) }}">
           {{ "Hide closed" if show_closed else "Show closed (%d)"|format(closed_count) }}</a>
       {% endif %}
+      {{ refresh_button(refresh) }}
     </div>
 
     {% if not holdings %}

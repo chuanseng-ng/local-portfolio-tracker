@@ -47,6 +47,10 @@ class RefreshTooSoon(Exception):
         self.seconds = seconds
 
 
+def is_running() -> bool:
+    return _RUNNING.locked()
+
+
 def seconds_until_next_manual(conn: sqlite3.Connection, now: dt.datetime) -> int:
     """How long before a manual refresh is allowed again; 0 when it is."""
     last = feed_state.last_finished(conn, "manual")
