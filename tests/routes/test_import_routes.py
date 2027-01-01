@@ -529,12 +529,61 @@ def test_a_row_that_parts_is_shown_though_the_totals_agree(
     auth_client: FlaskClient,
 ) -> None:
     sheets = workbook.happy()
-    sheets["Transactions"][3][7] = 101  # running units after the third row
+    sheets["Transactions"][3][8] = 1006  # running cost after the third row
     text = words(imported(auth_client, sheets))
     assert "1 figure differs from the spreadsheet." in text
     assert "They first part at Transactions row 4." in text
-    assert "The running units differ there. App 100" in text
-    assert "Spreadsheet 101" in text
+    assert "The running cost differs there. App S$ 1,005.00" in text
+    assert "Spreadsheet S$ 1,006.00" in text
+
+
+def test_a_sales_gain_that_differs_is_shown(auth_client: FlaskClient) -> None:
+    sheets = workbook.happy()
+    sheets["Transactions"][6][9] = 9999
+    text = words(imported(auth_client, sheets))
+    assert "1 figure differs from the spreadsheet." in text
+    assert "The gain from that sale differs there. App S$ 75.00" in text
+    assert "Spreadsheet S$ 9,999.00" in text
+
+
+def test_a_total_alone_can_differ(auth_client: FlaskClient) -> None:
+    sheets = workbook.happy()
+    sheets["Stock Summary"][1][6] = 603.004
+    sheets["Stock Summary"][2][6] = 502.004
+    text = words(imported(auth_client, sheets))
+    assert "1 market total differs from the spreadsheet." in text
+    assert "Everything matches" not in text
+    assert "SGD total, cost" in text
+
+
+def test_instruments_without_figures_are_said_not_compared(
+    auth_client: FlaskClient,
+) -> None:
+    sheets = workbook.happy()
+    for summary, trades in (
+        ("Stock Summary GBP", "Transactions GBP"),
+        ("Stock Summary TWD", "Transactions TWD"),
+    ):
+        sheets[summary][1][5:9] = [None] * 4
+        sheets[trades][1][7:9] = [None] * 2
+    text = words(imported(auth_client, sheets))
+    assert "3 instruments and" in text
+    assert (
+        "2 instruments could not be compared because the spreadsheet shows no "
+        "figures for them."
+    ) in text
+
+
+def test_a_total_changed_by_an_adjustment_is_listed_as_changed(
+    auth_client: FlaskClient,
+) -> None:
+    sheets = workbook.happy()
+    sheets["Transactions"][6][3] = 101
+    sheets["Transactions"][6][7] = -1
+    text = words(imported(auth_client, sheets))
+    changed = text[text.index("Changed on import") : text.index("What was imported")]
+    assert "SGD total, realised gain" in changed
+    assert "SGD total" not in text[: text.index("Changed on import")]
 
 
 def test_a_long_report_shows_the_first_50_of_each_market(

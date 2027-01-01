@@ -45,7 +45,7 @@ def awkward() -> bytes:
     sheets["Stock Summary"].insert(
         1, ["Growth", long, None, None, None, 0, "9" * 12, 0, 0]
     )
-    sheets["Transactions"][3][7] = 101
+    sheets["Transactions"][3][8] = 1006  # a running cost
     sheets["Ref"][0][1] = '="' + "x" * 400 + '"'
     return workbook.build(sheets)
 

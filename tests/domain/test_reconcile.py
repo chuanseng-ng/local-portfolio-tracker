@@ -49,8 +49,9 @@ def instrument_id(conn: sqlite3.Connection, name: str) -> int:
 
 def test_all_match(conn: sqlite3.Connection) -> None:
     found = report(conn, happy())
-    # Five summary rows of four figures, ten transaction rows of two.
-    assert (found.compared, found.matched, found.not_available) == (40, 40, 0)
+    # Five summary rows of four figures, ten transaction rows of two, and the
+    # gain of two sales and the amount of one dividend.
+    assert (found.compared, found.matched, found.not_available) == (43, 43, 0)
     assert (found.instruments_compared, found.rows_compared) == (5, 10)
     assert found.differences == ()
     assert found.first_divergence == {}
@@ -112,13 +113,13 @@ def test_a_wrong_cost(conn: sqlite3.Connection) -> None:
 
 def test_a_row_alone_can_differ(conn: sqlite3.Connection) -> None:
     sheets = happy()
-    sheets["Transactions"][1][TOTAL_UNITS] = 99
+    # Units that do not follow are a typed-over total: test_reconcile_adjusted.
     sheets["Transactions"][1][TOTAL_COST] = 1
     found = report(conn, sheets)
     assert found.differences == ()
     assert not found.matches
     (first,) = found.first_divergence.values()
-    assert (first.row, first.field) == (2, "units")
+    assert (first.row, first.field) == (2, "cost")
 
 
 def test_the_first_divergence_is_the_earliest_by_date(
@@ -142,7 +143,7 @@ def test_a_figure_that_is_not_available(
     sheets["Stock Summary"][1][COST] = value
     sheets["Transactions"][1][TOTAL_COST] = value
     found = report(conn, sheets)
-    assert (found.compared, found.matched, found.not_available) == (38, 38, 2)
+    assert (found.compared, found.matched, found.not_available) == (41, 41, 2)
     assert found.matches
     # The total is of the instruments the sheet gave a figure for.
     (cost,) = [t for t in found.totals if (t.market, t.field) == ("SGD", "cost")]

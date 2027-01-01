@@ -32,20 +32,28 @@ The app reads the old spreadsheet once, from an .xlsx download.
    imported, or a list of the rows to put right first.
 3. Choose the same file again and press the import button.
 4. Read the report. It compares the app's own units, cost, realised gain and
-   dividends with the figures the spreadsheet had worked out, for each
-   instrument and each transaction row. A difference is listed with both
-   figures and the first row where they part. It also lists the formulas that
-   show how the spreadsheet converts currencies and totals cash; send those to
-   whoever maintains the app.
+   dividends with the figures the spreadsheet had worked out: for each
+   instrument, for each transaction row (running units and cost, each sale's
+   gain, each dividend's amount) and for each market's totals. A difference is
+   listed with both figures and the first row where they part. An instrument
+   the spreadsheet shows no figures for is counted as not compared. The report
+   also lists the formulas that show how the spreadsheet converts currencies
+   and totals cash; send those to whoever maintains the app.
 
-Two kinds of row are not copied as they stand. Both are listed before you
-confirm, and on the report:
+Some rows are not copied as they stand. They are listed before you confirm,
+and on the report:
 
 - Crypto is left out: a Stock Summary row whose `Category` (the sector) is
   Crypto, its transactions, and the Cash Register rows that name it. You can
   still add crypto instruments by hand.
-- A sell of more units than were held sells what was held. Differences this
-  causes are shown under "Changed on import", apart from the others.
+- A sell of more units than were held sells what was held.
+- A `Cumulative Units` figure that does not follow from the one above it (a
+  running total typed over) is not used: the Buy, Sell and Split rows are.
+
+After either of the last two, differences in units, cost and realised gain, on
+that row, on later ones and in the instrument's and market's figures, are shown
+under "Changed on import". Anything else, such as dividends or an earlier row,
+counts as a difference.
 
 The file is read and not stored. The limit is 10 MB. Tickers come in unchecked
 and are checked on the first price refresh.

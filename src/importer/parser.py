@@ -111,6 +111,7 @@ _MIXED = "{} is Crypto on one row and not on another."
 _MAX_NAME, _MAX_SECTOR, _MAX_TICKER = 200, 40, 20
 _UNITS_DP = 8  # the finest the app holds
 _MONEY_DP = 10  # far below a cent: only a float's noise is lost
+_UNITS_TOLERANCE = Decimal("0.000001")  # units no further apart are the same
 _PAIR = re.compile(r"[A-Z]{3}-SGD")
 MAX_PROBLEMS = 200
 
@@ -308,7 +309,7 @@ class _Reading:
     problems: _Problems = field(default_factory=_Problems)
     instruments: dict[tuple[str, str], Instrument] = field(default_factory=dict)
     left_out: dict[tuple[str, str], _LeftOut] = field(default_factory=dict)
-    reduced: list[Adjustment] = field(default_factory=list)
+    changed: list[Adjustment] = field(default_factory=list)  # of trade rows
     transactions: list[Transaction] = field(default_factory=list)
     figures: list[SheetFigure] = field(default_factory=list)
     skipped: dict[str, int] = field(default_factory=dict)
@@ -468,6 +469,44 @@ class _Reading:
             )
         )
 
+    def typed_over_totals(self, first: int) -> None:
+        """Rows whose ``Cumulative Units`` does not follow from the one above.
+
+        Asked of the sheet's own figures, in sheet order, before any sell is
+        reduced: the formula above the row worked from the units as typed.
+        """
+        running: dict[str, Decimal] = {}
+        for figure in self.figures:
+            index = figure.transaction_index
+            if index is None or index < first:
+                continue
+            item = self.transactions[index]
+            key = _key(item.instrument_name)
+            before = running.get(key, Decimal(0))
+            with localcontext(prec=60):
+                if item.type == "Buy":
+                    computed = before + item.units
+                elif item.type == "Sell":
+                    computed = before - item.units
+                elif item.type == "Split" and item.split_ratio is not None:
+                    computed = before * item.split_ratio
+                else:
+                    computed = before
+            typed = figure.units
+            running[key] = computed if typed is None else typed
+            if typed is not None and abs(typed - computed) > _UNITS_TOLERANCE:
+                self.changed.append(
+                    Adjustment(
+                        item.sheet,
+                        item.row,
+                        item.instrument_name,
+                        "running_total_typed_over",
+                        f"{item.instrument_name}: the running total on this row "
+                        f"was typed in as {fmt_units(typed)} where the rows give "
+                        f"{fmt_units(computed)}, so the rows are used.",
+                    )
+                )
+
     def reduce_oversells(self, first: int) -> None:
         """A sell of more than is held sells what is held.
 
@@ -487,7 +526,7 @@ class _Reading:
                 if item.type == "Sell" and 0 < position.units < item.units:
                     day = f"{item.date.day} {item.date:%b %Y}"
                     held = fmt_units(position.units)
-                    self.reduced.append(
+                    self.changed.append(
                         Adjustment(
                             item.sheet,
                             item.row,
@@ -506,7 +545,7 @@ class _Reading:
                     break  # the ledger check says what is wrong
 
     def adjustments(self) -> tuple[Adjustment, ...]:
-        return (*(item.adjustment() for item in self.left_out.values()), *self.reduced)
+        return (*(item.adjustment() for item in self.left_out.values()), *self.changed)
 
     def cash(self, grid: Grid) -> list[CashEntry]:
         entries = []
@@ -738,7 +777,12 @@ def parse_workbook(
         if len(reading.problems.found) == before:
             # The owner's rules first: what the ledger is asked about is what
             # would be imported.
+            changes = len(reading.changed)
+            reading.typed_over_totals(first)
             reading.reduce_oversells(first)
+            reading.changed[changes:] = sorted(
+                reading.changed[changes:], key=lambda change: change.row
+            )
             reading.problems.found += ledger_problems(reading.transactions[first:])
 
     cash = reading.cash(grids[_CASH]) if _CASH in grids else []

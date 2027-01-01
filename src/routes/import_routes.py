@@ -16,7 +16,7 @@ import re
 import secrets
 import sqlite3
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import IO
@@ -34,7 +34,7 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from domain.reconcile import Difference, ReconcileReport, reconcile
+from domain.reconcile import Difference, ReconcileReport, Total, reconcile
 from importer import service
 from importer.archive import MAX_BYTES, NOT_XLSX, UNREADABLE
 from importer.model import Adjustment, ParsedWorkbook, Problem
@@ -90,6 +90,13 @@ _FIELDS = {
     "cost": "Cost",
     "realised": "Realised gain",
     "dividends": "Dividends collected",
+}
+# What differs on the first row that does.
+_ROW_NOTES = {
+    "units": "The running units differ there.",
+    "cost": "The running cost differs there.",
+    "realised": "The gain from that sale differs there.",
+    "dividends": "The amount of that dividend differs there.",
 }
 
 
@@ -159,6 +166,7 @@ class Figure:
     app: str
     sheet_value: str
     difference: str
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -405,11 +413,39 @@ def _figure(
 
 
 def _compared(item: Difference, symbol: str) -> Figure:
-    return _figure(item.field, symbol, item.app, item.sheet_value, item.sheet, item.row)
+    figure = _figure(
+        item.field, symbol, item.app, item.sheet_value, item.sheet, item.row
+    )
+    if item.scope == "transaction":
+        return replace(figure, note=_ROW_NOTES[item.field])
+    return figure
 
 
-def _reduced(found: ReconcileReport, symbols: Mapping[str, str]) -> list[Differing]:
-    """The instruments with a reduced sell, and how they differ because of it."""
+def _total(total: Total, symbol: str) -> Figure:
+    figure = _figure(total.field, symbol, total.app, total.sheet_value)
+    if not total.left_out:
+        return figure
+    return replace(
+        figure,
+        note=f"Without {_number(total.left_out, 'instrument')} the spreadsheet "
+        "gave no figure for.",
+    )
+
+
+def _explained_totals(
+    found: ReconcileReport, listed: Sequence[Market]
+) -> list[tuple[str, Figure]]:
+    """The totals that differ only because of what was changed on import."""
+    return [
+        (MARKET_LABELS.get(market.code, market.code), _total(total, market.symbol))
+        for market in listed
+        for total in found.totals
+        if total.market == market.code and total.explained
+    ]
+
+
+def _changed(found: ReconcileReport, symbols: Mapping[str, str]) -> list[Differing]:
+    """The instruments with an adjusted row, and how they differ because of it."""
     listed = []
     room = _MAX_DIFFERENCES
     for key, changed in sorted(
@@ -443,9 +479,9 @@ def _differing(market: Market, found: ReconcileReport) -> Section | None:
     names = {key: item.name for key, item in parted.items()}
     names |= {key: items[0].name for key, items in wrong.items()}
     totals = [
-        _figure(total.field, market.symbol, total.app, total.sheet_value)
-        for total in found.totals
-        if total.market == market.code and not total.matched
+        _total(total, market.symbol)
+        for total in found.differing_totals
+        if total.market == market.code
     ]
     if not names and not totals:
         return None
@@ -475,15 +511,29 @@ def _opening(found: ReconcileReport) -> str:
     if not found.compared:
         return "The spreadsheet gave no figures to compare with."
     if found.matches:
-        apart = " apart from what was changed on import" if found.explained else ""
+        changed = found.explained or any(total.explained for total in found.totals)
+        apart = " apart from what was changed on import" if changed else ""
         return (
             f"Everything matches the spreadsheet{apart}: "
             f"{_number(found.instruments_compared, 'instrument')} and "
             f"{_number(found.rows_compared, 'transaction row')} compared."
         )
-    wrong = found.unexplained
+    # A total can differ by itself: many figures each a fraction of a cent off.
+    wrong, noun = found.unexplained, "figure"
+    if not wrong:
+        wrong, noun = len(found.differing_totals), "market total"
     verb = "differs" if wrong == 1 else "differ"
-    return f"{_number(wrong, 'figure')} {verb} from the spreadsheet."
+    return f"{_number(wrong, noun)} {verb} from the spreadsheet."
+
+
+def _not_compared(count: int) -> str | None:
+    if not count:
+        return None
+    them = "it" if count == 1 else "them"
+    return (
+        f"{_number(count, 'instrument')} could not be compared because the "
+        f"spreadsheet shows no figures for {them}."
+    )
 
 
 @bp.get("/import/report")
@@ -496,14 +546,16 @@ def report() -> ResponseReturnValue:
     found = reconcile(conn, run.id)
     listed = markets.list_markets(conn)
     sections = [section for market in listed if (section := _differing(market, found))]
-    reduced = _reduced(found, {market.code: market.symbol for market in listed})
+    changed = _changed(found, {market.code: market.symbol for market in listed})
     changes = run.adjustments[:_MAX_CHANGES]
     return render_template(
         "import_report.html",
         run=run,
         opening=_opening(found),
         sections=sections,
-        reduced=reduced,
+        changed=changed,
+        changed_totals=_explained_totals(found, listed),
+        not_compared=_not_compared(found.instruments_not_compared),
         changes=changes,
         more_changes=len(run.adjustments) - len(changes),
         not_available=found.not_available,

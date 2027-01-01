@@ -194,6 +194,7 @@ def happy() -> Sheets:
                 None,
                 100,
                 1005,
+                20,  # the sheet puts a dividend's amount in the gain column
                 remarks="Half-year payout",
             ),
             txn(day(2024, 3, 4), "Buy", "Old Pier Trust", 10, 1, None, None, 10, 10),

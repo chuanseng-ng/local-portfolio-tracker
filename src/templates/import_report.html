@@ -33,9 +33,16 @@
   {% endfor %}
   {% if item.parted %}
     <p class="where">They first part at {{ item.parted.sheet }} row {{ item.parted.row }}.
-      The running {{ item.parted.field|lower }} {{ "differ" if item.parted.field == "Units" else "differs" }} there.</p>
+      {{ item.parted.note }}</p>
     {{ three(item.parted) }}
   {% endif %}
+{% endmacro %}
+
+{#- One market's total of one figure. -#}
+{% macro total(label, figure) %}
+  <h3>{{ label }} total, {{ figure.field|lower }}</h3>
+  {% if figure.note %}<p class="where">{{ figure.note }}</p>{% endif %}
+  {{ three(figure) }}
 {% endmacro %}
 
 {% block content %}
@@ -49,6 +56,7 @@
         <p class="statement">{{ opening }}</p>
         <p class="aside">{{ run.file_name }}, imported {{ fmt_date(run.imported_at.date()) }}.
           This compares the app as it is now, so a change made since shows here.</p>
+        {% if not_compared %}<p class="aside">{{ not_compared }}</p>{% endif %}
         {% if not_available %}
           <p class="aside">{{ "{:,}".format(not_available) }} {{ "figure was" if not_available == 1 else "figures were" }} not available in the spreadsheet and {{ "was" if not_available == 1 else "were" }} not compared.</p>
         {% endif %}
@@ -59,10 +67,9 @@
       {% for section in sections %}
         <section class="part differences">
           <h2>{{ section.label }}</h2>
-          {% for total in section.totals %}
+          {% for figure in section.totals %}
             <div class="difference">
-              <h3>{{ section.label }} total, {{ total.field|lower }}</h3>
-              {{ three(total) }}
+              {{ total(section.label, figure) }}
             </div>
           {% endfor %}
           {% for item in section.instruments %}
@@ -87,9 +94,14 @@
           {% if more_changes %}
             <p>And {{ "{:,}".format(more_changes) }} more {{ "change" if more_changes == 1 else "changes" }}.</p>
           {% endif %}
-          {% for item in reduced if item.figures or item.parted %}
+          {% for item in changed if item.figures or item.parted %}
             <div class="difference">
               {{ instrument(item) }}
+            </div>
+          {% endfor %}
+          {% for label, figure in changed_totals %}
+            <div class="difference">
+              {{ total(label, figure) }}
             </div>
           {% endfor %}
         </section>

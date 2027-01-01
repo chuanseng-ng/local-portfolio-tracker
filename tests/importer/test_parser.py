@@ -362,6 +362,7 @@ def test_selling_more_than_is_held() -> None:
     sheets = happy()
     # The owner's rule: it sells what is held. See test_awkward_rows.py.
     set_cell(sheets, "Transactions", 7, "Transacted Units", 101)
+    set_cell(sheets, "Transactions", 7, "Cumulative Units", -1)
     book, problems = parse_workbook(build(sheets), TODAY)
     assert problems == []
     assert book is not None

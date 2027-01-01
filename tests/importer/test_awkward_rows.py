@@ -148,6 +148,7 @@ def test_a_name_both_crypto_and_not_is_a_problem(crypto_first: bool) -> None:
 def test_an_oversell_is_reduced_and_later_rows_still_follow() -> None:
     sheets = happy()
     sheets["Transactions"][6][3] = 150  # row 7: 100 are held
+    sheets["Transactions"][6][7] = -50  # its running total, from the typed units
     workbook_rows = sheets["Transactions"]
     workbook_rows[7:7] = [
         txn(day(2024, 6, 4), "Buy", "Orchid Bank", 10, 11),
@@ -192,7 +193,7 @@ def test_rows_are_taken_in_date_order_not_sheet_order() -> None:
     sheets["Transactions"].insert(
         1, txn(day(2024, 6, 10), "Sell", "Orchid Bank", 60, 12)
     )
-    assert parsed(sheets).adjustments == ()
+    assert adjustments(parsed(sheets), "sell_reduced") == []
 
 
 def test_a_sell_with_nothing_held_is_a_problem() -> None:
@@ -261,11 +262,12 @@ def test_a_reduced_instruments_differences_are_explained(conn: Any) -> None:
     assert "units" in {item.field for item in changed.differences}
     assert changed.parted is not None
     assert changed.parted.row == 7
-    # Units, cost and realised of its summary row, and two of row 7.
-    assert found.explained == 5
+    # Units, cost and realised of its summary row, and the same of row 7.
+    assert found.explained == 6
     assert found.compared == found.matched + found.explained
-    # Its figures are left out of the totals, which would differ for no new reason.
-    assert all(total.matched for total in found.totals)
+    # The totals include it, and differ only by what is explained.
+    assert all(total.matched or total.explained for total in found.totals)
+    assert any(total.explained for total in found.totals)
 
 
 def test_other_instruments_differences_still_count(conn: Any) -> None:
