@@ -1,0 +1,54 @@
+"""Instrument prices and exchange rates. Writes are left for the caller to commit."""
+
+from __future__ import annotations
+
+import datetime as dt
+import sqlite3
+from decimal import Decimal
+from typing import Literal
+
+
+def latest_feed_price(
+    conn: sqlite3.Connection, instrument_id: int
+) -> tuple[Decimal, dt.date] | None:
+    row = conn.execute(
+        "SELECT price, date FROM prices "
+        "WHERE instrument_id = ? AND source = 'feed' "
+        "ORDER BY date DESC LIMIT 1",
+        (instrument_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return Decimal(row["price"]), dt.date.fromisoformat(row["date"])
+
+
+def set_price(
+    conn: sqlite3.Connection,
+    instrument_id: int,
+    date: dt.date,
+    price: Decimal,
+    source: Literal["feed", "manual"],
+) -> None:
+    """Record the price for a day, replacing any already there."""
+    conn.execute(
+        "INSERT INTO prices (instrument_id, date, price, source) "
+        "VALUES (?, ?, ?, ?) ON CONFLICT (instrument_id, date) "
+        "DO UPDATE SET price = excluded.price, source = excluded.source",
+        (instrument_id, date.isoformat(), str(price), source),
+    )
+
+
+def latest_rate(conn: sqlite3.Connection, pair: str) -> Decimal | None:
+    row = conn.execute(
+        "SELECT rate FROM fx_rates WHERE pair = ? ORDER BY date DESC LIMIT 1",
+        (pair,),
+    ).fetchone()
+    return None if row is None else Decimal(row["rate"])
+
+
+def set_rate(conn: sqlite3.Connection, pair: str, date: dt.date, rate: Decimal) -> None:
+    conn.execute(
+        "INSERT INTO fx_rates (pair, date, rate) VALUES (?, ?, ?) "
+        "ON CONFLICT (pair, date) DO UPDATE SET rate = excluded.rate",
+        (pair, date.isoformat(), str(rate)),
+    )

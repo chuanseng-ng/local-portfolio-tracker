@@ -13,6 +13,7 @@ from flask_wtf import CSRFProtect
 from flask_wtf.csrf import CSRFError
 from waitress import serve
 
+from demo.seed import seed
 from routes import auth_routes, health_routes
 from setup.auth import (
     LoginLimiter,
@@ -40,6 +41,8 @@ def _prepare_database(config: Config) -> None:
     config.data_dir.mkdir(parents=True, exist_ok=True)
     with closing(connect(config.data_dir / DB_FILENAME)) as conn:
         migrate(conn)
+        if config.demo:
+            seed(conn)  # only fills a database that has no instruments
 
 
 def create_app(config: Config) -> Flask:

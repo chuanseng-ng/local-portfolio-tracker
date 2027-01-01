@@ -1,0 +1,158 @@
+"""Transactions. Writes are left for the caller to commit.
+
+That lets a caller check the whole history after a change and roll back.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from domain.ledger import Txn
+
+
+@dataclass(frozen=True)
+class TxnRow(Txn):
+    instrument_id: int
+    instrument_name: str
+    market_code: str
+    remarks: str | None
+
+
+_SELECT = (
+    "SELECT t.*, i.name AS instrument_name, i.market_code "
+    "FROM transactions t JOIN instruments i ON i.id = t.instrument_id "
+)
+
+
+def _txn(row: sqlite3.Row) -> Txn:
+    ratio = row["split_ratio"]
+    return Txn(
+        id=row["id"],
+        date=date.fromisoformat(row["date"]),
+        type=row["type"],
+        units=Decimal(row["units"]),
+        price=Decimal(row["price"]),
+        fees=Decimal(row["fees"]),
+        split_ratio=None if ratio is None else Decimal(ratio),
+    )
+
+
+def _txn_row(row: sqlite3.Row) -> TxnRow:
+    return TxnRow(
+        **vars(_txn(row)),
+        instrument_id=row["instrument_id"],
+        instrument_name=row["instrument_name"],
+        market_code=row["market_code"],
+        remarks=row["remarks"],
+    )
+
+
+def _values(txn: Txn, remarks: str | None) -> tuple[str | None, ...]:
+    """date, type, units, price, fees, split_ratio, remarks as stored."""
+    return (
+        txn.date.isoformat(),
+        txn.type,
+        str(txn.units),
+        str(txn.price),
+        str(txn.fees),
+        None if txn.split_ratio is None else str(txn.split_ratio),
+        remarks,
+    )
+
+
+def list_for_instrument(conn: sqlite3.Connection, instrument_id: int) -> list[Txn]:
+    rows = conn.execute(
+        "SELECT * FROM transactions WHERE instrument_id = ? ORDER BY date, id",
+        (instrument_id,),
+    )
+    return [_txn(row) for row in rows]
+
+
+def list_filtered(
+    conn: sqlite3.Connection,
+    *,
+    market_code: str | None = None,
+    instrument_id: int | None = None,
+    type: str | None = None,
+    year: int | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[TxnRow]:
+    """Newest first; a filter left as None does not restrict."""
+    clauses: list[str] = []
+    params: list[str | int] = []
+    if market_code is not None:
+        clauses.append("i.market_code = ?")
+        params.append(market_code)
+    if instrument_id is not None:
+        clauses.append("t.instrument_id = ?")
+        params.append(instrument_id)
+    if type is not None:
+        clauses.append("t.type = ?")
+        params.append(type)
+    if year is not None:
+        clauses.append("t.date BETWEEN ? AND ?")
+        params += [f"{year:04d}-01-01", f"{year:04d}-12-31"]
+    # Only the fixed fragments above are joined; values are all parameters.
+    where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
+    rows = conn.execute(
+        _SELECT + where + "ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?",
+        (*params, limit, offset),
+    )
+    return [_txn_row(row) for row in rows]
+
+
+def get(conn: sqlite3.Connection, id: int) -> TxnRow | None:
+    row = conn.execute(_SELECT + "WHERE t.id = ?", (id,)).fetchone()
+    return _txn_row(row) if row else None
+
+
+def insert(
+    conn: sqlite3.Connection, instrument_id: int, txn: Txn, remarks: str | None
+) -> int:
+    """Add a transaction and return its id.
+
+    A ``txn`` that already has an id (a deleted row being put back) keeps it if
+    it is still free, so that it keeps its order among that day's rows.
+    """
+    cursor = conn.execute(
+        "INSERT INTO transactions "
+        "(id, date, type, units, price, fees, split_ratio, remarks, instrument_id) "
+        # A NULL id makes SQLite choose the next one.
+        "VALUES ((SELECT ? WHERE NOT EXISTS "
+        "(SELECT 1 FROM transactions WHERE id = ?)), ?, ?, ?, ?, ?, ?, ?, ?)",
+        (txn.id, txn.id, *_values(txn, remarks), instrument_id),
+    )
+    assert cursor.lastrowid is not None  # noqa: S101 - always set by an INSERT
+    return cursor.lastrowid
+
+
+def update(conn: sqlite3.Connection, id: int, txn: Txn, remarks: str | None) -> None:
+    """Change a transaction in place; it stays with its instrument."""
+    cursor = conn.execute(
+        "UPDATE transactions SET date = ?, type = ?, units = ?, price = ?, "
+        "fees = ?, split_ratio = ?, remarks = ? WHERE id = ?",
+        (*_values(txn, remarks), id),
+    )
+    if not cursor.rowcount:
+        raise LookupError(f"No transaction {id}")
+
+
+def delete(conn: sqlite3.Connection, id: int) -> TxnRow:
+    """Remove a transaction and return what it was, for undo."""
+    row = get(conn, id)
+    if row is None:
+        raise LookupError(f"No transaction {id}")
+    conn.execute("DELETE FROM transactions WHERE id = ?", (id,))
+    return row
+
+
+def years(conn: sqlite3.Connection) -> list[int]:
+    """Years that have transactions, newest first."""
+    rows = conn.execute(
+        "SELECT DISTINCT substr(date, 1, 4) FROM transactions ORDER BY 1 DESC"
+    )
+    return [int(row[0]) for row in rows]
