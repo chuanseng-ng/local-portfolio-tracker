@@ -131,9 +131,9 @@ Phone / laptop (Tailscale) ──> NAS :7171 ──> container "portfolio-tracke
 | Table | Holds |
 | --- | --- |
 | markets | code (SGD, USD, GBP, TWD, extensible), currency, display order |
-| instruments | name, market, category (Dividend, Growth, Cold Storage, Archive, Cash), sector, feed ticker, manual price, last dividend per unit, archived flag |
+| instruments | name, market, category (Dividend, Growth, Cold Storage, Archive, Cash), sector, feed ticker, manual price, annual dividend per unit, archived flag |
 | transactions | date, type (Buy, Sell, Div, Split), instrument, units, price per unit, fees, split ratio, remarks |
-| cash_entries | date, flow (Inflow, Outflow), sub-flow, amount in base currency, related asset, conversion ratio, remarks |
+| cash_entries | date, flow (Inflow, Outflow), sub-flow, amount in base currency, related asset, conversion ratio, remarks, optional link to the transaction that created it |
 | manual_holdings | unlisted funds: name, cost, current value, as-of date |
 | retirement_balances | CPF accounts (Ordinary, OA-Invest, Special, Medisave, Retirement) and SRS: amount, remarks, as-of date |
 | prices | instrument, date, price, source (feed or manual) |
@@ -157,12 +157,24 @@ Inferred from the sheet's values and confirmed on sample rows:
 - Split: units × ratio; total cost unchanged.
 - Unrealised gain = units × last price − remaining cost.
 - Last price = manual price if set, otherwise the latest feed price.
-- Expected annual dividends = units × last dividend per unit.
+- Expected annual dividends = units × annual dividend per unit. The sheet's
+  "Last DPU" column is a full-year figure typed by hand (its yields only make
+  sense that way). The app labels it "annual dividend per unit", keeps it
+  hand-maintained, and never changes it when a Div is recorded. **(call)**
 - Foreign markets are shown in their own currency on their holdings page and
   converted to SGD on the summary.
 
 Not yet provable from values alone, so **the builder must match the sheet
-rather than guess**:
+rather than guess**. Whatever the sheet does is kept, even where another
+method might be more correct **(call)**; changing a method is a later,
+separate decision for the owner.
+
+How the builder finds out: the owner supplies the sheet as an .xlsx download,
+which contains the cell formulas and the exact layout. It is read in a
+scratch folder outside the repository and never committed. Stage 2 starts
+with reading it and writing down the three answers below and the tab layouts
+(headers and positions only, no figures) in this document. Until the file is
+supplied, stage 2 cannot start; stage 1 can.
 
 - Which FX rate converts foreign cost, realised gains and dividends to SGD
   (today's rate for everything, or the rate at transaction time).
@@ -207,6 +219,12 @@ back to the owner before the sheet is retired.
 - Daily job, default 00:05 Asia/Singapore (the sheet snapshots at midnight):
   fetch prices and FX, write the day's snapshot row, take a database backup.
   A "refresh now" button runs the fetch on demand.
+- Snapshot rows must line up with the imported history: each row uses the
+  latest price available at job time for every market (as the sheet did) and
+  is dated the way the sheet's script dates its rows. The script's dating is
+  read from the owner's file or, failing that, from the owner pasting the
+  script; the default if neither is available is the job's run date.
+  **(call)**
 - If the container was off at job time, the job runs at next start and
   writes that day's snapshot only. Missed days stay missing. **(call)**
 
@@ -289,9 +307,21 @@ Summary (phone sketch, figures invented)
   seconds.
 - Editing or deleting an old transaction recomputes everything after it and
   shows the before/after of the position for confirmation.
-- Cash: the ledger with running total, and an add form. On the transaction
-  form a checked-by-default box "also record in cash ledger" writes the
-  matching cash entry, so the owner no longer types it twice. **(call)**
+- Cash: the ledger with running total, and an add form. The owner's ledger
+  already records every trade by hand (purchase, sale proceeds, dividend),
+  usually with a matching money injection. So on the transaction form a
+  checked-by-default box "also record in cash ledger" writes that entry
+  **(call)**:
+  - Buy → Outflow / Purchase of Asset. Sell → Inflow / Proceeds from Sale.
+    Div → Inflow / Dividend Income. Split → nothing.
+  - Amount is in SGD: trade amount × a conversion ratio that defaults to the
+    latest FX rate and can be overtyped with the rate actually paid.
+  - A second box, "paid with new money", also writes the matching Money
+    Injection (for a buy) so the running total stays as the owner keeps it
+    today. Off by default for sells and dividends.
+  - The cash entry is linked to its transaction: editing, deleting or
+    undoing the transaction updates or removes it. Cash entries typed
+    directly, and all imported ones, are independent and never touched.
   Imported cash rows are kept exactly as they were.
 - History: value, cost and gain over time with range buttons (1M, 6M, 1Y,
   All), plus dividends over time. Read-only.
