@@ -74,6 +74,21 @@ feed, daily job, backups, Tailscale docs.
    purchase; realised gain and dividends from before are kept.
    (Task 3 `test_rebuy_after_full_exit_restarts_average_cost`.)
 
+## Amendments (these override the task text below)
+
+- Task 5's `test_pages_render_with_empty_database` covers only `/` and
+  `/holdings/SGD`; the `/transactions` case moves to Task 6.
+- Bootstrap's CSS embeds `data:` SVG icons, which the CSP blocks. Task 1
+  overrides those rules in `app.css` with local SVG files under
+  `src/static/icons/ui/`. The CSP is not loosened.
+- `demo.seed.seed(conn, today: date | None = None)`: feed-price dates are
+  relative to `today` (default: the current date); tests pass a fixed date.
+- Chart data is passed to the page as strings, keeping `float` out of `src/`.
+- Task 8: the docs state that the container needs
+  `PORTFOLIO_ALLOW_REMOTE=true` to be reachable through its published port,
+  and CI installs its own Chromium (`playwright install --with-deps
+  chromium`); the "do not install" rule applies only to the build machine.
+
 ---
 
 ## File Structure
