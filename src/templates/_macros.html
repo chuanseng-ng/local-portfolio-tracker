@@ -1,3 +1,45 @@
+{#- Every money figure goes through money() or price(), which is what the
+    "Hide" toggle masks. Percentages and units stay visible. -#}
+{% macro money(amount, symbol, sign="") -%}
+  <span class="amount"><span class="amount-value">{{ sign }}{{ fmt_money(amount, symbol) }}</span></span>
+{%- endmacro %}
+
+{#- A per-unit price or cost, to four places; "–" when there is none. -#}
+{% macro price(amount, symbol) -%}
+  {%- if amount is none -%}–{%- else -%}
+  <span class="amount"><span class="amount-value">{{ symbol }} {{ fmt_price(amount) }}</span></span>
+  {%- endif -%}
+{%- endmacro %}
+
+{#- A gain or loss: arrow and sign as well as colour. -#}
+{% macro gain(amount, pct, symbol) -%}
+  {%- set way = trend(amount) -%}
+  <span class="figure-change {{ way }}">
+    {%- if way == "gain" %}<span aria-hidden="true">▲</span> {{ money(amount, symbol, "+") }}
+    {%- elif way == "loss" %}<span aria-hidden="true">▼</span> {{ money(amount, symbol) }}
+    {%- else %}{{ money(amount, symbol) }}{% endif %}
+    {%- if pct is not none %} <span class="figure-pct">{{ fmt_pct(pct) }}</span>{% endif -%}
+  </span>
+{%- endmacro %}
+
+{#- Where a held position's price comes from, when that is worth saying. -#}
+{% macro price_tag(source, stale) -%}
+  {%- if source is none %}<span class="tag tag-warn">no price</span>
+  {%- elif source == "manual" %}<span class="tag">manual</span>
+  {%- elif stale %}<span class="tag tag-warn">stale</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro empty_state(title, text) %}
+  <div class="card empty-state">
+    <div class="card-body">
+      <h2 class="h5">{{ title }}</h2>
+      <p class="text-body-secondary">{{ text }}</p>
+      <a class="btn btn-success" href="/transactions/new">Add a transaction</a>
+    </div>
+  </div>
+{% endmacro %}
+
 {#- Navigation, shared by the top bar (desktop) and bottom bar (phone).
     `menu` is "dropdown" or "dropup": which way the More menu opens. -#}
 {% macro nav_items(menu) %}

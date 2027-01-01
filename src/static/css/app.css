@@ -339,3 +339,474 @@ body.signed-in main {
 .carousel-control-next-icon {
     background-image: url("/static/icons/ui/chevron-right.svg");
 }
+
+/* ----------------------------------------------------------------------------
+ * Figures
+ * ------------------------------------------------------------------------- */
+:root,
+[data-bs-theme="light"] {
+    --ft-gain: #047857;
+    --ft-loss: #b91c1c;
+    --ft-warn: #92400e;
+    --ft-warn-bg: #fef3c7;
+    --series-1: #047857;
+    --series-2: #2563eb;
+    --series-3: #d97706;
+    --series-4: #7c3aed;
+}
+
+[data-bs-theme="dark"] {
+    --ft-gain: #34d399;
+    --ft-loss: #f87171;
+    --ft-warn: #fcd34d;
+    --ft-warn-bg: rgba(251, 191, 36, 0.14);
+    --series-1: #34d399;
+    --series-2: #60a5fa;
+    --series-3: #fbbf24;
+    --series-4: #a78bfa;
+}
+
+.card-body {
+    padding: 1.25rem;
+}
+
+@media (min-width: 768px) {
+    .card-body {
+        padding: 1.5rem;
+    }
+}
+
+.card-title {
+    margin-bottom: 0.75rem;
+    font-size: 1.05rem;
+}
+
+.metric-label {
+    margin-bottom: 0.25rem;
+    color: var(--ft-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.metric-value {
+    margin-bottom: 0.25rem;
+    font-family: "Space Grotesk", var(--bs-body-font-family);
+    font-size: clamp(1.9rem, 9vw, 2.75rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.metric-change {
+    margin-bottom: 0.25rem;
+    font-size: 1.05rem;
+}
+
+.metric-value,
+.metric-change,
+.stat-list dd,
+.row-list,
+.holding-cards,
+.holdings-table,
+.footnote,
+.notice {
+    font-variant-numeric: tabular-nums;
+}
+
+.amount,
+.figure-pct {
+    white-space: nowrap;
+}
+
+/* The "Hide" toggle: the figure goes altogether, so its length says nothing. */
+.amounts-hidden .amount-value {
+    display: none;
+}
+
+.amounts-hidden .amount::after {
+    content: "•••";
+}
+
+.figure-change {
+    font-weight: 600;
+}
+
+.figure-change.gain {
+    color: var(--ft-gain);
+}
+
+.figure-change.loss {
+    color: var(--ft-loss);
+}
+
+.tag {
+    display: inline-block;
+    padding: 0.05rem 0.45rem;
+    border: 1px solid var(--ft-border);
+    border-radius: 999px;
+    color: var(--ft-muted);
+    font-family: var(--bs-body-font-family);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.5;
+    vertical-align: 0.08em;
+    white-space: nowrap;
+}
+
+.tag-warn {
+    border-color: transparent;
+    color: var(--ft-warn);
+    background-color: var(--ft-warn-bg);
+}
+
+.tag-type {
+    min-width: 3.2rem;
+    text-align: center;
+}
+
+.notice {
+    margin: 0.75rem 0 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    color: var(--ft-warn);
+    background-color: var(--ft-warn-bg);
+    font-size: 0.875rem;
+}
+
+.footnote {
+    margin: 0.75rem 0 0;
+    color: var(--ft-muted);
+    font-size: 0.8125rem;
+}
+
+/* Label on the left, figure on the right. */
+.stat-list {
+    margin: 0;
+}
+
+.stat-list > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--ft-border);
+}
+
+.stat-list > div:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.stat-list dt {
+    color: var(--ft-muted);
+    font-weight: 400;
+}
+
+.stat-list dd {
+    margin: 0 0 0 auto;
+    font-weight: 600;
+    text-align: right;
+}
+
+.stat-rule {
+    margin-top: 1rem;
+    border-top: 1px solid var(--ft-border);
+}
+
+.dt-note {
+    display: block;
+    font-size: 0.8125rem;
+}
+
+/* ----------------------------------------------------------------------------
+ * Lists: name and figure, then the supporting detail underneath
+ * ------------------------------------------------------------------------- */
+.row-list,
+.holding-cards {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row-list > li {
+    border-top: 1px solid var(--ft-border);
+}
+
+.row-link,
+.txn-row {
+    display: grid;
+    /* Three columns, so that a long gain underneath does not squeeze the name. */
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "main main figure"
+        "sub end end"
+        "detail detail detail";
+    align-items: baseline;
+    gap: 0.2rem 0.75rem;
+    min-height: 44px;
+}
+
+.row-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.row-link:hover .row-name {
+    color: var(--ft-accent);
+}
+
+.row-list .row-link,
+.row-list .txn-row {
+    padding: 0.8rem 0;
+}
+
+.row-main {
+    grid-area: main;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.row-name {
+    font-weight: 600;
+}
+
+.row-figure {
+    grid-area: figure;
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-align: right;
+}
+
+.row-sub,
+.row-detail {
+    color: var(--ft-muted);
+    font-size: 0.875rem;
+}
+
+.row-sub {
+    grid-area: sub;
+}
+
+.row-end {
+    grid-area: end;
+    text-align: right;
+}
+
+.row-detail {
+    display: flex;
+    grid-area: detail;
+    flex-wrap: wrap;
+    gap: 0.1rem 1rem;
+}
+
+.holding-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.holding-cards .row-link {
+    padding: 1rem;
+}
+
+.swatch {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.5rem;
+    border-radius: 3px;
+}
+
+.series-1 {
+    background-color: var(--series-1);
+}
+
+.series-2 {
+    background-color: var(--series-2);
+}
+
+.series-3 {
+    background-color: var(--series-3);
+}
+
+.series-4 {
+    background-color: var(--series-4);
+}
+
+.chart-ring {
+    position: relative;
+    height: 13rem;
+}
+
+.empty-state {
+    max-width: 30rem;
+    margin: 2rem auto;
+    text-align: center;
+}
+
+/* ----------------------------------------------------------------------------
+ * Holdings and instrument pages
+ * ------------------------------------------------------------------------- */
+.page-head {
+    margin: 0.5rem 0 1rem;
+}
+
+.page-head h1 {
+    margin-bottom: 0.15rem;
+    font-size: 1.6rem;
+    overflow-wrap: anywhere;
+}
+
+.page-head p {
+    margin: 0;
+    color: var(--ft-muted);
+}
+
+.market-tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin: 0 0 1rem;
+    padding: 0.25rem;
+    border: 1px solid var(--ft-border);
+    border-radius: 12px;
+    background-color: var(--ft-surface);
+    list-style: none;
+}
+
+.market-tabs li {
+    flex: 1 1 0;
+}
+
+.market-tabs a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 8px;
+    color: var(--ft-muted);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.market-tabs a.active {
+    color: var(--ft-accent);
+    background-color: rgba(var(--ft-accent-rgb), 0.12);
+}
+
+@media (min-width: 768px) {
+    .market-tabs {
+        max-width: 24rem;
+    }
+}
+
+.list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+/* A link styled as a button does not centre its text by itself. */
+a.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--ft-muted);
+    --bs-btn-border-color: var(--ft-border);
+    --bs-btn-bg: var(--ft-surface);
+    --bs-btn-hover-color: var(--ft-text);
+    --bs-btn-hover-bg: var(--ft-surface);
+    --bs-btn-hover-border-color: var(--ft-muted);
+    --bs-btn-active-color: var(--ft-text);
+    --bs-btn-active-bg: var(--ft-surface);
+    --bs-btn-active-border-color: var(--ft-muted);
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: center;
+}
+
+.holdings-table {
+    --bs-table-bg: transparent;
+    margin: 0;
+}
+
+.holdings-table > thead th {
+    padding-top: 0;
+    color: var(--ft-muted);
+    font-size: 0.74rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    vertical-align: bottom;
+}
+
+.holdings-table > :not(caption) > * > * {
+    padding-right: 0.4rem;
+    padding-left: 0.4rem;
+}
+
+.holdings-table > tbody > tr > * {
+    vertical-align: middle;
+}
+
+.holdings-table > tbody > tr:last-child > * {
+    border-bottom: 0;
+}
+
+.holdings-table .num {
+    text-align: right;
+}
+
+.holdings-table .figure-pct,
+.holdings-table .cell-sub {
+    display: block;
+}
+
+.cell-sub {
+    color: var(--ft-muted);
+    font-size: 0.75rem;
+}
+
+.sort-link,
+.name-link,
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: none;
+}
+
+.sort-link {
+    gap: 0.2rem;
+    color: inherit;
+}
+
+.name-link {
+    margin-right: 0.35rem;
+    color: var(--ft-text);
+    font-weight: 600;
+}
+
+.back-link {
+    gap: 0.35rem;
+    font-weight: 500;
+}
+
+.details-card summary {
+    display: list-item;
+    font-family: "Space Grotesk", var(--bs-body-font-family);
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+}

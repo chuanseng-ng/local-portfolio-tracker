@@ -8,6 +8,7 @@
   <title>{% block title %}Portfolio{% endblock %}</title>
   {#- Not deferred: sets the theme before the first paint. #}
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/hide_amounts.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
@@ -30,6 +31,9 @@
   </header>
 
   <main class="container py-3">
+    {% for message in get_flashed_messages() %}
+      <div class="alert alert-success" role="status">{{ message }}</div>
+    {% endfor %}
     {% block content %}{% endblock %}
   </main>
 

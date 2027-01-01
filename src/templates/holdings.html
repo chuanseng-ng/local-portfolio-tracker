@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, price, gain, price_tag, empty_state %}
+{% set label = labels.get(market.code, market.code) %}
+{% block title %}{{ label }} holdings — Portfolio{% endblock %}
+
+{% macro here(sort_by, closed) -%}
+  {{ url_for("holdings.holdings", market_code=market.code, sort=sort_by, closed=1 if closed else none) }}
+{%- endmacro %}
+
+{% macro sort_heading(key, class="num") %}
+  <th scope="col" class="{{ class }}" {% if sort == key %}aria-sort="{{ 'ascending' if key == 'name' else 'descending' }}"{% endif %}>
+    <a class="sort-link" href="{{ here(key, show_closed) }}">{{ sorts[key] }}{% if sort == key %}
+      <span aria-hidden="true">{{ "↑" if key == "name" else "↓" }}</span>{% endif %}</a>
+  </th>
+{% endmacro %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>{{ label }} securities</h1>
+    <p>All amounts in {{ market.symbol }}</p>
+  </div>
+
+  <nav aria-label="Market">
+    <ul class="market-tabs">
+      {% for tab in tabs %}
+        <li><a href="{{ url_for('holdings.holdings', market_code=tab.code) }}"
+               {% if tab.code == market.code %}class="active" aria-current="page"{% endif %}>{{ labels.get(tab.code, tab.code) }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  {% if not traded %}
+    {{ empty_state("No transactions yet",
+                   "Add a purchase in this market and it appears here.") }}
+  {% else %}
+    <section class="card mb-3" aria-labelledby="market-value-label">
+      <div class="card-body">
+        <p class="metric-label" id="market-value-label">Market value</p>
+        <p class="metric-value">{{ money(total.value, market.symbol) }}</p>
+        <p class="metric-change">
+          {{ gain(total.unrealised, total_pct, market.symbol) }}
+          <span class="text-body-secondary">unrealised</span>
+        </p>
+        {% if total.unpriced_count %}
+          <p class="notice"><span aria-hidden="true">⚠</span>
+            Not counted: {{ total.unpriced_count }} without a price</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <div class="list-toolbar">
+      <div class="dropdown">
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">Sort: {{ sorts[sort] }}</button>
+        <ul class="dropdown-menu">
+          {% for key, name in sorts.items() %}
+            <li><a class="dropdown-item{% if key == sort %} active{% endif %}"
+                   href="{{ here(key, show_closed) }}">{{ name }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% if closed_count %}
+        <a class="btn btn-outline-secondary" href="{{ here(sort, not show_closed) }}">
+          {{ "Hide closed" if show_closed else "Show closed (%d)"|format(closed_count) }}</a>
+      {% endif %}
+    </div>
+
+    {% if not holdings %}
+      <div class="card empty-state">
+        <div class="card-body">
+          <h2 class="h5">Every position here is closed</h2>
+          <p class="text-body-secondary mb-0">Use "Show closed" to see them.</p>
+        </div>
+      </div>
+    {% else %}
+      <ul class="holding-cards d-md-none">
+        {% for holding in holdings %}
+          {% set v = holding.valuation %}
+          <li class="card">
+            <a class="row-link" href="/instruments/{{ holding.instrument.id }}">
+              <span class="row-main"><span class="row-name">{{ holding.instrument.name }}</span></span>
+              <span class="row-figure">
+                {% if holding.closed %}<span class="tag">closed</span>
+                {% elif v.market_value is none %}{{ price_tag(none, false) }}
+                {% else %}{{ money(v.market_value, market.symbol) }}{% endif %}
+              </span>
+              <span class="row-sub">
+                {{ fmt_units(v.position.units) }} units
+                {% if not holding.closed and v.price_source %}{{ price_tag(v.price_source, holding.stale) }}{% endif %}
+              </span>
+              <span class="row-sub row-end">
+                {% if holding.closed %}Realised {{ gain(v.position.realised, none, market.symbol) }}
+                {% elif v.unrealised is not none %}{{ gain(v.unrealised, v.unrealised_pct, market.symbol) }}
+                {% endif %}
+              </span>
+              {% if not holding.closed %}
+                <span class="row-detail">
+                  <span>Avg {{ price(v.position.avg_cost, market.symbol) }}</span>
+                  {% if v.last_price is none %}<span>Cost {{ money(v.position.cost, market.symbol) }}</span>
+                  {% else %}<span>Last {{ price(v.last_price, market.symbol) }}</span>{% endif %}
+                </span>
+              {% endif %}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <div class="card d-none d-md-block">
+        <div class="card-body">
+          <table class="table holdings-table">
+            <thead>
+              <tr>
+                {{ sort_heading("name", "") }}
+                {{ sort_heading("units") }}
+                {{ sort_heading("avg_cost") }}
+                {{ sort_heading("price") }}
+                {{ sort_heading("value") }}
+                {{ sort_heading("gain") }}
+              </tr>
+            </thead>
+            <tbody>
+              {% for holding in holdings %}
+                {% set v = holding.valuation %}
+                <tr>
+                  <th scope="row">
+                    <a class="name-link" href="/instruments/{{ holding.instrument.id }}">{{ holding.instrument.name }}</a>
+                    {% if holding.closed %}<span class="tag">closed</span>
+                    {% else %}{{ price_tag(v.price_source, holding.stale) }}{% endif %}
+                  </th>
+                  <td class="num">{{ fmt_units(v.position.units) }}</td>
+                  <td class="num">{{ price(v.position.avg_cost, market.symbol) }}</td>
+                  <td class="num">{{ price(none if holding.closed else v.last_price, market.symbol) }}</td>
+                  <td class="num">
+                    {%- if holding.closed or v.market_value is none %}–
+                    {%- else %}{{ money(v.market_value, market.symbol) }}{% endif -%}
+                  </td>
+                  <td class="num">
+                    {% if holding.closed %}
+                      {{ gain(v.position.realised, none, market.symbol) }}
+                      <span class="cell-sub">realised</span>
+                    {% elif v.unrealised is not none %}
+                      {{ gain(v.unrealised, v.unrealised_pct, market.symbol) }}
+                    {% else %}–{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

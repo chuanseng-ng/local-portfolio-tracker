@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sys
 from contextlib import closing
-from datetime import timedelta
+from datetime import date, timedelta
 
 from flask import Flask, render_template
 from flask.typing import ResponseReturnValue
@@ -14,22 +14,23 @@ from flask_wtf.csrf import CSRFError
 from waitress import serve
 
 from demo.seed import seed
-from routes import auth_routes, health_routes
-from setup.auth import (
-    LoginLimiter,
-    login_required,
-    make_local_only_guard,
-    require_login,
+from routes import (
+    auth_routes,
+    health_routes,
+    holdings_routes,
+    instrument_routes,
+    summary_routes,
 )
+from setup.auth import LoginLimiter, make_local_only_guard, require_login
 from setup.config import Config, ConfigError
 from setup.db import DB_FILENAME, close_db, connect, migrate
+from setup.money import fmt_money, fmt_pct, fmt_price, fmt_share, fmt_units, trend
 from setup.security_headers import init_security_headers
 
 
-@login_required
-def _home() -> ResponseReturnValue:
-    # Placeholder until the summary page exists.
-    return render_template("base.html")
+def _fmt_date(day: date) -> str:
+    """For example "2 Jan 2024"."""
+    return f"{day.day} {day:%b %Y}"
 
 
 def _csrf_failed(_error: CSRFError) -> ResponseReturnValue:
@@ -72,9 +73,18 @@ def create_app(config: Config) -> Flask:
     app.register_error_handler(CSRFError, _csrf_failed)
     app.before_request(require_login)
 
-    app.register_blueprint(auth_routes.bp)
-    app.register_blueprint(health_routes.bp)
-    app.add_url_rule("/", "home", _home)
+    for helper in (fmt_money, fmt_pct, fmt_price, fmt_share, fmt_units, trend):
+        app.add_template_global(helper)
+    app.add_template_global(_fmt_date, "fmt_date")
+
+    for module in (
+        auth_routes,
+        health_routes,
+        summary_routes,
+        holdings_routes,
+        instrument_routes,
+    ):
+        app.register_blueprint(module.bp)
     return app
 
 

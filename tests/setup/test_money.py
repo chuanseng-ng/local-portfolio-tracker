@@ -4,7 +4,15 @@ from decimal import Decimal as D
 
 import pytest
 
-from setup.money import fmt_money, fmt_pct, fmt_price, fmt_units, parse_decimal
+from setup.money import (
+    fmt_money,
+    fmt_pct,
+    fmt_price,
+    fmt_share,
+    fmt_units,
+    parse_decimal,
+    trend,
+)
 
 
 def test_fmt_money_negative_and_grouping() -> None:
@@ -74,6 +82,22 @@ def test_formatters_never_raise_for_huge_figures() -> None:
     long = "123456789012345678901234567890.125"
     assert fmt_money(D(long), "S$") == "S$ 123,456,789,012,345,678,901,234,567,890.13"
     assert fmt_money(D("1E-999999999"), "S$") == "S$ 0.00"
+
+
+@pytest.mark.parametrize(
+    ("ratio", "expected"),
+    [(D("0.7869"), "78.69%"), (D("0"), "0.00%"), (D("-0.01"), "−1.00%"), (None, "–")],
+)
+def test_fmt_share_has_no_plus_sign(ratio: D | None, expected: str) -> None:
+    assert fmt_share(ratio) == expected
+
+
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [("0.005", "gain"), ("-0.005", "loss"), ("0.004", "flat"), ("-0.004", "flat")],
+)
+def test_trend_follows_the_rounded_figure(amount: str, expected: str) -> None:
+    assert trend(D(amount)) == expected
 
 
 def test_parse_decimal_accepts_plain_numbers() -> None:

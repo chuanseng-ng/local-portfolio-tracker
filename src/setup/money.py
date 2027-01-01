@@ -15,6 +15,7 @@ from decimal import (
     Decimal,
     localcontext,
 )
+from typing import Literal
 
 # U+2212, which lines up with "+" in tabular figures.
 MINUS = "−"
@@ -84,6 +85,20 @@ def fmt_units(units: Decimal) -> str:
     with localcontext(_WIDE):
         rounded = _round(units, 8)
         return f"{_sign(rounded)}{_grouped(rounded, 0)}"
+
+
+def trend(amount: Decimal) -> Literal["gain", "loss", "flat"]:
+    """Which way a money figure points, judged as it is shown (to 2 places)."""
+    with localcontext(_WIDE):
+        rounded = _round(amount, 2)
+    if rounded > 0:
+        return "gain"
+    return "loss" if rounded < 0 else "flat"
+
+
+def fmt_share(ratio: Decimal | None) -> str:
+    """A ratio that is a part or a yield: a percentage without the "+"."""
+    return fmt_pct(ratio).removeprefix("+")
 
 
 def fmt_pct(ratio: Decimal | None) -> str:

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, gain, empty_state %}
+{% block title %}Summary — Portfolio{% endblock %}
+{% block content %}
+  <h1 class="visually-hidden">Summary</h1>
+  {% if not rows %}
+    {{ empty_state("No transactions yet",
+                   "Add your first purchase and your totals appear here.") }}
+  {% else %}
+  <div class="row g-3 g-lg-4">
+    <div class="col-lg-6 d-flex flex-column gap-3 gap-lg-4">
+      <section class="card" aria-labelledby="value-label">
+        <div class="card-body">
+          <p class="metric-label" id="value-label">Portfolio value</p>
+          <p class="metric-value">{{ money(total.value, "S$") }}</p>
+          <p class="metric-change">
+            {{ gain(total.unrealised, unrealised_pct, "S$") }}
+            <span class="text-body-secondary">unrealised</span>
+          </p>
+          <p class="text-body-secondary mb-0">Cost {{ money(total.cost, "S$") }}</p>
+          {% if stale_count %}
+            <p class="notice"><span aria-hidden="true">⚠</span>
+              {{ stale_count }} price{{ "s" if stale_count != 1 }} stale since {{ fmt_date(stale_since) }}</p>
+          {% endif %}
+          {% if unpriced %}
+            <p class="notice"><span aria-hidden="true">⚠</span>
+              {% if unpriced == 1 %}1 holding has no price and is left out of totals
+              {% else %}{{ unpriced }} holdings have no price and are left out of totals{% endif %}</p>
+          {% endif %}
+          {% for row in rows if not row.bucket %}
+            <p class="notice"><span aria-hidden="true">⚠</span>
+              No exchange rate for {{ row.market.symbol }}: {{ row.label }} is left out of totals</p>
+          {% endfor %}
+        </div>
+      </section>
+
+      {% if chart %}
+        <section class="card" aria-labelledby="allocation-title">
+          <div class="card-body">
+            <h2 class="card-title" id="allocation-title">Allocation by value</h2>
+            <div class="chart-ring">
+              <canvas id="allocation-chart" role="img"
+                      aria-label="Share of portfolio value by market, listed with figures under Markets"></canvas>
+            </div>
+          </div>
+        </section>
+        <script type="application/json" id="allocation-data">{{ chart|tojson }}</script>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-6 d-flex flex-column gap-3 gap-lg-4">
+      <section class="card" aria-labelledby="markets-title">
+        <div class="card-body pb-2">
+          <h2 class="card-title" id="markets-title">Markets</h2>
+          <ul class="row-list">
+            {% for row in rows %}
+              <li>
+                <a class="row-link" href="/holdings/{{ row.market.code }}">
+                  <span class="row-main">
+                    <span class="swatch series-{{ row.slot }}" aria-hidden="true"></span>
+                    <span class="row-name">{{ row.label }}</span>
+                  </span>
+                  {% if row.bucket %}
+                    <span class="row-figure">{{ money(row.bucket.value, "S$") }}</span>
+                    <span class="row-sub">
+                      {{ fmt_share(shares[row.market.code]) }} of total
+                      {% if row.bucket.unpriced_count %}<span class="tag tag-warn">{{ row.bucket.unpriced_count }} no price</span>{% endif %}
+                    </span>
+                    <span class="row-sub row-end">
+                      {{ gain(row.bucket.unrealised,
+                              row.bucket.unrealised / row.bucket.cost if row.bucket.cost else none,
+                              "S$") }}
+                    </span>
+                  {% else %}
+                    <span class="row-figure"><span class="tag tag-warn">no exchange rate</span></span>
+                  {% endif %}
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="income-title">
+        <div class="card-body">
+          <h2 class="card-title" id="income-title">Realised and income</h2>
+          <dl class="stat-list">
+            <div><dt>Realised gain</dt><dd>{{ gain(total.realised, none, "S$") }}</dd></div>
+            <div><dt>Dividends collected</dt><dd>{{ money(total.dividends, "S$") }}</dd></div>
+            <div><dt>Expected yearly dividends</dt><dd>{{ money(total.expected_annual_dividends, "S$") }}</dd></div>
+            <div><dt>Yield on cost</dt><dd>{{ fmt_share(yield_on_cost) }}</dd></div>
+          </dl>
+          {% if rates %}
+            <p class="footnote">
+              Foreign amounts are converted to S$ at the latest rate:
+              {% for symbol, rate in rates %}{{ symbol }} 1 = S$ {{ fmt_price(rate) }}{{ ", " if not loop.last }}{% endfor %}.
+            </p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if chart %}
+    <script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  {% endif %}
+{% endblock %}

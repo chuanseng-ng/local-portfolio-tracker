@@ -1,0 +1,68 @@
+"""Reading priced positions from the database, shared by the pages."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+
+from domain.ledger import Valuation, compute_position, value
+from repository import instruments, prices, transactions
+from repository.instruments import Instrument
+
+BASE_CURRENCY = "SGD"
+# A feed price older than this is flagged.
+STALE_AFTER = timedelta(days=4)
+MARKET_LABELS = {"SGD": "SGD", "USD": "USD", "GBP": "UK", "TWD": "TWD"}
+
+
+@dataclass(frozen=True)
+class Holding:
+    instrument: Instrument
+    valuation: Valuation
+    price_date: date | None  # of the feed price, when that is the one used
+    stale: bool
+    traded: bool  # has at least one transaction
+
+    @property
+    def closed(self) -> bool:
+        return not self.valuation.position.units
+
+    @property
+    def unpriced(self) -> bool:
+        return not self.closed and self.valuation.last_price is None
+
+
+def load_holding(
+    conn: sqlite3.Connection, instrument: Instrument, today: date
+) -> Holding:
+    history = transactions.list_for_instrument(conn, instrument.id)
+    feed = prices.latest_feed_price(conn, instrument.id)
+    valuation = value(
+        compute_position(history),
+        instrument.manual_price,
+        feed[0] if feed else None,
+        instrument.annual_dividend_per_unit,
+    )
+    price_date = feed[1] if feed and valuation.price_source == "feed" else None
+    stale = bool(
+        price_date and valuation.position.units and today - price_date > STALE_AFTER
+    )
+    return Holding(instrument, valuation, price_date, stale, bool(history))
+
+
+def load_market(
+    conn: sqlite3.Connection, market_code: str, today: date
+) -> list[Holding]:
+    """Every instrument of a market that has transactions, by name."""
+    listed = instruments.list_by_market(conn, market_code, include_archived=True)
+    holdings = (load_holding(conn, instrument, today) for instrument in listed)
+    return [holding for holding in holdings if holding.traded]
+
+
+def rate_to_base(conn: sqlite3.Connection, currency: str) -> Decimal | None:
+    """What one unit of ``currency`` is worth in the base currency, if known."""
+    if currency == BASE_CURRENCY:
+        return Decimal(1)
+    return prices.latest_rate(conn, f"{currency}-{BASE_CURRENCY}")
