@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import Any
 
+from domain import cash
 from importer.model import (
     Adjustment,
     CashEntry,
@@ -19,6 +20,7 @@ from importer.model import (
     SheetFigure,
     Unlisted,
 )
+from repository import cash_entries
 
 # Every table of the owner's data, each before the tables it points to. Not the
 # markets or settings; nor the forms already sent, so that one sent again is
@@ -94,19 +96,8 @@ def delete_all(conn: sqlite3.Connection) -> None:
 
 
 def add_cash_entry(conn: sqlite3.Connection, entry: CashEntry) -> None:
-    conn.execute(
-        "INSERT INTO cash_entries (date, flow, sub_flow, amount, related_asset, "
-        "conversion_ratio, remarks) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (
-            entry.date.isoformat(),
-            entry.flow,
-            entry.sub_flow,
-            str(entry.amount),
-            entry.related_asset,
-            _text(entry.conversion_ratio),
-            entry.remarks,
-        ),
-    )
+    """An imported row: it stands on its own, tied to no trade."""
+    cash_entries.add(conn, cash.CashEntry(id=None, **asdict(entry)))
 
 
 def add_unlisted(conn: sqlite3.Connection, item: Unlisted, as_of: dt.date) -> None:

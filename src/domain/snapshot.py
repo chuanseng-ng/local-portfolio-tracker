@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import datetime as dt
 import sqlite3
-from decimal import Decimal
 
 # The summary reads holdings with these, so the two cannot disagree about one.
 from domain.holdings import load_market, rate_to_base
 from domain.summary import bucket_for_market, totals
-from repository import markets, snapshots
+from repository import cash_entries, markets, snapshots
 
 
 def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
@@ -18,8 +17,7 @@ def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
     As on the summary, a holding without a price is left out. A market without
     an exchange rate cannot be: a row of history without it would understate the
     day for good, so none is written, the skip is noted, and the currencies
-    there is no rate for are returned. The cash ledger is not built yet: cash
-    is 0.
+    there is no rate for are returned. Cash is the ledger's balance.
     """
     buckets = []
     missing: list[str] = []
@@ -45,7 +43,7 @@ def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
         day,
         cost=total.cost,
         value=total.value,
-        cash=Decimal(0),
+        cash=cash_entries.balance(conn),
         unrealised=total.unrealised,
         realised=total.realised,
         dividends_collected=total.dividends,
