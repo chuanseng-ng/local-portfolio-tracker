@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 DEFAULT_PORT = 7171
 DEFAULT_DATA_DIR = "./data"
@@ -39,6 +39,17 @@ def _flag(env: Mapping[str, str], name: str) -> bool:
     if value in _TRUE:
         return True
     raise ConfigError(f"{name} must be true or false")
+
+
+def _check_hash_is_usable(password_hash: str) -> None:
+    """Fail at startup rather than with an error at every login."""
+    try:
+        check_password_hash(password_hash, "x")
+    except Exception as error:
+        raise ConfigError(
+            "PORTFOLIO_ADMIN_PASSWORD_HASH cannot be used to check a password "
+            f"({error}); make a new one with: python -m setup.config"
+        ) from error
 
 
 def _port(env: Mapping[str, str]) -> int:
@@ -73,6 +84,7 @@ class Config:
                 "PORTFOLIO_ADMIN_PASSWORD_HASH is not a werkzeug scrypt hash; "
                 "make one with: python -m setup.config"
             )
+        _check_hash_is_usable(password_hash)
         return cls(
             admin_username=username,
             admin_password_hash=password_hash,

@@ -10,6 +10,7 @@ from datetime import timedelta
 from flask import Flask, render_template
 from flask.typing import ResponseReturnValue
 from flask_wtf import CSRFProtect
+from flask_wtf.csrf import CSRFError
 from waitress import serve
 
 from routes import auth_routes, health_routes
@@ -28,6 +29,11 @@ from setup.security_headers import init_security_headers
 def _home() -> ResponseReturnValue:
     # Placeholder until the summary page exists.
     return render_template("base.html")
+
+
+def _csrf_failed(_error: CSRFError) -> ResponseReturnValue:
+    # The session is left alone: a stale form must not log anyone out.
+    return render_template("csrf_error.html"), 400
 
 
 def _prepare_database(config: Config) -> None:
@@ -49,6 +55,8 @@ def create_app(config: Config) -> Flask:
         SESSION_COOKIE_SECURE=config.secure_cookies,
         PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
         MAX_CONTENT_LENGTH=1024 * 1024,
+        # A token lasts as long as its session, so a form left open still works.
+        WTF_CSRF_TIME_LIMIT=None,
     )
     app.extensions["portfolio_config"] = config
     app.extensions["login_limiter"] = LoginLimiter()
@@ -58,6 +66,7 @@ def create_app(config: Config) -> Flask:
     # Order matters: refuse remote clients before anything else looks at them.
     app.before_request(make_local_only_guard(config.allow_remote))
     CSRFProtect(app)
+    app.register_error_handler(CSRFError, _csrf_failed)
     app.before_request(require_login)
 
     app.register_blueprint(auth_routes.bp)

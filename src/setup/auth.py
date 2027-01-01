@@ -10,13 +10,14 @@ from collections.abc import Callable
 from functools import wraps
 from urllib.parse import urlsplit
 
-from flask import abort, redirect, request, session, url_for
+from flask import abort, current_app, redirect, request, session, url_for
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash
 
 from setup.config import Config
 
 SESSION_USER_KEY = "user"
+_SESSION_FINGERPRINT_KEY = "password_fingerprint"
 MAX_FAILURES = 5
 WINDOW_NS = 15 * 60 * 1_000_000_000
 # Bounds memory if many different addresses fail to log in.
@@ -30,9 +31,42 @@ def _redirect_to_login() -> ResponseReturnValue:
     return redirect(url_for("auth.login", next=request.path))
 
 
+def _password_fingerprint(config: Config) -> str:
+    # Keyed, because the browser can read what is in the session cookie.
+    return hmac.new(
+        config.secret_key.encode(), config.admin_password_hash.encode(), "sha256"
+    ).hexdigest()[:32]
+
+
+def start_session(config: Config) -> None:
+    """Log the admin in, replacing whatever the session held."""
+    session.clear()
+    session.permanent = True
+    session[SESSION_USER_KEY] = config.admin_username
+    session[_SESSION_FINGERPRINT_KEY] = _password_fingerprint(config)
+
+
+def _is_logged_in() -> bool:
+    """Whether the session was started under the current password.
+
+    A session from before a password change is emptied, so that nothing else
+    (such as the templates) treats it as logged in.
+    """
+    if not session.get(SESSION_USER_KEY):
+        return False
+    config: Config = current_app.extensions["portfolio_config"]
+    if hmac.compare_digest(
+        str(session.get(_SESSION_FINGERPRINT_KEY, "")), _password_fingerprint(config)
+    ):
+        return True
+    session.clear()
+    return False
+
+
 def require_login() -> ResponseReturnValue | None:
     """before_request hook: default-deny for anything not public."""
-    if request.endpoint in PUBLIC_ENDPOINTS or session.get(SESSION_USER_KEY):
+    # Checked first, so public pages also drop an outdated session.
+    if _is_logged_in() or request.endpoint in PUBLIC_ENDPOINTS:
         return None
     return _redirect_to_login()
 
@@ -42,7 +76,7 @@ def login_required[**P](
 ) -> Callable[P, ResponseReturnValue]:
     @wraps(view)
     def wrapped(*args: P.args, **kwargs: P.kwargs) -> ResponseReturnValue:
-        if not session.get(SESSION_USER_KEY):
+        if not _is_logged_in():
             return _redirect_to_login()
         return view(*args, **kwargs)
 

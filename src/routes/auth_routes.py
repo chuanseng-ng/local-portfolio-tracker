@@ -14,11 +14,11 @@ from flask import (
 from flask.typing import ResponseReturnValue
 
 from setup.auth import (
-    SESSION_USER_KEY,
     LoginLimiter,
     check_credentials,
     login_required,
     safe_next_url,
+    start_session,
 )
 from setup.config import Config
 
@@ -40,9 +40,7 @@ def login() -> ResponseReturnValue:
         error = "Wrong username or password"
         return render_template("login.html", error=error, username=username)
     limiter.reset(client)
-    session.clear()
-    session.permanent = True
-    session[SESSION_USER_KEY] = config.admin_username
+    start_session(config)
     return redirect(safe_next_url(request.args.get("next")))
 
 

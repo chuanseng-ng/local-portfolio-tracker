@@ -174,6 +174,19 @@ body.signed-in main {
     border-top: 1px solid var(--ft-border);
 }
 
+/* Four equal columns, however long each label is. */
+.bottom-nav .nav-item {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.bottom-nav .nav-link {
+    padding-right: 0.125rem;
+    padding-left: 0.125rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+
 #add-transaction {
     position: fixed;
     z-index: 1029;
@@ -228,99 +241,101 @@ body.signed-in main {
 /* ----------------------------------------------------------------------------
  * Bootstrap's embedded icons, which the content policy blocks, replaced
  * by files. One rule per Bootstrap selector (a test checks the list).
+ * The URLs are root-absolute: a url() inside a --bs-* variable resolves
+ * against Bootstrap's stylesheet, which uses it, not against this file.
  * ------------------------------------------------------------------------- */
 
 .form-select {
-    --bs-form-select-bg-img: url("../icons/ui/chevron-down.svg");
+    --bs-form-select-bg-img: url("/static/icons/ui/chevron-down.svg");
 }
 
 [data-bs-theme=dark] .form-select {
-    --bs-form-select-bg-img: url("../icons/ui/chevron-down-2.svg");
+    --bs-form-select-bg-img: url("/static/icons/ui/chevron-down-2.svg");
 }
 
 .form-check-input:checked[type=checkbox] {
-    --bs-form-check-bg-image: url("../icons/ui/check.svg");
+    --bs-form-check-bg-image: url("/static/icons/ui/check.svg");
 }
 
 .form-check-input:checked[type=radio] {
-    --bs-form-check-bg-image: url("../icons/ui/radio-dot.svg");
+    --bs-form-check-bg-image: url("/static/icons/ui/radio-dot.svg");
 }
 
 .form-check-input[type=checkbox]:indeterminate {
-    --bs-form-check-bg-image: url("../icons/ui/check-indeterminate.svg");
+    --bs-form-check-bg-image: url("/static/icons/ui/check-indeterminate.svg");
 }
 
 .form-switch .form-check-input {
-    --bs-form-switch-bg: url("../icons/ui/switch-knob.svg");
+    --bs-form-switch-bg: url("/static/icons/ui/switch-knob.svg");
 }
 
 .form-switch .form-check-input:focus {
-    --bs-form-switch-bg: url("../icons/ui/switch-knob-2.svg");
+    --bs-form-switch-bg: url("/static/icons/ui/switch-knob-2.svg");
 }
 
 .form-switch .form-check-input:checked {
-    --bs-form-switch-bg: url("../icons/ui/switch-knob-3.svg");
+    --bs-form-switch-bg: url("/static/icons/ui/switch-knob-3.svg");
 }
 
 [data-bs-theme=dark] .form-switch .form-check-input:not(:checked):not(:focus) {
-    --bs-form-switch-bg: url("../icons/ui/switch-knob-4.svg");
+    --bs-form-switch-bg: url("/static/icons/ui/switch-knob-4.svg");
 }
 
 .form-control.is-valid,
 .was-validated .form-control:valid {
-    background-image: url("../icons/ui/valid.svg");
+    background-image: url("/static/icons/ui/valid.svg");
 }
 
 .form-select.is-valid:not([multiple]):not([size]),
 .form-select.is-valid:not([multiple])[size="1"],
 .was-validated .form-select:valid:not([multiple]):not([size]),
 .was-validated .form-select:valid:not([multiple])[size="1"] {
-    --bs-form-select-bg-icon: url("../icons/ui/valid.svg");
+    --bs-form-select-bg-icon: url("/static/icons/ui/valid.svg");
 }
 
 .form-control.is-invalid,
 .was-validated .form-control:invalid {
-    background-image: url("../icons/ui/invalid.svg");
+    background-image: url("/static/icons/ui/invalid.svg");
 }
 
 .form-select.is-invalid:not([multiple]):not([size]),
 .form-select.is-invalid:not([multiple])[size="1"],
 .was-validated .form-select:invalid:not([multiple]):not([size]),
 .was-validated .form-select:invalid:not([multiple])[size="1"] {
-    --bs-form-select-bg-icon: url("../icons/ui/invalid.svg");
+    --bs-form-select-bg-icon: url("/static/icons/ui/invalid.svg");
 }
 
 .navbar {
-    --bs-navbar-toggler-icon-bg: url("../icons/ui/menu.svg");
+    --bs-navbar-toggler-icon-bg: url("/static/icons/ui/menu.svg");
 }
 
 .navbar-dark,
 .navbar[data-bs-theme=dark] {
-    --bs-navbar-toggler-icon-bg: url("../icons/ui/menu-2.svg");
+    --bs-navbar-toggler-icon-bg: url("/static/icons/ui/menu-2.svg");
 }
 
 [data-bs-theme=dark] .navbar-toggler-icon {
-    --bs-navbar-toggler-icon-bg: url("../icons/ui/menu-2.svg");
+    --bs-navbar-toggler-icon-bg: url("/static/icons/ui/menu-2.svg");
 }
 
 .accordion {
-    --bs-accordion-btn-icon: url("../icons/ui/accordion.svg");
-    --bs-accordion-btn-active-icon: url("../icons/ui/accordion-open.svg");
+    --bs-accordion-btn-icon: url("/static/icons/ui/accordion.svg");
+    --bs-accordion-btn-active-icon: url("/static/icons/ui/accordion-open.svg");
 }
 
 [data-bs-theme=dark] .accordion-button::after {
-    --bs-accordion-btn-icon: url("../icons/ui/accordion-2.svg");
-    --bs-accordion-btn-active-icon: url("../icons/ui/accordion-2.svg");
+    --bs-accordion-btn-icon: url("/static/icons/ui/accordion-2.svg");
+    --bs-accordion-btn-active-icon: url("/static/icons/ui/accordion-2.svg");
 }
 
 .btn-close {
-    --bs-btn-close-bg: url("../icons/ui/close.svg");
+    --bs-btn-close-bg: url("/static/icons/ui/close.svg");
 }
 
 .carousel-control-prev-icon {
-    background-image: url("../icons/ui/chevron-left.svg");
+    background-image: url("/static/icons/ui/chevron-left.svg");
 }
 
 .carousel-control-next-icon {
-    background-image: url("../icons/ui/chevron-right.svg");
+    background-image: url("/static/icons/ui/chevron-right.svg");
 }

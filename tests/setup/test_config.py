@@ -94,3 +94,15 @@ def test_cli_refuses_mismatched_passwords(monkeypatch: pytest.MonkeyPatch) -> No
     answers = iter(["one", "two"])
     monkeypatch.setattr("getpass.getpass", lambda prompt: next(answers))
     assert config_module.main() == 1
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["scrypt:bogus$a$b", "scrypt:3:8:1$salt$00", "scrypt:32768:8$salt$00"],
+)
+def test_from_env_rejects_a_hash_that_cannot_be_checked(
+    env: dict[str, str], value: str
+) -> None:
+    env["PORTFOLIO_ADMIN_PASSWORD_HASH"] = value
+    with pytest.raises(ConfigError, match="PORTFOLIO_ADMIN_PASSWORD_HASH"):
+        Config.from_env(env)

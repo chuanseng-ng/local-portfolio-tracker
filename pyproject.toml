@@ -43,7 +43,7 @@ files = ["src", "tests"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = "flask_wtf"
+module = ["flask_wtf", "flask_wtf.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
