@@ -69,8 +69,8 @@ ANOTHER_FILE = (
     "again and check it."
 )
 HOLDS_DATA = (
-    "The app already holds data, so nothing was imported. Tick the box to delete "
-    "what is in the app and import again."
+    "The app already holds data, so nothing was imported. Check the file again, "
+    "then tick the box to delete what is in the app and import again."
 )
 NO_BACKUP = "The backup could not be written, so nothing was changed."
 FAILED = "The import failed and nothing was changed."
@@ -204,7 +204,6 @@ def _form_page(error: str | None = None) -> str:
 
 
 def _problems_page(problems: Sequence[Problem]) -> str:
-    conn = get_db()
     sheets: dict[str, list[tuple[int | None, str]]] = {}
     for problem in problems[:MAX_PROBLEMS]:
         message = problem.message
@@ -223,7 +222,6 @@ def _problems_page(problems: Sequence[Problem]) -> str:
         stage="problems",
         sheets=sheets,
         more=more,
-        holds_data=not service.database_is_empty(conn),
         imported=False,
         submission_id=secrets.token_urlsafe(16),
     )
@@ -354,7 +352,8 @@ def send() -> ResponseReturnValue:
     if confirming and (first := submissions.result_of(conn, sent)):
         return _already_saved(first)
     wipe = bool(request.form.get("wipe"))
-    if not wipe and not service.database_is_empty(conn):
+    # Checking writes nothing, so only the confirm step needs the box.
+    if confirming and not wipe and not service.database_is_empty(conn):
         return _form_page(HOLDS_DATA)
 
     upload = request.files.get("workbook")

@@ -89,18 +89,16 @@ def test_the_page_explains_the_three_steps(auth_client: FlaskClient) -> None:
     assert TICK not in text
 
 
-def test_a_page_with_data_asks_before_replacing_it(
+def test_a_page_with_data_says_so_but_checks_without_the_box(
     auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
     html = auth_client.get("/import").text
     text = words(html)
     assert "The app already holds data." in text
-    assert TICK in text
-    box = re.search(r'<input[^>]+name="wipe"[^>]*>', html)
-    assert box
-    assert "required" in box[0]
-    assert "A backup is taken first" in text
-    assert "before-import-" in text
+    assert "Checking a file changes nothing." in text
+    # The box belongs to the step that deletes, not to the one that looks.
+    assert TICK not in text
+    assert 'name="wipe"' not in html
 
 
 def test_the_menu_leads_to_the_page(auth_client: FlaskClient) -> None:
@@ -241,6 +239,16 @@ def test_problems_are_listed_by_sheet_and_row(
     assert count(app, "instruments") == 0
 
 
+def test_the_form_to_try_again_comes_before_the_problems(
+    auth_client: FlaskClient,
+) -> None:
+    sheets = workbook.happy()
+    sheets["Transactions"][1][1] = "Gift"
+    html = upload(auth_client, workbook.build(sheets)).text
+    assert html.index("Nothing was imported.") < html.index('name="workbook"')
+    assert html.index('name="workbook"') < html.index("Row 2:")
+
+
 def test_at_most_200_problems_are_listed(auth_client: FlaskClient) -> None:
     sheets = workbook.happy()
     sheets["Transactions"][1:1] = [
@@ -376,26 +384,28 @@ def test_another_file_at_the_confirm_step_goes_back_to_the_first(
     assert count(app, "instruments") == 0
 
 
-@pytest.mark.parametrize("step", ["check", "confirm"])
 def test_replacing_data_needs_the_box_ticked(
-    app: Flask, auth_client: FlaskClient, two_markets: Portfolio, step: str
+    app: Flask, auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
-    send = upload if step == "check" else confirm
-    response = send(auth_client, workbook.build())
+    response = confirm(auth_client, workbook.build())
     assert response.status_code == 200
-    assert "Tick the box to delete what is in the app" in words(response.text)
+    assert "tick the box to delete what is in the app" in words(response.text)
     assert count(app, "instruments") == 2
     assert backups(app) == []
 
 
-def test_the_confirm_step_asks_again_before_deleting(
-    auth_client: FlaskClient, two_markets: Portfolio
+def test_the_confirm_step_asks_before_deleting(
+    app: Flask, auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
-    response = upload(auth_client, workbook.build(), wipe="yes")
+    response = upload(auth_client, workbook.build())
     text = words(response.text)
     assert "Import 10 transactions and 2 history rows" in text
     assert TICK in text
     assert re.search(r'<input[^>]+name="wipe"[^>]+required', response.text)
+    assert "A backup is taken first" in text
+    assert "before-import-" in text
+    assert count(app, "instruments") == 2
+    assert backups(app) == []
 
 
 def test_replacing_data_takes_a_backup_first(

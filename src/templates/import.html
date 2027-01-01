@@ -21,9 +21,14 @@
           Choose that file here and check it.
           Once it is imported, read the report, which compares the app's figures with the spreadsheet's.</p>
         <p class="aside">Nothing is imported until you confirm. The file is read and not kept.</p>
+        {% if holds_data %}
+          <p class="warning">The app already holds data. Checking a file changes nothing. Importing it deletes what is in the app, after a backup: you are asked to confirm that first.</p>
+        {% endif %}
         {% if imported %}
           <a class="line-link" href="{{ url_for('imports.report') }}">Read the last report</a>
         {% endif %}
+      {% elif stage == "problems" %}
+        <p class="problems-end" role="alert">Nothing was imported. Put right what is listed below in the spreadsheet, download it again and check it.</p>
       {% endif %}
     </div>
 
@@ -85,8 +90,19 @@
         <a class="line-link" href="{{ url_for('imports.show') }}">Choose a different file</a>
       </form>
     {% else %}
+      <form class="part import-form" method="post" action="{{ url_for('imports.send') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_id" value="{{ submission_id }}">
+        <input type="hidden" name="step" value="check">
+        {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+        <div>
+          <label class="form-label" for="workbook">Spreadsheet file (.xlsx, up to 10 MB)</label>
+          <input class="form-control" type="file" id="workbook" name="workbook" accept=".xlsx" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Check this file</button>
+      </form>
       {% if stage == "problems" %}
-        <div class="part problems" role="alert">
+        <div class="part problems">
           {% for sheet, found in sheets.items() %}
             <section>
               <h2>{{ sheet }}</h2>
@@ -98,21 +114,8 @@
             </section>
           {% endfor %}
           {% if more %}<p>{{ more }}</p>{% endif %}
-          <p class="problems-end">Nothing was imported. Put these right in the spreadsheet, download it again and check it.</p>
         </div>
       {% endif %}
-      <form class="part import-form" method="post" action="{{ url_for('imports.send') }}" enctype="multipart/form-data">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="submission_id" value="{{ submission_id }}">
-        <input type="hidden" name="step" value="check">
-        {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
-        <div>
-          <label class="form-label" for="workbook">Spreadsheet file (.xlsx, up to 10 MB)</label>
-          <input class="form-control" type="file" id="workbook" name="workbook" accept=".xlsx" required>
-        </div>
-        {% if holds_data %}{{ wipe_box() }}{% endif %}
-        <button type="submit" class="btn btn-primary">Check this file</button>
-      </form>
     {% endif %}
   </div>
 {% endblock %}

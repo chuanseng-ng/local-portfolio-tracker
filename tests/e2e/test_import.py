@@ -130,25 +130,29 @@ def test_problems_and_a_wipe(page: Page, site: Site) -> None:
     narrow_and_quiet(page, said)
     assert small_targets(page) == []
 
-    # The browser keeps the form back until the box is ticked.
-    choose(page, workbook.build())
-    page.get_by_role("button", name="Check this file").click()
-    expect(page.get_by_label(TICK)).to_be_focused()
-
+    # Checking needs no tick: it changes nothing.
     sheets = workbook.happy()
     sheets["Transactions"][1][1] = "G" * 300
-    page.get_by_label(TICK).check()
     choose(page, workbook.build(sheets))
     page.get_by_role("button", name="Check this file").click()
     expect(page.get_by_role("alert")).to_contain_text("Nothing was imported.")
     narrow_and_quiet(page, said)
+    assert small_targets(page) == []
+    # The way to try again is above what can be a long list.
+    again = page.locator("input[type=file]").bounding_box()
+    listed = page.get_by_text("Row 2:").bounding_box()
+    assert again
+    assert listed
+    assert again["y"] < listed["y"]
 
     data = workbook.build()
-    page.get_by_label(TICK).check()
     choose(page, data)
     page.get_by_role("button", name="Check this file").click()
-    page.get_by_label(TICK).check()
+    # The browser keeps the confirm form back until the box is ticked.
     page.get_by_label("Choose the same file again").set_input_files(file(data))
+    page.get_by_role("button", name="Import 10 transactions").click()
+    expect(page.get_by_label(TICK)).to_be_focused()
+    page.get_by_label(TICK).check()
     page.get_by_role("button", name="Import 10 transactions").click()
     expect(page.locator(".statement")).to_contain_text("Everything matches")
     expect(page.get_by_role("status").last).to_contain_text("backups/before-import-")

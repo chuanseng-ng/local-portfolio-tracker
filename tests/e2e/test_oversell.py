@@ -5,7 +5,7 @@ from contextlib import closing
 from typing import Any
 
 import pytest
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import Locator, Page, Route, expect
 from tests.e2e.conftest import NARROW, Site, log_in
 from tests.e2e.test_layout import width_of
 
@@ -99,6 +99,34 @@ def test_without_javascript_the_form_is_sent_and_refused(
     expect(page.locator("#units-error")).to_have_text(WARNING)
     assert site.transaction_count() == before
     context.close()
+
+
+@pytest.mark.parametrize("trouble", ["no answer", "refused"])
+def test_a_preview_that_fails_releases_the_save_button(
+    page: Page, site: Site, trouble: str
+) -> None:
+    log_in(page, site)
+    sale_of(page, site, "999999")
+    warning = page.locator("#units-live")
+    expect(warning).to_have_text(WARNING)
+    expect_blocked(page)
+
+    held_back: list[Route] = []
+
+    def stall(route: Route) -> None:
+        held_back.append(route)  # never answered
+
+    def fail(route: Route) -> None:
+        route.abort()
+
+    page.route("**/preview", stall if trouble == "no answer" else fail)
+    page.locator("#units").fill("888888")
+    # The server still refuses an oversale; the form must not be stuck.
+    expect(save_button(page)).to_be_enabled(timeout=10_000)
+    expect_open(page)
+    expect(warning).to_be_hidden()
+    expect(page.locator("#units")).not_to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#units")).not_to_have_class(re.compile("is-invalid"))
 
 
 def test_a_page_brought_back_with_an_oversale_is_blocked(

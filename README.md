@@ -58,8 +58,9 @@ counts as a difference.
 The file is read and not stored. The limit is 10 MB. Tickers come in unchecked
 and are checked on the first price refresh.
 
-To import again (say after correcting the spreadsheet), do the same and tick
-"Delete everything in the app and import again". This removes all that the app
+To import again (say after correcting the spreadsheet), do the same and, before
+you press the import button, tick "Delete everything in the app and import
+again". Checking the file needs no tick. Ticking it removes all that the app
 holds, including what you entered in it since, after first saving a backup as
 `backups/before-import-<date>-<time>.sqlite3` in the data folder.
 
