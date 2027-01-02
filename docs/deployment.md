@@ -313,5 +313,4 @@ More, then Export, then "Restore from an export"; the steps are in the
 - The `.zip` may be at most 10 MB, with at most 64 MB of `restore.json` inside.
 - It waits for no price refresh: while one runs, it asks you to try again.
 - Configuration (login, time zone, port) is not in an export; set it up as
-  usual. If the restored records hold no history row for today, one is written
-  at the next daily job or start.
+  usual.
