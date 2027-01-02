@@ -55,6 +55,9 @@
             <p>History runs from {{ fmt_date(summary.history[0]) }} to {{ fmt_date(summary.history[1]) }}.</p>
           {% endif %}
           <p>Manual prices and balances are dated {{ fmt_date(summary.as_of) }}.</p>
+          {% if summary.crypto_left_out is not none %}
+            <p>Crypto holdings are {{ "left out" if summary.crypto_left_out else "included" }}.</p>
+          {% endif %}
           {% if summary.skipped %}
             <p>{{ "{:,}".format(summary.skipped) }} blank template {{ "row" if summary.skipped == 1 else "rows" }} will be skipped.</p>
           {% endif %}
@@ -81,6 +84,9 @@
         <input type="hidden" name="submission_id" value="{{ submission_id }}">
         <input type="hidden" name="step" value="confirm">
         <input type="hidden" name="digest" value="{{ summary.digest }}">
+        {% set choice = "yes" if summary.leave_out_crypto else "no" %}
+        <input type="hidden" name="leave_out_crypto" value="{{ choice }}">
+        <input type="hidden" name="checked_leave_out_crypto" value="{{ choice }}">
         <div>
           <label class="form-label" for="workbook">Choose the same file again</label>
           <input class="form-control" type="file" id="workbook" name="workbook" accept=".xlsx" required>
@@ -98,6 +104,15 @@
         <div>
           <label class="form-label" for="workbook">Spreadsheet file (.xlsx, up to 10 MB)</label>
           <input class="form-control" type="file" id="workbook" name="workbook" accept=".xlsx" required>
+        </div>
+        <div>
+          {# An unticked box sends nothing, so "no" is always sent beside it. #}
+          <input type="hidden" name="leave_out_crypto" value="no">
+          <label class="check-line">
+            <input type="checkbox" name="leave_out_crypto" value="yes" aria-describedby="crypto-hint"{% if leave_out_crypto %} checked{% endif %}>
+            <span>Leave out crypto holdings</span>
+          </label>
+          <div class="form-text" id="crypto-hint">Holdings whose category is Crypto, with their transactions and cash entries.</div>
         </div>
         <button type="submit" class="btn btn-primary">Check this file</button>
       </form>

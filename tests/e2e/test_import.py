@@ -121,6 +121,33 @@ def test_a_workbook_is_checked_imported_and_reported(
     expect(page.locator(".difference .amount-value").first).to_be_hidden()
 
 
+def test_crypto_can_be_brought_in(page: Page, empty_site: Site) -> None:
+    page.set_viewport_size(NARROW)
+    said = watch(page)
+    log_in(page, empty_site)
+    page.goto(f"{empty_site.url}/import")
+    sheets = workbook.happy()
+    sheets["Stock Summary"].insert(
+        1, ["Growth", "Bitby Coin", None, None, None, 0, 0, 0, 0, "Crypto"]
+    )
+    data = workbook.build(sheets)
+
+    box = page.get_by_role("checkbox", name="Leave out crypto holdings")
+    expect(box).to_be_checked()
+    page.get_by_text("Leave out crypto holdings").click()
+    expect(box).not_to_be_checked()
+    choose(page, data)
+    assert small_targets(page) == []
+    page.get_by_role("button", name="Check this file").click()
+    expect(page.get_by_text("Crypto holdings are included.")).to_be_visible()
+    narrow_and_quiet(page, said)
+
+    page.get_by_label("Choose the same file again").set_input_files(file(data))
+    page.get_by_role("button", name="Import 10 transactions").click()
+    expect(page.get_by_text("Crypto holdings were included.")).to_be_visible()
+    narrow_and_quiet(page, said)
+
+
 def test_problems_and_a_wipe(page: Page, site: Site) -> None:
     page.set_viewport_size(NARROW)
     said = watch(page)
