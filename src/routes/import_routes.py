@@ -68,6 +68,10 @@ ANOTHER_FILE = (
     "That is not the file you checked, so nothing was imported. Choose the file "
     "again and check it."
 )
+ANOTHER_CHOICE = (
+    "The crypto choice is not the one you checked, so nothing was imported. "
+    "Choose the file again and check it."
+)
 HOLDS_DATA = (
     "The app already holds data, so nothing was imported. Check the file again, "
     "then tick the box to delete what is in the app and import again."
@@ -153,6 +157,8 @@ class Summary:
     replaced: int  # history rows a later one of the same date stands for
     changes: Sequence[Adjustment]
     more_changes: int
+    leave_out_crypto: bool  # the choice, sent again to confirm
+    crypto_left_out: bool | None  # None: there is no crypto to speak of
 
 
 @dataclass(frozen=True)
@@ -191,19 +197,31 @@ def _number(count: int, noun: str) -> str:
     return f"{count:,} {noun}{'' if count == 1 else 's'}"
 
 
-def _form_page(error: str | None = None) -> str:
+def _leaves_out_crypto(field: str) -> bool:
+    """The choice a form made. Left out unless it says otherwise.
+
+    An unticked box sends nothing, so the form sends "no" beside it.
+    """
+    values = request.form.getlist(field)
+    return "yes" in values or "no" not in values
+
+
+def _form_page(error: str | None = None, *, leave_out_crypto: bool = True) -> str:
     conn = get_db()
     return render_template(
         "import.html",
         stage="form",
         error=error,
+        leave_out_crypto=leave_out_crypto,
         holds_data=not service.database_is_empty(conn),
         imported=imports.latest_run(conn) is not None,
         submission_id=secrets.token_urlsafe(16),
     )
 
 
-def _problems_page(problems: Sequence[Problem]) -> str:
+def _problems_page(
+    problems: Sequence[Problem], *, leave_out_crypto: bool = True
+) -> str:
     sheets: dict[str, list[tuple[int | None, str]]] = {}
     for problem in problems[:MAX_PROBLEMS]:
         message = problem.message
@@ -222,6 +240,7 @@ def _problems_page(problems: Sequence[Problem]) -> str:
         stage="problems",
         sheets=sheets,
         more=more,
+        leave_out_crypto=leave_out_crypto,
         imported=False,
         submission_id=secrets.token_urlsafe(16),
     )
@@ -231,7 +250,9 @@ def _span(days: Sequence[dt.date]) -> tuple[dt.date, dt.date] | None:
     return (min(days), max(days)) if days else None
 
 
-def _confirm_page(parsed: ParsedWorkbook, file_name: str, digest: str) -> str:
+def _confirm_page(
+    parsed: ParsedWorkbook, file_name: str, digest: str, leave_out_crypto: bool
+) -> str:
     counts = parsed.counts
     summary = Summary(
         file_name=file_name,
@@ -248,6 +269,8 @@ def _confirm_page(parsed: ParsedWorkbook, file_name: str, digest: str) -> str:
         replaced=parsed.history_duplicates,
         changes=parsed.adjustments[:_MAX_CHANGES],
         more_changes=len(parsed.adjustments[_MAX_CHANGES:]),
+        leave_out_crypto=leave_out_crypto,
+        crypto_left_out=parsed.crypto_left_out,
     )
     return render_template(
         "import.html",
@@ -258,9 +281,11 @@ def _confirm_page(parsed: ParsedWorkbook, file_name: str, digest: str) -> str:
     )
 
 
-def _parse(data: bytes) -> tuple[ParsedWorkbook | None, list[Problem]]:
+def _parse(
+    data: bytes, leave_out_crypto: bool
+) -> tuple[ParsedWorkbook | None, list[Problem]]:
     try:
-        return parse_workbook(data, today())
+        return parse_workbook(data, today(), leave_out_crypto=leave_out_crypto)
     except Exception as error:
         # The kind alone: the message or a traceback could quote the file.
         current_app.logger.error("Reading a workbook failed: %s", type(error).__name__)
@@ -290,6 +315,7 @@ def _import(
     file_name: str,
     sent: str,
     wipe: bool,
+    leave_out: bool,
 ) -> ResponseReturnValue:
     """Write the workbook, deleting what was there if asked, in one transaction."""
     config: Config = current_app.extensions["portfolio_config"]
@@ -311,21 +337,21 @@ def _import(
         conn.commit()
     except service.DatabaseNotEmpty:
         conn.rollback()
-        return _form_page(HOLDS_DATA)
+        return _form_page(HOLDS_DATA, leave_out_crypto=leave_out)
     except service.ImportRejected as error:
         conn.rollback()
-        return _problems_page(error.problems)
+        return _problems_page(error.problems, leave_out_crypto=leave_out)
     except _NoBackup as error:
         conn.rollback()
         current_app.logger.error(
             "The backup before an import failed: %s",
             type(error.__cause__).__name__,
         )
-        return _form_page(NO_BACKUP)
+        return _form_page(NO_BACKUP, leave_out_crypto=leave_out)
     except Exception as error:
         conn.rollback()
         current_app.logger.error("The import failed: %s", type(error).__name__)
-        return _form_page(FAILED)
+        return _form_page(FAILED, leave_out_crypto=leave_out)
     flash("Spreadsheet imported.")
     if backup:
         flash(
@@ -352,26 +378,29 @@ def send() -> ResponseReturnValue:
     if confirming and (first := submissions.result_of(conn, sent)):
         return _already_saved(first)
     wipe = bool(request.form.get("wipe"))
+    leave_out = _leaves_out_crypto("leave_out_crypto")
     # Checking writes nothing, so only the confirm step needs the box.
     if confirming and not wipe and not service.database_is_empty(conn):
-        return _form_page(HOLDS_DATA)
+        return _form_page(HOLDS_DATA, leave_out_crypto=leave_out)
 
     upload = request.files.get("workbook")
     if upload is None or not upload.filename:
-        return _form_page(NO_FILE)
+        return _form_page(NO_FILE, leave_out_crypto=leave_out)
     data = upload.stream.read(MAX_BYTES + 1)
     digest = hashlib.sha256(data).hexdigest()
     if confirming and request.form.get("digest") != digest:
-        return _form_page(ANOTHER_FILE)
+        return _form_page(ANOTHER_FILE, leave_out_crypto=leave_out)
+    if confirming and _leaves_out_crypto("checked_leave_out_crypto") != leave_out:
+        return _form_page(ANOTHER_CHOICE, leave_out_crypto=leave_out)
     if not upload.filename.casefold().endswith(".xlsx"):
-        return _problems_page([Problem("", None, NOT_XLSX)])
-    parsed, problems = _parse(data)
+        return _problems_page([Problem("", None, NOT_XLSX)], leave_out_crypto=leave_out)
+    parsed, problems = _parse(data, leave_out)
     if parsed is None:
-        return _problems_page(problems)
+        return _problems_page(problems, leave_out_crypto=leave_out)
     file_name = re.split(r"[/\\]", upload.filename)[-1][:_MAX_FILE_NAME]
     if not confirming:
-        return _confirm_page(parsed, file_name, digest)
-    return _import(conn, parsed, file_name, sent, wipe)
+        return _confirm_page(parsed, file_name, digest, leave_out)
+    return _import(conn, parsed, file_name, sent, wipe, leave_out)
 
 
 # --- the report ---------------------------------------------------------------
@@ -561,6 +590,7 @@ def report() -> ResponseReturnValue:
         counts=[(label, run.counts.get(key, 0)) for key, label in _KINDS],
         skipped=run.counts.get("skipped_rows", {}),
         replaced=run.counts.get("history_duplicates", 0),
+        crypto_left_out=run.counts.get("crypto_left_out"),
         formulas="\n".join(
             f"{item.sheet} {item.cell}: {_CONTROLS.sub(' ', item.formula)}"
             for item in run.formulas

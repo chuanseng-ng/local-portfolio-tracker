@@ -118,7 +118,7 @@ _HISTORY_HEADERS = (
 
 CATEGORIES = ("Dividend", "Growth", "Cold Storage", "Archive", "Cash")
 _ARCHIVE = "Archive"
-_CRYPTO = "crypto"  # the sector of what the import leaves out
+_CRYPTO = "crypto"  # the sector the owner may leave out
 _MIXED = "{} is Crypto on one row and not on another."
 # As long as the app's own forms allow.
 _MAX_NAME, _MAX_SECTOR, _MAX_TICKER = 200, 40, 20
@@ -126,6 +126,29 @@ _UNITS_DP = 8  # the finest the app holds
 _MONEY_DP = 10  # far below a cent: only a float's noise is lost
 _UNITS_TOLERANCE = Decimal("0.000001")  # units no further apart are the same
 _PAIR = re.compile(r"[A-Z]{3}-SGD")
+# A ticker with a colon where the price feed has a dot: ABCD:L.
+_COLON_TICKER = re.compile(r"([A-Z0-9]+):([A-Z]{1,3})")
+# Exchanges written before the colon: what follows them is not a suffix.
+_EXCHANGES = frozenset(
+    {
+        "AMEX",
+        "AMS",
+        "ASX",
+        "BATS",
+        "EPA",
+        "ETR",
+        "FRA",
+        "HKG",
+        "LON",
+        "LSE",
+        "NASDAQ",
+        "NSE",
+        "NYSE",
+        "SGX",
+        "TPE",
+        "TSE",
+    }
+)
 MAX_PROBLEMS = 200
 
 
@@ -142,6 +165,14 @@ def _fit(number: Decimal, places: int) -> Decimal:
 def _key(name: str) -> str:
     """The same for names that differ only by case or spacing."""
     return normalise_label(name).casefold()
+
+
+def _dotted(ticker: str | None) -> str | None:
+    """``ABCD:L`` as ``ABCD.L``; any other ticker as it is."""
+    found = _COLON_TICKER.fullmatch(ticker or "")
+    if found is None or found[1] in _EXCHANGES:
+        return ticker
+    return f"{found[1]}.{found[2]}"
 
 
 def _at(grid: Grid, row: int, column: int) -> object:
@@ -326,6 +357,8 @@ class _LeftOut:
 class _Reading:
     today: dt.date
     budget: Budget
+    leave_out_crypto: bool = True
+    has_crypto: bool = False
     problems: _Problems = field(default_factory=_Problems)
     instruments: dict[tuple[str, str], Instrument] = field(default_factory=dict)
     left_out: dict[tuple[str, str], _LeftOut] = field(default_factory=dict)
@@ -365,7 +398,9 @@ class _Reading:
             if row.values["Stock Name"] is UNCACHED:
                 row.fail(f"Stock Name {UNSAVED}.")
                 continue
-            if normalise_label(row.values.get(_SECTOR)).casefold() == _CRYPTO:
+            crypto = normalise_label(row.values.get(_SECTOR)).casefold() == _CRYPTO
+            self.has_crypto |= crypto
+            if crypto and self.leave_out_crypto:
                 self._leave_out(row, market)
             else:
                 self._instrument(row, market)
@@ -398,7 +433,8 @@ class _Reading:
         sector = row.text(_SECTOR)
         if sector and len(sector) > _MAX_SECTOR:
             row.fail(f"The {_SECTOR} is longer than {_MAX_SECTOR} characters.")
-        ticker = self._ticker(row)
+        typed_ticker = self._ticker(row)
+        ticker = _dotted(typed_ticker)
         # A price of nothing is how the template says "no manual price".
         manual = row.number_of("Manual Price", minimum=0) or None
         dpu = row.number_of("Last DPU", minimum=0)
@@ -425,6 +461,17 @@ class _Reading:
         )
         self.named_on.setdefault(_key(name), row.sheet)
         self.figures.append(figure)
+        if ticker != typed_ticker:
+            self.changed.append(
+                Adjustment(
+                    row.sheet,
+                    row.number,
+                    name,
+                    "ticker_corrected",
+                    f"{name}: the ticker {typed_ticker} is imported as {ticker}, "
+                    "the form the price feed uses.",
+                )
+            )
 
     def _ticker(self, row: _Row) -> str | None:
         value = row.values["Yahoo Quote"]
@@ -869,20 +916,24 @@ def ledger_txn(item: Transaction) -> Txn:
 
 
 def parse_workbook(
-    data: bytes, today: dt.date, *, clock: Clock = time.monotonic
+    data: bytes,
+    today: dt.date,
+    *,
+    leave_out_crypto: bool = True,
+    clock: Clock = time.monotonic,
 ) -> tuple[ParsedWorkbook | None, list[Problem]]:
     """Read the workbook. Either all of it, or None and what is wrong."""
     try:
-        return _parse(data, today, Budget(clock))
+        return _parse(data, today, Budget(clock), leave_out_crypto)
     except FileRefused as error:
         return None, [Problem("", None, str(error))]
 
 
 def _parse(
-    data: bytes, today: dt.date, budget: Budget
+    data: bytes, today: dt.date, budget: Budget, leave_out_crypto: bool
 ) -> tuple[ParsedWorkbook | None, list[Problem]]:
     grids = read_values(data, _REQUIRED, budget)
-    reading = _Reading(today, budget)
+    reading = _Reading(today, budget, leave_out_crypto)
     for name in _REQUIRED:
         if name not in grids:
             reading.problems.add(name, None, f"The sheet {name} is missing.")
@@ -939,6 +990,7 @@ def _parse(
         skipped_rows=reading.skipped,
         history_duplicates=duplicates,
         adjustments=reading.adjustments(),
+        crypto_left_out=leave_out_crypto if reading.has_crypto else None,
     )
     found = formulas.collect(data, summary_grid, rate_cells, budget)
     return replace(book, formulas=found), []

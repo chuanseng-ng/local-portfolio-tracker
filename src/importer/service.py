@@ -104,6 +104,8 @@ def _write(
     for rate in parsed.rates:
         prices.set_rate(conn, rate.pair, now.date(), rate.rate)
 
+    # Only a workbook with crypto rows had a choice to record.
+    choice = parsed.crypto_left_out
     run_id = imports.create_run(
         conn,
         now,
@@ -112,6 +114,7 @@ def _write(
             **parsed.counts,
             "skipped_rows": dict(parsed.skipped_rows),
             "history_duplicates": parsed.history_duplicates,
+            **({} if choice is None else {"crypto_left_out": choice}),
         },
         parsed.formulas,
         parsed.adjustments,
