@@ -1,20 +1,38 @@
-{#- On its own: a refused visitor gets no session, token or navigation. -#}
+{#-
+  On its own: a refused visitor gets no session, token or navigation.
+
+  Nor any stylesheet: static files are refused to them too, and the content
+  policy refuses inline styles. So the app's paper and sheet (the light colours
+  of app.css) are drawn with HTML's own presentation attributes. The outer
+  table is the sheet's ruled edge.
+-#}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Not allowed — Portfolio</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <title>Not available — Portfolio</title>
 </head>
-<body>
-  <main class="page">
-    <div class="sheet sheet-small">
-      <div class="part">
-        <h1>This computer cannot connect</h1>
-        <p>{{ reason }}</p>
-      </div>
-    </div>
-  </main>
+<body bgcolor="#EEF3EC" text="#16202E">
+  <font face="system-ui, Segoe UI, Roboto, sans-serif">
+    <main>
+      <br>
+      <table role="presentation" align="center" bgcolor="#C5D0C3" border="0" cellspacing="0" cellpadding="1">
+        <tr>
+          <td>
+            <table role="presentation" width="100%" bgcolor="#FFFFFF" border="0" cellspacing="0" cellpadding="16">
+              <tr>
+                <td width="352">
+                  <h1><font size="5">This page is not available from here</font></h1>
+                  <p>If this portfolio is yours, open it on the computer that runs it.</p>
+                  <p>To use it from other devices, turn on network access where the app is set up. The setup guide says how.</p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </main>
+  </font>
 </body>
 </html>

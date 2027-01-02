@@ -268,8 +268,8 @@ def test_a_refused_computer_is_told_why_and_given_nothing_else(
 ) -> None:
     response = client.get("/login", environ_base={"REMOTE_ADDR": "10.0.0.5"})
     assert response.status_code == 403
-    assert "This computer cannot connect" in response.text
-    assert "PORTFOLIO_ALLOW_REMOTE" in response.text
+    assert "This page is not available from here" in response.text
+    assert "PORTFOLIO_ALLOW_REMOTE" not in response.text
     assert "csrf" not in response.text
     assert "Set-Cookie" not in response.headers
 

@@ -88,11 +88,7 @@ def login_required[**P](
 def make_local_only_guard(allow_remote: bool) -> Callable[[], None]:
     def guard() -> None:
         if not allow_remote and request.remote_addr not in _LOCAL_ADDRESSES:
-            abort(
-                403,
-                "Only this computer may connect. Set PORTFOLIO_ALLOW_REMOTE=true "
-                "to allow network access.",
-            )
+            abort(403)
 
     return guard
 
