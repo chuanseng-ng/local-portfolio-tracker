@@ -624,7 +624,10 @@ main.page {
 .cell-sub,
 .name-link,
 .fixed-field,
-.typeahead-list li {
+.typeahead-list li,
+.back-link,
+.line-link,
+.sheet-form p {
     min-width: 0;
     overflow-wrap: anywhere;
 }

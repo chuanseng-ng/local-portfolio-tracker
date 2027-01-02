@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money %}
+{% set title = "Undo expiry" if undoing else "Mark as expired" %}
+{% block title %}{{ title }} — Portfolio{% endblock %}
+{% block add_url %}{{ url_for("transaction.new", instrument=instrument.id) }}{% endblock %}
+
+{% block content %}
+  {% set units = fmt_units(position.units) ~ (" unit" if position.units == 1 else " units") %}
+  <a class="back-link" href="{{ url_for('instrument.show', instrument_id=instrument.id) }}">
+    Back to {{ instrument.name }}</a>
+  <div class="sheet sheet-form">
+    <div class="part">
+      <h1>{{ title }}</h1>
+      <p class="aside">{{ instrument.name }}</p>
+    </div>
+    <div class="part">
+      {% if errors.form %}
+        <div class="flash flash-error" role="alert">{{ errors.form }}</div>
+      {% endif %}
+
+      {% if blocked %}
+        <p>{{ blocked }}</p>
+      {% else %}
+        <form method="post" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="submission_id" value="{{ submission_id }}">
+          <input type="hidden" name="version" value="{{ version }}">
+
+          {% if undoing %}
+            <p>This puts back {{ units }} and {{ money(position.cost, symbol) }} of cost.</p>
+          {% else %}
+            <div class="mb-3">
+              <label class="form-label" for="date">Expiry date</label>
+              <input type="date" class="form-control{% if errors.date %} is-invalid{% endif %}" id="date" name="date"
+                     value="{{ day }}" max="{{ latest_date }}"
+                     {% if errors.date %}aria-invalid="true" aria-describedby="date-error" autofocus{% endif %}>
+              {% if errors.date %}<div class="invalid-feedback d-block" id="date-error" role="alert">{{ errors.date }}</div>{% endif %}
+            </div>
+            <p>This closes {{ units }} at no value. {{ money(position.cost, symbol) }} of cost becomes a realised loss.</p>
+          {% endif %}
+
+          <div class="form-save">
+            <button type="submit" class="btn btn-primary btn-save">{{ title }}</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

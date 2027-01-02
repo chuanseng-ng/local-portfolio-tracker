@@ -139,11 +139,18 @@
 {#- A transaction as a line of the ledger, in two parts: what was done, "Buy 100
     Orchid Bank", and on the softer line under it, at what: "at S$ 41.20". -#}
 {% macro sentence(txn, name, symbol) -%}
-  {%- if txn.type == "Split" -%}
+  {%- if txn.closing -%}
+    {{ expired_sentence(txn) }}
+  {%- elif txn.type == "Split" -%}
     Split {{ name }}
   {%- else -%}
     {{ txn.type }} {{ fmt_units(txn.units) }} {{ name }}
   {%- endif -%}
+{%- endmacro %}
+
+{#- The entry that closed an expired position, which is not shown as a sale. -#}
+{% macro expired_sentence(txn) -%}
+  Expired, {{ fmt_units(txn.units) }} {{ "unit" if txn.units == 1 else "units" }} at no value
 {%- endmacro %}
 
 {% macro terms(txn, symbol) -%}

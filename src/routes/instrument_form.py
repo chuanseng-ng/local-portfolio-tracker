@@ -338,9 +338,10 @@ def submit(
         return Refused(errors)
 
     quote: Quote | None = None
-    # One never checked is looked up again, though its text is the same.
+    # One never checked is looked up again, though its text is the same; not so
+    # an expired one, which the feed may well have dropped.
     checked = _unchanged(details, instrument) and bool(
-        instrument and instrument.ticker_checked
+        instrument and (instrument.ticker_checked or instrument.expired_on)
     )
     if details.ticker and not checked:
         # Before the write lock is taken: the feed may be slow to answer.

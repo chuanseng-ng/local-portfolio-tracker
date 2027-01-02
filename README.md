@@ -71,6 +71,16 @@ holds, including what you entered in it since, after first saving a backup as
 
 The `Yrly` tab and the bonus splitting table are not imported.
 
+## Expired options
+
+When an option (or anything else) runs out worthless, open its page and press
+"Mark as expired". You choose the date, today or earlier and not before its
+latest transaction. All units held are closed at no value, so the whole cost
+becomes a realised loss; nothing is written in the cash ledger, and its price is
+no longer fetched. It is then hidden from holdings unless closed ones are shown.
+Its transactions cannot be changed while it is expired: "Undo expiry" on the
+same page puts the units and cost back.
+
 ## The cash ledger
 
 Cash is in More, then Cash on a phone, and in the top bar on a wider screen. It
@@ -121,6 +131,7 @@ funds and cash make the total, and CPF and SRS make a second total with it.
   undo of the latest change, and the effect shown before saving
 - Average cost, realised and unrealised gain, dividends
 - A cash ledger with a running balance, kept by hand and by trades
+- Marking a holding as expired, which writes its cost off, and undoing that
 - Unlisted funds, CPF and SRS, and totals that include them and the cash
 - Adding and editing instruments, with a check of the ticker
 - Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
