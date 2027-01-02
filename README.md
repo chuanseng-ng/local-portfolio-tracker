@@ -103,7 +103,8 @@ imported trades have none of their own.
 - A cash ledger with a running balance, kept by hand and by trades
 - Adding and editing instruments, with a check of the ticker
 - Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
-  demand; a manual price per instrument
+  demand; a manual price per instrument. Of the manual price and the feed's, the
+  one dated later is used, and the manual one on the same day
 - A daily record of the totals and the cash balance (skipped, and said so,
   while a market has no exchange rate), and daily backups
 - Light and dark theme, hiding of amounts, phone layout

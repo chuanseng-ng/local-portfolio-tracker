@@ -59,7 +59,7 @@
     {{ field("sector", "Sector") }}
     {{ field("ticker", "Ticker", "Optional. It is looked up before it is saved.") }}
     {{ field("manual_price", "Manual price" ~ money_label,
-             "Used instead of the price feed. Leave blank to use the feed.", "decimal", true) }}
+             "Used until the price feed has a newer price. Leave blank to rely on the feed.", "decimal", true) }}
     {{ field("annual_dividend_per_unit", "Yearly dividend per unit" ~ money_label,
              "Used for expected dividends and yield.", "decimal", true) }}
   </div>
