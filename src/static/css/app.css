@@ -1188,10 +1188,6 @@ a.ledger-row:hover .entry,
     margin-left: auto;
 }
 
-.cash-sentence {
-    margin-top: 0.25rem;
-}
-
 /* --- pages: other assets --------------------------------------------------- */
 
 .asset-adds {
@@ -1321,6 +1317,50 @@ a.ledger-row:hover .entry,
 }
 
 /* --- pages: summary -------------------------------------------------------- */
+
+/* "Everything together": a column of figures, ruled, with its totals heavier.
+   A row with a page of its own is a link to it. */
+.together-list {
+    max-width: 34rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.together-list > li {
+    border-bottom: 1px solid var(--rule);
+}
+
+.together-list > li:last-child {
+    border-bottom: 0;
+}
+
+.together-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1rem;
+    min-height: 44px;
+    text-decoration: none;
+}
+
+.together-row .row-figure {
+    margin-left: auto;
+    font-stretch: var(--narrow);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.together-label {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.together-total .together-row,
+.together-total .row-figure {
+    font-weight: 700;
+}
 
 .bar-key {
     display: flex;

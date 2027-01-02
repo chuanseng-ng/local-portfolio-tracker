@@ -461,12 +461,12 @@ def test_the_summary_mentions_the_cash(
     auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
     before = auth_client.get("/").text
-    assert "in cash" not in before
+    assert "Everything together" not in before
     add(two_markets, "12345.67")
     page = auth_client.get("/").text
     seen = visible_text(page)
-    assert "You also have S$ 12,345.67 in cash." in seen
-    assert re.search(r'<a [^>]*href="/cash"[^>]*><span>You also have', page)
+    assert "Cash S$ 12,345.67" in seen
+    assert re.search(r'<a [^>]*href="/cash"[^>]*>\s*<span[^>]*>Cash<', page)
     # The holdings total is as it was.
     assert statement(page) == statement(before)
     assert statement(page).startswith("You hold S$ 1,525.00.")
@@ -477,15 +477,14 @@ def test_the_summary_says_when_cash_is_overdrawn(
 ) -> None:
     add(two_markets, "120", "Outflow")
     seen = text_of(auth_client, "/")
-    assert "Your cash ledger is S$ 120.00 overdrawn." in seen
-    assert "You also have" not in seen
+    assert "Cash −S$ 120.00" in seen
 
 
 def test_cash_with_no_holdings_is_still_mentioned(
     auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     add(portfolio, "50")
-    assert "You have S$ 50.00 in cash." in text_of(auth_client, "/")
+    assert "Cash S$ 50.00" in text_of(auth_client, "/")
 
 
 def test_cash_is_in_both_navigations(auth_client: FlaskClient) -> None:

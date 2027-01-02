@@ -6,6 +6,7 @@ Values are only ever rounded here (half up), never while being calculated.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from decimal import (
     MAX_EMAX,
     MAX_PREC,
@@ -111,6 +112,14 @@ def shown_gain(value: Decimal, cost: Decimal) -> Decimal:
     """
     with localcontext(_WIDE):
         return _round(value, 2) - _round(cost, 2)
+
+
+def shown_sum(amounts: Iterable[Decimal]) -> Decimal:
+    """The total to show under figures: the sum of them as they are shown, so
+    that a column adds up to the cent.
+    """
+    with localcontext(_WIDE):
+        return sum((_round(amount, 2) for amount in amounts), Decimal(0))
 
 
 def trend(amount: Decimal) -> Literal["gain", "loss", "flat"]:

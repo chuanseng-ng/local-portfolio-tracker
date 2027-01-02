@@ -163,9 +163,14 @@ day when it next starts that day, without fetching a second time. Days it was of
 stay missing. With the feed off it still records and backs up. The job follows
 the clock as it is, so putting the clock right does not stall it.
 
+A day's cost and value are those of your listed holdings, unlisted funds and
+cash together, as the spreadsheet's history rows have them. CPF and SRS are not
+part of them.
+
 If a market you hold has no exchange rate at all, the day's totals are not
 recorded, since they would leave that market out. The summary says so until a
-later day is recorded; the backup is still made.
+later day is recorded; the backup is still made. An unlisted fund in a currency
+with no rate is left out of the day's totals instead, and the app's log notes it.
 
 Backups are `backups/portfolio-YYYY-MM-DD.sqlite3` inside the data folder, e.g.
 `/volume1/docker/portfolio/data/backups/`. The newest 30 are kept; files with
