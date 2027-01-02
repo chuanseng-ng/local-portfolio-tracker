@@ -17,10 +17,11 @@ from tests.domain.test_dividend_refresh import (
     stored,
 )
 
+from domain import refresh
 from domain.ledger import Txn
 from domain.pricing import FeedDividend
 from domain.refresh import RefreshResult, refresh_prices
-from feed.base import Payment, Quote
+from feed.base import FeedUnavailable, Payment, Quote
 from feed.fake import FakeFeed
 from repository import instruments, prices, transactions
 from repository.feed_state import Kind
@@ -149,6 +150,82 @@ def test_none_for_an_expired_option(conn: sqlite3.Connection) -> None:
     conn.commit()
     _, calls = run(conn, quote(EUR), EUR_SGD)
     assert calls == []
+
+
+class TimingOut(FakeFeed):
+    """Gives no answer for the symbols in ``silent``."""
+
+    def __init__(self, silent: set[str], *found: Quote) -> None:
+        super().__init__({q.symbol: q for q in found})
+        self.silent = silent
+
+    def quote(self, symbol: str) -> Quote:
+        if symbol in self.silent:
+            self.calls.append(symbol)
+            raise FeedUnavailable("timed out")
+        return super().quote(symbol)
+
+
+def paid_in(*currencies: str) -> tuple[Payment, ...]:
+    return tuple(Payment(NOVEMBER, D("0.1"), c) for c in currencies)
+
+
+IBIS = Quote("IBIS.SI", "Ibis Yard", "SGD", D(4), TODAY)
+
+
+@pytest.mark.parametrize("kind", BOTH)
+def test_rates_that_time_out_leave_no_holding_unpriced(
+    conn: sqlite3.Connection, kind: Kind
+) -> None:
+    first, second = add(conn), add(conn, "IBIS.SI")
+    hold(conn, first)
+    hold(conn, second)
+    silent = {"EURSGD=X", "GBPSGD=X", "USDSGD=X"}
+    feed = TimingOut(silent, quote(paid_in("EUR", "GBP", "USD")), IBIS)
+    result = refresh_prices(conn, feed, TODAY, kind)
+    assert (result.updated, result.failed) == (2, ())
+    assert prices.latest_feed_price(conn, second) == (D(4), TODAY)
+    assert result.rates_failed == ("EUR-SGD", "GBP-SGD", "USD-SGD")
+    assert not result.unavailable
+    assert feed.calls == ["HERON.SI", "IBIS.SI", "EURSGD=X", "GBPSGD=X", "USDSGD=X"]
+
+
+def test_dividend_rates_stop_after_three_unanswered(
+    conn: sqlite3.Connection,
+) -> None:
+    hold(conn, add(conn))
+    silent = {"AUDSGD=X", "EURSGD=X", "GBPSGD=X", "USDSGD=X"}
+    feed = TimingOut(silent, quote(paid_in("AUD", "EUR", "GBP", "USD")))
+    result = refresh_prices(conn, feed, TODAY, "daily")
+    assert feed.calls == ["HERON.SI", "AUDSGD=X", "EURSGD=X", "GBPSGD=X"]
+    assert result.rates_failed == ("AUD-SGD", "EUR-SGD", "GBP-SGD", "USD-SGD")
+
+
+def test_none_is_asked_of_a_feed_the_prices_gave_up_on(
+    conn: sqlite3.Connection,
+) -> None:
+    for ticker in ("HERON.SI", "IBIS.SI", "KITE.SI", "LARK.SI"):
+        hold(conn, add(conn, ticker))
+    silent = {"IBIS.SI", "KITE.SI", "LARK.SI"}
+    feed = TimingOut(silent, quote(EUR), EUR_SGD)
+    result = refresh_prices(conn, feed, TODAY, "daily")
+    assert "EURSGD=X" not in feed.calls
+    assert result.rates_failed == ("EUR-SGD",)
+
+
+def test_the_time_limit_covers_the_dividend_rates(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    new_id = add(conn)
+    hold(conn, new_id)
+    feed = FakeFeed({"HERON.SI": quote(EUR), "EURSGD=X": EUR_SGD})
+    monkeypatch.setattr(
+        refresh, "_seconds", lambda: float(refresh.RUN_LIMIT_S * len(feed.calls))
+    )
+    result = refresh_prices(conn, feed, TODAY, "daily")
+    assert feed.calls == ["HERON.SI"]
+    assert (result.updated, result.rates_failed) == (1, ("EUR-SGD",))
+    assert stored(conn, new_id) is None
 
 
 def test_none_for_a_quote_in_a_currency_not_accepted(

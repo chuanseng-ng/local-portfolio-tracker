@@ -86,6 +86,7 @@ class _Asker:
     def __init__(self, feed: Feed) -> None:
         self._feed = feed
         self._in_a_row = 0  # requests with no answer
+        self._dividends_in_a_row = 0  # the same, of dividends' rates
         self._unanswered = False
         self._answered = False
         self._end = _seconds() + RUN_LIMIT_S
@@ -94,9 +95,16 @@ class _Asker:
     def unreachable(self) -> bool:
         return self._unanswered and not self._answered
 
-    def quote(self, symbol: str) -> Quote | None:
-        """The quote, or None when there is none to be had."""
-        if self._in_a_row >= _GIVE_UP_AFTER or _seconds() >= self._end:
+    def quote(self, symbol: str, *, for_dividend: bool = False) -> Quote | None:
+        """The quote, or None when there is none to be had.
+
+        Requests for a dividend's rate are counted apart: theirs going
+        unanswered does not stop the others, while the others' stops them.
+        """
+        gave_up = self._in_a_row >= _GIVE_UP_AFTER or (
+            for_dividend and self._dividends_in_a_row >= _GIVE_UP_AFTER
+        )
+        if gave_up or _seconds() >= self._end:
             return None
         found = None
         try:
@@ -105,10 +113,16 @@ class _Asker:
         except (BadQuote, UnknownSymbol):
             pass
         except FeedUnavailable:
-            self._in_a_row += 1
+            if for_dividend:
+                self._dividends_in_a_row += 1
+            else:
+                self._in_a_row += 1
             self._unanswered = True
             return None
-        self._in_a_row = 0
+        if for_dividend:
+            self._dividends_in_a_row = 0
+        else:
+            self._in_a_row = 0
         self._answered = True
         return found
 
@@ -163,9 +177,9 @@ def _run(
     failed: list[str] = []
     rates_failed: list[str] = []
 
-    def fetch_rate(pair: str) -> None:
+    def fetch_rate(pair: str, *, for_dividend: bool = False) -> None:
         nonlocal rates_updated
-        quote = feed.quote(fx_symbol(pair))
+        quote = feed.quote(fx_symbol(pair), for_dividend=for_dividend)
         if quote and quote.currency == BASE_CURRENCY:
             prices.set_rate(conn, pair, quote.date, quote.price)
             conn.commit()
@@ -173,20 +187,10 @@ def _run(
         else:
             rates_failed.append(pair)
 
-    # Rates only a dividend needs are known once its quote has said so.
+    # Rates only a dividend needs are known once its quote has said so. They,
+    # and the dividends that wait for them, are left until every price is in.
     asked = set(pairs)
-
-    def fetch_dividend_rates(
-        instrument_id: int, quote: Quote, market_currency: str
-    ) -> None:
-        others = _dividend_currencies(quote, market_currency, today)
-        if not others or not _held(conn, instrument_id):
-            return
-        needed = {*others, market_currency} - {BASE_CURRENCY}
-        for pair in sorted(rate_pair(c) for c in needed):
-            if pair not in asked:
-                asked.add(pair)
-                fetch_rate(pair)
+    waiting: list[tuple[int, str, Quote, str, list[str]]] = []
 
     try:
         # Before the prices: a run cut short must not go without them.
@@ -206,9 +210,6 @@ def _run(
                     if quote.currency == market
                     else convert(conn, quote.price, quote.currency, market, today)
                 )
-            # Before anything is written, so that no lock is held meanwhile.
-            if quote and price is not None:
-                fetch_dividend_rates(instrument.id, quote, market)
             stored = False
             if quote is None or price is None:
                 feed_state.mark_failed(conn, instrument.id, ticker, today)
@@ -222,9 +223,23 @@ def _run(
                 ):
                     prices.set_feed_price(conn, instrument.id, quote.date, price)
                     stored = True
-                store_dividend(conn, instrument.id, ticker, quote, market, today)
+                needed = _dividend_pairs(conn, instrument.id, quote, market, today)
+                if needed - asked:
+                    waiting.append(
+                        (instrument.id, ticker, quote, market, sorted(needed))
+                    )
+                else:
+                    store_dividend(conn, instrument.id, ticker, quote, market, today)
             conn.commit()
             updated += stored  # counted once it is committed
+
+        for instrument_id, ticker, quote, market, needed_pairs in waiting:
+            for pair in needed_pairs:
+                if pair not in asked:
+                    asked.add(pair)
+                    fetch_rate(pair, for_dividend=True)
+            store_dividend(conn, instrument_id, ticker, quote, market, today)
+            conn.commit()
     finally:
         # Whatever happened, the run is over. What was being written is not kept.
         conn.rollback()
@@ -267,17 +282,22 @@ def store_dividend(
     instruments.set_feed_dividend(conn, instrument_id, ticker, found, today)
 
 
-def _dividend_currencies(
-    quote: Quote, market_currency: str, today: dt.date
+def _dividend_pairs(
+    conn: sqlite3.Connection,
+    instrument_id: int,
+    quote: Quote,
+    market_currency: str,
+    today: dt.date,
 ) -> set[str]:
-    """The currencies, other than the market's, the last year's were paid in."""
+    """The rates needed to convert a held instrument's last year of dividends."""
     paid = last_twelve_months(quote.dividends or (), today)
-    return {p.currency or quote.currency for p in paid} - {market_currency}
-
-
-def _held(conn: sqlite3.Connection, instrument_id: int) -> bool:
+    others = {p.currency or quote.currency for p in paid} - {market_currency}
+    if not others:
+        return set()
     history = transactions.list_for_instrument(conn, instrument_id)
-    return bool(compute_position(history).units)
+    if not compute_position(history).units:
+        return set()
+    return {rate_pair(c) for c in {*others, market_currency} - {BASE_CURRENCY}}
 
 
 def _older(conn: sqlite3.Connection, instrument_id: int, quote: Quote) -> bool:
