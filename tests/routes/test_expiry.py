@@ -494,6 +494,55 @@ def test_an_old_undo_button_cannot_change_an_expired_instrument(
     assert len(_rows(portfolio, option)) == 3
 
 
+def test_a_refused_undo_works_once_the_expiry_is_undone(
+    auth_client: FlaskClient, portfolio: Portfolio, option: int
+) -> None:
+    auth_client.post("/transactions/new", data=_trade(option, "2026-04-01") | sent())
+    with auth_client.session_transaction() as session:
+        token = session["undo"]
+    _mark(auth_client, option)
+    response = auth_client.post(
+        "/transactions/undo", data={"token": token}, follow_redirects=True
+    )
+    assert "Undo the expiry first." in response.text
+    with auth_client.session_transaction() as session:
+        assert session["undo"] == token
+
+    _undo(auth_client, option)
+    response = auth_client.post(
+        "/transactions/undo", data={"token": token}, follow_redirects=True
+    )
+    assert "Undone." in response.text
+    assert "Nothing to undo." not in response.text
+    assert len(_rows(portfolio, option)) == 1
+    with auth_client.session_transaction() as session:
+        assert "undo" not in session
+
+
+def test_an_older_transaction_links_to_where_the_expiry_is_undone(
+    auth_client: FlaskClient, option: int, portfolio: Portfolio
+) -> None:
+    buy = _rows(portfolio, option)[0]
+    edit = f"/transactions/{buy.id}/edit"
+    link = f'<a class="line-link" href="/instruments/{option}">Open {OPTION}</a>'
+    assert link not in auth_client.get(edit).text
+
+    _mark(auth_client, option)
+    # Under the refusal of a change, and under that of a deletion.
+    assert auth_client.get(edit).text.count(link) == 2
+
+
+def test_an_expired_instrument_names_no_price_in_use(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    new_id = portfolio.instrument("Northwind Tech Jan 2027 Put", "USD", manual="4")
+    portfolio.txn(new_id, "Buy", "1", "5", day=BOUGHT)
+    portfolio.rate("USD-SGD", "1.30")
+    assert "price-in-use" in auth_client.get(f"/instruments/{new_id}").text
+    _mark(auth_client, new_id, day=today().isoformat())
+    assert "price-in-use" not in auth_client.get(f"/instruments/{new_id}").text
+
+
 def test_a_price_of_zero_is_still_refused_on_the_transaction_form(
     auth_client: FlaskClient, portfolio: Portfolio, option: int
 ) -> None:

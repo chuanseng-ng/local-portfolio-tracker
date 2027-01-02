@@ -42,6 +42,14 @@
   {%- if day %} data-date="{{ day.isoformat() }}" data-from="{{ fmt_date(day) }}"{% endif %}
 {%- endmacro %}
 
+{#- Under a refusal that only undoing the expiry lifts, the way there. It is
+    outside the message, whose words the script compares. #}
+{% macro expiry_way(message) %}
+  {%- if editing and message == undo_expiry_first %}
+    <a class="line-link" href="{{ url_for('instrument.show', instrument_id=editing.instrument_id) }}">Open {{ editing.instrument_name }}</a>
+  {%- endif -%}
+{% endmacro %}
+
 {% block content %}
   {% set chosen = form.get("instrument_id", "") %}
   {% set cur %}<span class="cur">{% if symbol %}({{ symbol }}){% endif %}</span>{% endset %}
@@ -66,6 +74,7 @@
       <div class="part note-fields">
         {% if errors.form %}
           <div class="flash flash-error" role="alert" id="form-error">{{ errors.form }}</div>
+          {{ expiry_way(errors.form) }}
         {% endif %}
 
         <fieldset>
@@ -307,6 +316,7 @@
         <div class="disclosure-body">
           {% if delete.error %}
             <p class="preview-error">{{ delete.error }}</p>
+            {{ expiry_way(delete.error) }}
           {% else %}
             <p>If you delete it:</p>
             <table class="preview-table">

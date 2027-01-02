@@ -234,6 +234,7 @@ def _form_page(
         submission_id=lambda: secrets.token_urlsafe(16),  # one for each form
         latest_date=today().isoformat(),
         delete=delete,
+        undo_expiry_first=UNDO_EXPIRY_FIRST,
         symbol=symbols.get(code, ""),
         symbols=symbols,
         types=TYPES,
@@ -405,6 +406,11 @@ def undo() -> ResponseReturnValue:
     else:
         problem = _take_back(conn, data)  # writes only if it can
         back = url_for("transaction.index")
+    if problem == UNDO_EXPIRY_FIRST:
+        # Not used up: it works once the expiry is undone.
+        conn.rollback()
+        flash(problem, "error")
+        return redirect(back)
     conn.commit()
     session.pop(saving.UNDO_KEY, None)
     flash(problem, "error") if problem else flash("Undone.")

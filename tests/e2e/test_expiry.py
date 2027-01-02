@@ -1,15 +1,45 @@
 """Marking a holding as expired, and undoing it, on a narrow phone."""
 
 import re
+from contextlib import closing
 
 from playwright.sync_api import Page, expect
 from tests.e2e.conftest import NARROW, Site, log_in
+
+from repository import instruments
+from setup.db import connect
 
 
 def _no_sideways_scroll(page: Page) -> None:
     assert page.evaluate(
         "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
     )
+
+
+def test_a_long_unbroken_name_does_not_scroll_sideways(page: Page, site: Site) -> None:
+    page.set_viewport_size(NARROW)
+    log_in(page, site)
+    orchid = site.instrument_id("SGD", "Orchid Bank")
+    name = "Northwind" * 7 + "Calls123"
+    assert len(name) == 71
+    with closing(connect(site.database)) as conn:
+        instruments.rename(conn, orchid, name)
+        conn.commit()
+
+    page.goto(f"{site.url}/instruments/{orchid}/expire")
+    expect(page.get_by_label("Expiry date")).to_be_visible()
+    _no_sideways_scroll(page)
+    page.get_by_role("button", name="Mark as expired").click()
+    expect(page.get_by_text("Marked as expired.")).to_be_visible()
+
+    page.goto(f"{site.url}/instruments/{orchid}/unexpire")
+    expect(page.get_by_text("This puts back")).to_be_visible()
+    _no_sideways_scroll(page)
+
+    page.goto(f"{site.url}/transactions?instrument={orchid}")
+    page.locator("a.ledger-row", has_text="at no value").click()
+    expect(page.get_by_role("link", name=f"Open {name}")).to_be_visible()
+    _no_sideways_scroll(page)
 
 
 def test_mark_as_expired_and_undo_on_a_phone(page: Page, site: Site) -> None:
