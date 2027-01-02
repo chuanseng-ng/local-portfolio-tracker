@@ -43,9 +43,14 @@ The app reads the old spreadsheet once, from an .xlsx download.
 Some rows are not copied as they stand. They are listed before you confirm,
 and on the report:
 
-- Crypto is left out: a Stock Summary row whose `Category` (the sector) is
-  Crypto, its transactions, and the Cash Register rows that name it. You can
-  still add crypto instruments by hand.
+- Crypto is left out unless you untick "Leave out crypto holdings" before you
+  check the file: a Stock Summary row whose `Category` (the sector) is Crypto,
+  its transactions, and the Cash Register rows that name it. Unticked, they are
+  imported like any other holding. The report says which you chose. Either way,
+  you can add crypto instruments by hand.
+- A ticker written with a colon before its suffix (`ABCD:L`) is imported with a
+  dot (`ABCD.L`), the form the price feed uses. A prefix form such as
+  `LON:ABCD` is left as it is.
 - A sell of more units than were held sells what was held.
 - A `Cumulative Units` figure that does not follow from the one above it (a
   running total typed over) is not used: the Buy, Sell and Split rows are.

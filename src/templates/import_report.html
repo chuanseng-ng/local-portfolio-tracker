@@ -118,6 +118,9 @@
           {% endfor %}
         </dl>
         <div class="import-notes">
+          {% if crypto_left_out is not none %}
+            <p>Crypto holdings were {{ "left out" if crypto_left_out else "included" }}.</p>
+          {% endif %}
           {% if skipped %}
             <p>Blank template rows skipped: {% for sheet, count in skipped.items() %}{{ sheet }} {{ "{:,}".format(count) }}{{ ", " if not loop.last }}{% endfor %}.</p>
           {% endif %}

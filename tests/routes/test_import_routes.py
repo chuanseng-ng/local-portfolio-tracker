@@ -342,7 +342,7 @@ def test_a_failure_while_reading_is_a_sentence_and_logs_no_content(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    def explode(*_args: object) -> None:
+    def explode(*_args: object, **_kwargs: object) -> None:
         raise ArithmeticError("Orchid Bank 603")
 
     monkeypatch.setattr("routes.import_routes.parse_workbook", explode)
@@ -669,6 +669,128 @@ def test_a_great_many_changes_are_counted_past_200(
     assert "Coin 199 is crypto" in text
     assert "Coin 200 is crypto" not in text
     assert "And 30 more changes." in text
+
+
+LEFT_OUT = "Crypto holdings are left out."
+INCLUDED = "Crypto holdings are included."
+
+
+def hidden(html: str, name: str) -> str:
+    found = re.search(rf'type="hidden" name="{name}" value="([^"]*)"', html)
+    assert found, name
+    return found[1]
+
+
+def crypto_box(html: str) -> str:
+    found = re.search(
+        r'<input[^>]+type="checkbox"[^>]+name="leave_out_crypto"[^>]*>', html
+    )
+    assert found
+    return found[0]
+
+
+def test_the_page_offers_to_leave_crypto_out(auth_client: FlaskClient) -> None:
+    html = auth_client.get("/import").text
+    assert "checked" in crypto_box(html)
+    text = words(html)
+    assert "Leave out crypto holdings" in text
+    assert (
+        "Holdings whose category is Crypto, with their transactions and cash entries."
+        in text
+    )
+    # What an unticked box sends: nothing of its own.
+    assert hidden(html, "leave_out_crypto") == "no"
+
+
+@pytest.mark.parametrize(
+    ("fields", "sentence", "choice"),
+    [
+        ({}, LEFT_OUT, "yes"),
+        ({"leave_out_crypto": "yes"}, LEFT_OUT, "yes"),
+        ({"leave_out_crypto": "no"}, INCLUDED, "no"),
+    ],
+)
+def test_the_check_step_says_which_choice_was_made(
+    auth_client: FlaskClient, fields: dict[str, str], sentence: str, choice: str
+) -> None:
+    html = upload(auth_client, workbook.build(awkward()), **fields).text
+    assert sentence in words(html)
+    assert (LEFT_OUT in words(html)) != (INCLUDED in words(html))
+    assert hidden(html, "leave_out_crypto") == choice
+    assert hidden(html, "checked_leave_out_crypto") == choice
+
+
+@pytest.mark.parametrize(
+    ("choice", "sentence", "instruments"),
+    [
+        ("yes", "Crypto holdings were left out.", 6),
+        ("no", "Crypto holdings were included.", 7),
+    ],
+)
+def test_either_choice_is_imported_and_reported(
+    app: Flask,
+    auth_client: FlaskClient,
+    choice: str,
+    sentence: str,
+    instruments: int,
+) -> None:
+    response = confirm(
+        auth_client,
+        workbook.build(awkward()),
+        leave_out_crypto=choice,
+        checked_leave_out_crypto=choice,
+    )
+    assert response.status_code == 302
+    assert sentence in words(flashed(auth_client, response))
+    assert count(app, "instruments") == instruments
+
+
+@pytest.mark.parametrize(("checked", "sent_choice"), [("yes", "no"), ("no", "yes")])
+def test_a_changed_choice_at_the_confirm_step_goes_back_to_the_first(
+    app: Flask, auth_client: FlaskClient, checked: str, sent_choice: str
+) -> None:
+    response = confirm(
+        auth_client,
+        workbook.build(awkward()),
+        leave_out_crypto=sent_choice,
+        checked_leave_out_crypto=checked,
+    )
+    assert response.status_code == 200
+    text = words(response.text)
+    assert (
+        "The crypto choice is not the one you checked, so nothing was imported." in text
+    )
+    assert "Check this file" in text
+    assert ("checked" in crypto_box(response.text)) == (sent_choice == "yes")
+    assert count(app, "instruments") == 0
+
+
+def test_without_crypto_the_choice_is_not_spoken_of(
+    app: Flask, auth_client: FlaskClient
+) -> None:
+    for choice in ("yes", "no"):
+        text = words(
+            upload(auth_client, workbook.build(), leave_out_crypto=choice).text
+        )
+        assert LEFT_OUT not in text
+        assert INCLUDED not in text
+    response = confirm(
+        auth_client,
+        workbook.build(),
+        leave_out_crypto="no",
+        checked_leave_out_crypto="no",
+    )
+    report = words(flashed(auth_client, response))
+    assert "Crypto holdings" not in report
+    assert count(app, "instruments") == 6
+
+
+def test_the_problems_page_keeps_the_box_as_it_was(auth_client: FlaskClient) -> None:
+    sheets = awkward()
+    sheets["Stock Summary"][1][0] = None  # a problem only if the row is read
+    html = upload(auth_client, workbook.build(sheets), leave_out_crypto="no").text
+    assert "The Category in column A is blank." in words(html)
+    assert "checked" not in crypto_box(html)
 
 
 def test_what_the_sheet_did_not_give_is_counted(auth_client: FlaskClient) -> None:

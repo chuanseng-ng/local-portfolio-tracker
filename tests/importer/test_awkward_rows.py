@@ -216,6 +216,59 @@ def test_an_oversell_of_a_crypto_name_is_only_left_out() -> None:
     assert [change.kind for change in parsed(sheets).adjustments] == ["left_out"]
 
 
+# --- a ticker written with a colon ----------------------------------------------
+
+
+def with_ticker(quote: str) -> ParsedWorkbook:
+    sheets = happy()
+    sheets["Stock Summary"].insert(1, summary_row("Fern Holding", None, quote=quote))
+    return parsed(sheets)
+
+
+def ticker_of(book: ParsedWorkbook) -> str | None:
+    [item] = [i for i in book.instruments if i.name == "Fern Holding"]
+    return item.ticker
+
+
+@pytest.mark.parametrize(
+    ("typed", "read"),
+    [("ABCD:L", "ABCD.L"), ("XY12:SI", "XY12.SI"), (" abcd:l ", "ABCD.L")],
+)
+def test_a_colon_before_the_suffix_becomes_a_dot(typed: str, read: str) -> None:
+    book = with_ticker(typed)
+    assert ticker_of(book) == read
+    assert book.adjustments == (
+        Adjustment(
+            "Stock Summary",
+            2,
+            "Fern Holding",
+            "ticker_corrected",
+            f"Fern Holding: the ticker {typed.strip().upper()} is imported as "
+            f"{read}, the form the price feed uses.",
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "typed",
+    ["LON:ABCD", "LON:ABC", "SGX:D05", "NYSE:IBM", "ABCD:LSEX", "A:B:L", "ABCD.L"],
+)
+def test_other_tickers_are_left_as_they_are(typed: str) -> None:
+    book = with_ticker(typed)
+    assert ticker_of(book) == typed
+    assert book.adjustments == ()
+
+
+def test_a_corrected_ticker_explains_no_difference(conn: Any) -> None:
+    sheets = happy()
+    sheets["Stock Summary"][1][2] = "ORCH:SI"  # Orchid Bank
+    sheets["Stock Summary"][1][6] = 999  # its cost
+    found = reconcile(conn, run_import(conn, parsed(sheets), "p.xlsx", NOW))
+    assert not found.matches
+    assert found.explained == 0
+    assert found.changed == {}
+
+
 # --- written down, and compared ------------------------------------------------
 
 
