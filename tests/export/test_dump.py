@@ -80,7 +80,8 @@ def test_the_zip_holds_the_tables_as_stored(conn: sqlite3.Connection) -> None:
         # another order than a new one does.
         assert table["columns"] == sorted(columns), name
         stored = conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
-        assert len(table["rows"]) == stored > 0, name
+        assert stored > 0, name
+        assert len(table["rows"]) == stored, name
 
     def column(table: str, name: str) -> list[object]:
         at = tables[table]["columns"].index(name)

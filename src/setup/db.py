@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from pathlib import Path
 
 from flask import current_app, g
@@ -87,8 +87,19 @@ def _apply(conn: sqlite3.Connection, path: Path) -> bool:
     return True
 
 
-def migrate(conn: sqlite3.Connection) -> int:
+def _migration_paths() -> list[Path]:
+    return sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql"))
+
+
+def migration_names() -> list[str]:
+    """Every migration this app has, in order."""
+    return [path.name for path in _migration_paths()]
+
+
+def migrate(conn: sqlite3.Connection, only: Collection[str] | None = None) -> int:
     """Apply the migrations not yet recorded, in order; return how many ran.
+
+    With ``only``, just those of them that it names: the schema of an export.
 
     Each file runs in its own transaction together with its record, so a
     failing file leaves no trace. A file must not BEGIN or COMMIT itself.
@@ -106,8 +117,11 @@ def migrate(conn: sqlite3.Connection) -> int:
     # Has no effect inside a transaction, so it is set before any begins.
     conn.execute("PRAGMA foreign_keys = OFF")
     try:
-        paths = sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.sql"))
-        return sum(_apply(conn, path) for path in paths)
+        return sum(
+            _apply(conn, path)
+            for path in _migration_paths()
+            if only is None or path.name in only
+        )
     finally:
         conn.execute(f"PRAGMA foreign_keys = {'ON' if enforced else 'OFF'}")
 
