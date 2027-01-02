@@ -162,6 +162,10 @@ sequenceDiagram
 - A history row holds cost and value of holdings, other holdings and cash
   together, with cash, unrealised and realised gain, dividends collected and
   expected yearly dividends.
+- Rows the app wrote before it counted other holdings and cash are marked
+  "holdings only". History lists them but leaves them off its chart and change
+  figure, as does the summary's chart, unless there are no other rows to draw.
+  See [upgrading](deployment.md#upgrading).
 - Rows are not recalculated when you later correct something.
 
 The Yearly page is different: it is worked out from the transactions each time,

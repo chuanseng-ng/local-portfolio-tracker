@@ -166,11 +166,19 @@ Things to know:
 - **No release yet.** Until the first release, the database layout may change
   without an upgrade step: after updating such a version, an older database may
   not work.
-- **A step in the history.** Daily history rows written by the app before it kept
-  other holdings, CPF and SRS counted your holdings only. From that version they
-  also count other holdings and cash, so the history shows a step on the upgrade
-  day. Rows imported from the spreadsheet already counted all three. Stored rows
-  are not changed.
+- **History rows marked "holdings only".** Daily rows written by the app before
+  it kept other holdings, CPF and SRS counted your holdings only; later rows also
+  count other holdings and cash. At the first start after the upgrade the app
+  marks the earlier rows, if there is any cash entry or other holding. History
+  lists them with the tag "holdings only" and leaves them off its chart, its
+  change figure and the summary's chart, so that the line does not step up on the
+  upgrade day (where every row is marked, they are drawn). Their figures are not
+  changed. Rows imported from the spreadsheet already counted all three and are
+  not marked.
+  - Which rows they are is worked out from when the database was upgraded, in
+    `PORTFOLIO_TIMEZONE` and against `PORTFOLIO_DAILY_JOB_TIME`. If the app was
+    stopped on the upgrade day and first started again after the job time, that
+    day's row, if it has one, is marked too.
 - **Unlisted instruments.** The upgrade that added the "Not listed on an exchange"
   mark set it on every instrument that had no ticker; untick it where that is
   wrong.

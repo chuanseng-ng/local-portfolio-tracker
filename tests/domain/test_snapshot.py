@@ -57,6 +57,7 @@ def test_it_holds_the_summarys_totals(seeded: Flask, config: Config) -> None:
     take(config, today())
     [row] = stored(config)
     assert row["date"] == today().isoformat()
+    assert row.pop("scope") == "all"
     assert {key: Decimal(value) for key, value in row.items() if key != "date"} == {
         # Cost and value are stored to cents, as the summary shows them.
         "cost": cents(total.cost),
@@ -162,6 +163,7 @@ def test_a_fund_without_a_rate_skips_the_day(app: Flask, config: Config) -> None
 def test_an_empty_portfolio_is_a_row_of_noughts(app: Flask, config: Config) -> None:
     take(config, today())
     [row] = stored(config)
+    assert row.pop("scope") == "all"
     assert {Decimal(value) for key, value in row.items() if key != "date"} == {
         Decimal(0)
     }

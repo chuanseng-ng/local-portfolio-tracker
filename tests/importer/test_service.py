@@ -272,7 +272,7 @@ def fill(conn: sqlite3.Connection, parsed: ParsedWorkbook) -> None:
         "INSERT INTO form_submissions (id, result_url) VALUES ('s', '/')",
         "INSERT INTO settings VALUES ('colour', 'green')",
         "INSERT INTO snapshots VALUES ('2020-01-01', '1', '1', '1', '1', '1', '1', "
-        "'1')",
+        "'1', 'all')",
     ):
         conn.execute(statement)
     conn.commit()

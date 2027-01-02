@@ -322,7 +322,8 @@ builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
   left out of S$ totals unless a rate is already stored. A rate typed for a
   trade's cash entry is kept with that entry only.
 - History is not recalculated. Correcting an old transaction does not change the
-  rows already written.
+  rows already written. Rows written before the app counted other holdings and
+  cash are marked "holdings only" and left off the charts, not rebuilt.
 - The project has no release yet, so an upgrade is not promised to carry an older
   database over. Back up first.
 - The server accepts a whole request before it knows who sent it; see

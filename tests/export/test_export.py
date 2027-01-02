@@ -218,10 +218,14 @@ def fill(conn: sqlite3.Connection) -> None:
         remarks="adjusted",
         as_of_date="2026-12-31",
     )
-    for day, value in (("2026-12-31", "110.10"), ("2026-12-30", "0.1")):
+    for day, value, scope in (
+        ("2026-12-31", "110.10", "all"),
+        ("2026-12-30", "0.1", "holdings"),
+    ):
         put(
             conn,
             "snapshots",
+            scope=scope,
             date=day,
             cost="100",
             value=value,
@@ -400,12 +404,13 @@ EXPECTED: list[tuple[str, str, tuple[str, ...], list[tuple[Cell, ...]]]] = [
             "Realised gain (S$)",
             "Dividends collected (S$)",
             "Expected yearly dividends (S$)",
+            "Counts",
         ),
         [
             (D("2026-12-30"), N("100"), N("0.1"), N("-20.05"), N("10.10"), N("0"),
-             N("3.5"), N("1.25")),
+             N("3.5"), N("1.25"), "Holdings only"),
             (D("2026-12-31"), N("100"), N("110.10"), N("-20.05"), N("10.10"), N("0"),
-             N("3.5"), N("1.25")),
+             N("3.5"), N("1.25"), "Holdings, other holdings and cash"),
         ],
     ),
     (
@@ -510,7 +515,7 @@ def test_the_about_sheet(conn: sqlite3.Connection) -> None:
     lines = {str(key): str(value) for key, value in about[1:]}
     assert lines["Exported at"] == "2027-01-02 09:30:05 +08:00"
     assert lines["Time zone"] == "Asia/Singapore"
-    assert lines["Database version"] == "0012_unlisted.sql"
+    assert lines["Database version"] == "0014_snapshot_scope.sql"
     assert lines["Migrations applied"].startswith("0001_initial.sql, ")
     for name, _, _, rows in EXPECTED:
         assert lines[f"Rows in {name}"] == str(len(rows))

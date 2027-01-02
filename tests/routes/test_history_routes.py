@@ -392,10 +392,8 @@ def test_the_note_says_what_a_row_counts(
     text = visible_text(page(auth_client))
     assert "Each row counts holdings, other holdings and cash." in text
     assert "CPF and SRS are not in it." in text
-    assert (
-        "Days the app recorded before it kept other holdings and cash counted "
-        "holdings only, so the lines can step up where that changed." in text
-    )
+    # Said only of a range that has such rows.
+    assert "holdings only" not in text
 
 
 def test_gaps_are_counted(auth_client: FlaskClient, portfolio: Portfolio) -> None:

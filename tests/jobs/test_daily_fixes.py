@@ -128,7 +128,8 @@ def test_a_day_with_its_row_is_not_run_when_the_clock_returns_to_it(
     ran: list[dt.datetime] = []
     with closing(connect(config.data_dir / DB_FILENAME)) as conn:
         conn.execute(
-            "INSERT INTO snapshots VALUES (?, '0', '0', '0', '0', '0', '0', '0')",
+            "INSERT INTO snapshots "
+            "VALUES (?, '0', '0', '0', '0', '0', '0', '0', 'all')",
             (DAY.isoformat(),),
         )
         conn.commit()
