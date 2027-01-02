@@ -62,7 +62,7 @@
             <div><dt>Expected yearly dividends</dt><dd>{{ money(v.expected_annual_dividends, symbol) }}</dd></div>
             <div><dt>Yield on cost</dt><dd>{{ fmt_share(v.yield_on_cost) }}</dd></div>
           </dl>
-          {% if not instrument.expired_on and not instrument.unlisted %}{{ dividend_in_use(holding, symbol) }}{% endif %}
+          {% if not instrument.expired_on %}{{ dividend_in_use(holding, symbol) }}{% endif %}
         </section>
 
         <details class="disclosure" {% if errors or check %}open{% endif %}>
@@ -78,7 +78,9 @@
                                  stored_price="" if instrument.manual_price is none else "{:f}".format(instrument.manual_price),
                                  kept_price=used if used and used.source == "manual" else holding.unused if holding.unused and holding.unused.source == "manual" else none,
                                  price_optional=instrument.unlisted and instrument.manual_price is none,
-                                 offer_own=holding.dividend.feed and holding.dividend.feed.per_unit is not none) }}
+                                 offer_own=holding.dividend.feed and holding.dividend.feed.per_unit is not none,
+                                 own_split=holding.own_dividend if holding.own_dividend_split_adjusted else none,
+                                 own_undated=holding.own_dividend_undated_split) }}
             <div class="form-save">{{ instrument_save(check, "Save details") }}</div>
           </form>
         </details>

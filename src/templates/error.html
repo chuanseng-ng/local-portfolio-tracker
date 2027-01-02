@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} — Portfolio{% endblock %}
+{% block content %}
+  <div class="sheet sheet-small">
+    <div class="part">
+      <h1>{{ heading }}</h1>
+      <p>{{ sentence }}</p>
+      <a class="btn btn-secondary" href="/">Go to the summary</a>
+    </div>
+  </div>
+{% endblock %}

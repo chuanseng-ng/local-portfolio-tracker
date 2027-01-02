@@ -28,6 +28,12 @@ _NOTES = (
     ),
     ("Dates", "Year, month, day."),
     (
+        "Your yearly dividend",
+        "The figure marked as typed is the one you entered, per unit as it was "
+        "then. A split dated after it is not applied to it here; the app divides "
+        "it by the split ratio when it works out the dividends to expect.",
+    ),
+    (
         "Text in CSV files",
         "Text that a spreadsheet could read as a formula has an apostrophe put in "
         "front of it. In the workbook such text is stored as text, unchanged. A "

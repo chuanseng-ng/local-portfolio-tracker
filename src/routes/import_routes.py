@@ -42,6 +42,7 @@ from importer.parser import MAX_PROBLEMS, parse_workbook
 from jobs.backup import write_backup_before_import
 from repository import imports, markets, submissions
 from repository.markets import Market
+from routes.errors import error_page
 from routes.portfolio import MARKET_LABELS, SUBMISSION_ID, UNSENDABLE, today
 from setup import clock
 from setup.auth import login_required, require_login
@@ -136,9 +137,9 @@ def admit_upload() -> ResponseReturnValue | None:
 
 
 def too_large(error: RequestEntityTooLarge) -> ResponseReturnValue:
-    """A sentence on the import page; other routes answer as they did."""
+    """A sentence on the import page; other routes get the app's error page."""
     if request.endpoint != _UPLOAD:
-        return error
+        return error_page(error)
     return _form_page(TOO_LARGE), 413
 
 
