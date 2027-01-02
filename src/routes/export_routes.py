@@ -53,12 +53,16 @@ def _page(error: str | None = None) -> str:
 
 
 def _download(
-    write: Callable[[Sequence[Sheet]], bytes], ending: str, mimetype: str
+    write: Callable[[Sequence[Sheet]], bytes],
+    ending: str,
+    mimetype: str,
+    *,
+    restorable: bool = False,
 ) -> ResponseReturnValue:
     config: Config = current_app.extensions["portfolio_config"]
     now = clock.utc_now().astimezone(config.timezone)
     try:
-        data = service.build(get_db(), now, write)
+        data = service.build(get_db(), now, write, restorable=restorable)
     except service.Busy:
         return _page(
             "Another export is still running. Wait for it to finish, then try again."
@@ -99,4 +103,4 @@ def workbook() -> ResponseReturnValue:
 @bp.post("/export/portfolio.zip")
 @login_required
 def csv_files() -> ResponseReturnValue:
-    return _download(to_zip, "zip", "application/zip")
+    return _download(to_zip, "zip", "application/zip", restorable=True)

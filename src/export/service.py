@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import io
 import sqlite3
 import threading
-from collections.abc import Callable, Sequence
+import zipfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import datetime
 
+from export import dump
 from export.model import Sheet, Value
 from export.tables import EXCLUDED_TABLES, TABLES, Table
 
@@ -47,14 +51,21 @@ _NOTES = (
         "The records that undo a change and the list of sent forms (short-lived "
         "workings of the app); the logs of the price feed; of each import, its "
         "counts, formulas and the old spreadsheet's own figures (the import report "
-        "shows them); settings (the app stores none); and the login name and "
-        "password, which are not in the database.",
+        "shows them, and restore.json in the .zip holds them); settings (the app "
+        "stores none); and the login name and password, which are not in the "
+        "database.",
+    ),
+    (
+        "Restoring",
+        "The app can read back the .zip of CSV files, using restore.json in it, "
+        "which holds the same records exactly as stored. It cannot read this "
+        "workbook.",
     ),
 )
 
 
 class Busy(Exception):
-    """Another export is still running."""
+    """Another export or restore is still running."""
 
 
 def _value(row: sqlite3.Row, key: str, labels: object) -> Value:
@@ -95,39 +106,79 @@ def _about(sheets: Sequence[Sheet], now: datetime, migrations: Sequence[str]) ->
     )
 
 
+@contextmanager
+def _reading(conn: sqlite3.Connection) -> Iterator[None]:
+    """One transaction, so that a change saved meanwhile is in all that is read
+    or in none; the caller's, if it has one."""
+    if conn.in_transaction:
+        yield
+        return
+    conn.execute("BEGIN")
+    try:
+        yield
+    finally:
+        conn.rollback()
+
+
+def _migrations(conn: sqlite3.Connection) -> list[str]:
+    rows = conn.execute("SELECT name FROM schema_migrations ORDER BY name")
+    return [row["name"] for row in rows]
+
+
 def collect(conn: sqlite3.Connection, now: datetime) -> list[Sheet]:
     """Every sheet, "About" first, all read as of one moment.
 
     ``now`` is the time in the owner's zone.
     """
-    # One transaction, so that a change saved meanwhile is in all or in none.
-    conn.execute("BEGIN")
-    try:
+    with _reading(conn):
         sheets = [_sheet(conn, table) for table in TABLES]
-        migrations = [
-            row["name"]
-            for row in conn.execute("SELECT name FROM schema_migrations ORDER BY name")
-        ]
-    finally:
-        conn.rollback()
+        migrations = _migrations(conn)
     return [_about(sheets, now, migrations), *sheets]
 
 
-def build(
-    conn: sqlite3.Connection,
-    now: datetime,
-    write: Callable[[Sequence[Sheet]], bytes],
-) -> bytes:
-    """The file that ``write`` makes of the sheets, one export at a time.
+@contextmanager
+def exclusive() -> Iterator[None]:
+    """One export or restore at a time: each holds everything in memory.
 
     Raises Busy if the one before it has not ended within WAIT_SECONDS.
     """
     if not _ONE_AT_A_TIME.acquire(timeout=WAIT_SECONDS):
         raise Busy
     try:
-        return write(collect(conn, now))
+        yield
     finally:
         _ONE_AT_A_TIME.release()
+
+
+def _add_restore_file(archive: bytes, restore_file: bytes) -> bytes:
+    out = io.BytesIO(archive)
+    with zipfile.ZipFile(out, "a", zipfile.ZIP_DEFLATED) as opened:
+        opened.writestr(dump.FILE_NAME, restore_file)
+    return out.getvalue()
+
+
+def build(
+    conn: sqlite3.Connection,
+    now: datetime,
+    write: Callable[[Sequence[Sheet]], bytes],
+    *,
+    restorable: bool = False,
+) -> bytes:
+    """The file that ``write`` makes of the sheets, one export at a time.
+
+    With ``restorable``, ``write`` makes a .zip, and restore.json is put in it,
+    read as of the same moment as the sheets. Raises Busy as ``exclusive`` does.
+    """
+    with exclusive():
+        with _reading(conn):
+            sheets = collect(conn, now)
+            stored = (
+                dump.to_json(dump.tables(conn), now, _migrations(conn))
+                if restorable
+                else None
+            )
+        data = write(sheets)
+        return data if stored is None else _add_restore_file(data, stored)
 
 
 def counts(conn: sqlite3.Connection) -> dict[str, int]:
