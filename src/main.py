@@ -23,6 +23,7 @@ from werkzeug.exceptions import (
 )
 
 from demo.seed import demo_quotes, seed
+from domain.snapshot_scope import classify
 from feed.base import Feed
 from feed.fake import FakeFeed
 from feed.yahoo import YahooFeed
@@ -99,6 +100,7 @@ def _prepare_database(config: Config) -> None:
     config.data_dir.mkdir(parents=True, exist_ok=True)
     with closing(connect(config.data_dir / DB_FILENAME)) as conn:
         migrate(conn)
+        classify(conn, config.timezone, config.daily_job_time)
         if config.demo:
             # Only fills a database that has no instruments.
             seed(conn, today=clock.today(config))

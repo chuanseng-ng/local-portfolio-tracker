@@ -324,7 +324,8 @@ builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
   left out of S$ totals unless a rate is already stored. A rate typed for a
   trade's cash entry is kept with that entry only.
 - History is not recalculated. Correcting an old transaction does not change the
-  rows already written.
+  rows already written. Rows written before the app counted other holdings and
+  cash are marked "holdings only" and left off the charts, not rebuilt.
 - A yearly dividend per unit taken from the spreadsheet has no date, so a split
   you record later does not adjust it; the holding's page says so. Type the
   figure per new unit after the split.

@@ -98,6 +98,16 @@ def test_the_history_page_has_a_chart_and_rows(demo: Flask) -> None:
     assert "No history yet" not in text
 
 
+def test_every_demo_row_counts_everything(demo: Flask, config: Config) -> None:
+    text, context = _page(demo, "/history?range=all")
+    with closing(connect(config.data_dir / DB_FILENAME)) as conn:
+        scopes = {r[0] for r in conn.execute("SELECT scope FROM snapshots")}
+    assert scopes == {"all"}
+    assert context["holdings_only"] == []
+    assert context["unsure"] is None
+    assert "holdings only" not in text
+
+
 def test_the_summary_has_the_small_chart(demo: Flask) -> None:
     text, context = _page(demo, "/")
     assert context["glance"].whole_year
@@ -221,7 +231,7 @@ def test_dividends_keep_coming_in_later_years(tmp_path: Path) -> None:
         "INSERT INTO retirement_balances (account, amount, as_of_date) "
         "VALUES ('SRS', '1', '2024-01-02')",
         "INSERT INTO snapshots VALUES "
-        "('2024-01-02', '1', '1', '0', '0', '0', '0', '0')",
+        "('2024-01-02', '1', '1', '0', '0', '0', '0', '0', 'all')",
     ],
 )
 def test_a_database_with_anything_in_it_is_left_alone(

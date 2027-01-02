@@ -179,6 +179,10 @@ sequenceDiagram
 - A history row holds cost and value of holdings, other holdings and cash
   together, with cash, unrealised and realised gain, dividends collected and
   expected yearly dividends.
+- Rows the app wrote before it counted other holdings and cash are marked
+  "holdings only". History lists them but leaves them off its chart and change
+  figure, as does the summary's chart, unless there are no other rows to draw.
+  See [upgrading](deployment.md#upgrading).
 - Rows are not recalculated when you later correct something.
 
 The Yearly page is different: it is worked out from the transactions each time,
@@ -186,4 +190,6 @@ under the same average-cost rule, and its totals over all years are the summary'
 History's dividend bars are your dividend transactions by their dates. They run up
 to today, even where the latest history row is older; the chart and table end at
 that row, and the page then gives both ends of the dividend period, which is
-longer than the range picked. Dividends dated after today are not counted.
+longer than the range picked. Where the latest rows are marked "holdings only",
+the chart ends before them and the table runs on, and the page gives both days.
+Dividends dated after today are not counted.

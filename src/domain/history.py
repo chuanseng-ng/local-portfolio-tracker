@@ -39,6 +39,8 @@ class Day:
     date: dt.date
     cost: Decimal
     value: Decimal
+    # False: it counted listed holdings only, without other holdings or cash.
+    whole: bool = True
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,12 @@ def start_of(key: str, end: dt.date) -> dt.date | None:
 class Window:
     rows: list[Day]  # those in the range, oldest first
     start: dt.date | None  # where the range begins, whether or not rows do
+
+
+def comparable(rows: Sequence[Day]) -> list[Day]:
+    """The rows that can be drawn and compared with one another: those that
+    count everything, or, where none does, all of them."""
+    return [row for row in rows if row.whole] or list(rows)
 
 
 def window(rows: Sequence[Day], key: str) -> Window:
@@ -363,7 +371,7 @@ class Glance:
 
 def glance(rows: Sequence[Day], today: dt.date) -> Glance | None:
     """``rows`` are oldest first, and may reach back further than the year."""
-    found = window(rows, "1y")
+    found = window(comparable(rows), "1y")
     drawn = chart(sample(found.rows, SMALL_SAMPLE_LIMIT))
     if drawn is None or found.start is None:
         return None

@@ -1826,6 +1826,13 @@ a.ledger-row:hover .entry,
         display: inline;
     }
 
+    /* The date's margin is too narrow for a tag on one line. */
+    .day-date .tag {
+        margin: 0.25rem 0 0;
+        padding: 0 0.125rem;
+        white-space: normal;
+    }
+
     .dividend-list li {
         grid-template-columns: minmax(0, 1fr) auto;
         row-gap: 0.125rem;

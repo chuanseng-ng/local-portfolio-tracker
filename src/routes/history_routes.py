@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, current_app, render_template, request
 from flask.typing import ResponseReturnValue
 
 from domain import history
 from domain.holdings import rates_to_base
+from domain.snapshot_scope import unsure_day
 from importer.service import database_is_empty
 from repository import markets, snapshots, transactions
 from routes.portfolio import today
@@ -39,8 +40,10 @@ def index() -> ResponseReturnValue:
     conn = get_db()
     key = history.range_of(request.args.get("range", ""))
     every = snapshots.days(conn)
-    found = history.window(every, key)
+    # Rows that counted holdings only are listed, but not drawn or compared.
+    found = history.window(history.comparable(every), key)
     rows = found.rows
+    listed = [d for d in every if found.start is None or d.date >= found.start]
     skipped = snapshots.skips(conn)
     context: dict[str, object] = {
         "range_key": key,
@@ -55,9 +58,9 @@ def index() -> ResponseReturnValue:
         )
 
     first, last = rows[0], rows[-1]
-    pages = (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE
+    pages = (len(listed) + PAGE_SIZE - 1) // PAGE_SIZE
     page = min(_page_number(), pages)
-    newest_first = rows[::-1][(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
+    newest_first = listed[::-1][(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
     payments = transactions.dividends(conn)
     # The rates the summary converts "dividends collected" with.
     rates = rates_to_base(conn, {p.currency for p in payments})
@@ -66,11 +69,13 @@ def index() -> ResponseReturnValue:
         {currency: rate for currency, (rate, _) in rates.items()},
         key,
         found.start,
-        first.date,
+        listed[0].date,
         last.date,
         today(),
     )
     symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
+    config = current_app.extensions["portfolio_config"]
+    unsure = unsure_day(conn, config.timezone, config.daily_job_time)
     return render_template(
         "history.html",
         first=first,
@@ -82,7 +87,15 @@ def index() -> ResponseReturnValue:
         history_begins=(
             every[0].date if found.start and found.start < every[0].date else None
         ),
-        missing=(last.date - first.date).days + 1 - len(rows),
+        # A day left off the chart still has a row.
+        missing=(last.date - first.date).days
+        + 1
+        - sum(first.date <= d.date <= last.date for d in listed),
+        holdings_only=[d.date for d in listed if not d.whole],
+        listed=len(listed),
+        # Later than ``last`` where the latest rows counted holdings only.
+        table_end=listed[-1].date,
+        unsure=unsure if any(d.date == unsure for d in listed) else None,
         chart=history.chart(history.sample(rows)),
         income=income,
         left_out_symbols=[symbols[currency] for currency in income.left_out],
