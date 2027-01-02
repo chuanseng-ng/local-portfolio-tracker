@@ -45,9 +45,9 @@ realised gain before you save, and will not save more units than were held.
 
 ## Record a dividend
 
-Choose Div. "Units held" is the number the payment was made on, and the price is
-the amount per unit. A dividend adds to "Dividends collected" and does not change
-units or cost.
+Choose Div. "Units held" is the number the payment was made on, and "Payout per
+unit" is the amount each one paid. A dividend adds to "Dividends collected" and
+does not change units or cost.
 
 ## Record a split
 
@@ -68,7 +68,7 @@ Use this for an option, or anything else, that ran out worthless.
 
 1. Open the holding's page and press "Mark as expired".
 2. Choose the date: today or earlier, and not before its latest transaction.
-3. Check the figures and save.
+3. Check the figures and press "Mark as expired".
 
 All units held are closed at no value, so the whole cost becomes a realised loss.
 Nothing is written in the cash ledger, and its price and dividends are no longer
@@ -127,8 +127,9 @@ old one.
 For an instrument with a ticker, each refresh takes the dividends per unit the
 feed lists for the last 12 months. The holding's page says how many payments that
 was. You can type your own figure under "Edit details"; it is used until the feed
-has a payment dated after the day you typed it. To keep yours regardless, tick
-"Use my figure instead of the price feed's".
+has a payment dated after the day you typed it. To go on using yours without
+changing it, tick "Use my figure instead of the price feed's" when you save; it
+holds until the feed has a payment dated after that day.
 [Things that can go wrong](how-it-works.md#expected-yearly-dividends).
 
 ## Import the spreadsheet
@@ -153,7 +154,8 @@ Do not import into a demo database: demo data counts as data.
    holdings" ticked or not, choose the file and press "Check this file". Nothing
    is written yet: you see what would be imported, or the rows to put right.
 3. Choose the same file again and press the import button.
-4. Read the report. It compares the app's units, cost, realised gain and dividends
+4. Read the report. If the spreadsheet had crypto rows, it says whether they
+   were left out or included. It compares the app's units, cost, realised gain and dividends
    with the spreadsheet's: for each instrument, each transaction row and each
    market's totals. A difference is listed with both figures and the first row
    where they part. An instrument the spreadsheet shows no figures for is counted
@@ -162,6 +164,9 @@ Do not import into a demo database: demo data counts as data.
    maintains the app.
 
 ![Import check showing what would be imported](images/import-check.png)
+
+The spreadsheet's other holdings arrive under Other assets with the type "fund";
+open one to change it.
 
 Some rows are not copied as they stand. They are listed before you confirm, and on
 the report:

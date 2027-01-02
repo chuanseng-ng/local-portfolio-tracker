@@ -16,7 +16,8 @@ The calculation rules, with invented figures.
 
 Only what you record is stored. Units, cost and gains are worked out from the
 transactions each time a page is opened. History is the exception: one row of
-totals is written each day and left as it was.
+totals is written each day and left as it was, and the daily rows imported from
+the spreadsheet are kept with them.
 
 ```mermaid
 flowchart TD
@@ -102,8 +103,10 @@ and warns when it is old).
 | Value | 1,080.00 | 1,404.00 |
 | Unrealised | +84.00 | +109.20 |
 
-So exchange movements change the S$ amounts but not the percentage gain, and are
-never shown as a gain of their own. Realised gains and dividends are converted the
+So exchange movements change the S$ amounts but not the percentage gain of one
+holding or one market. The overall percentage gain and yield do move, because
+each market's share of the total changes. An exchange movement is never shown as
+a gain of its own. Realised gains and dividends are converted the
 same way, so a past year's S$ figure can move with today's rate. The exception is
 the cash ledger, which keeps the rate each entry was made with.
 
@@ -114,7 +117,7 @@ the cash ledger, which keeps the rate each entry was made with.
 | No price for a holding | Out of value, cost, unrealised gain, expected dividends and yield. Realised gain and dividends collected stay. |
 | No exchange rate for a market | The market is out of the totals, and the summary says so. |
 | No rate for an other holding | That holding is out of the totals, and the summary says so. |
-| Either rate when the daily job runs | No history row that day. It is listed as skipped. |
+| Either rate when the daily job runs | No history row that day. The summary and History mention the skipped day only until a later day's row is saved. |
 
 ## Expected yearly dividends
 
@@ -150,7 +153,7 @@ sequenceDiagram
   J->>D: store them
   J->>D: write the day's history row
   J->>D: copy to backups
-  Note over J,D: Refresh prices stores prices only, no history row
+  Note over J,D: Refresh prices stores prices, rates and dividends, no history row
 ```
 
 - A day is done once its history row exists. If the app was off, it finishes the

@@ -12,7 +12,8 @@ markets: SGD, USD, UK (London-listed funds priced in US dollars) and TWD.
 
 ![Summary page: the total held, how it compares with its cost, and one bar for each market](docs/images/summary.png)
 
-Every name and figure in the screenshots is invented.
+Every name and figure in the screenshots is invented
+([how they were made](docs/images/README.md)).
 
 ## Contents
 
@@ -70,8 +71,8 @@ write its own entry here.
 ### History and yearly
 
 History draws value against cost over one month, six months, a year or all of it,
-with dividends by week, month or year. It is built from one row a day, written by
-the daily job. Yearly shows dividends and realised gain for each year, by market.
+with dividends by week, month or year. The line is built from one row a day,
+written by the daily job or imported from the spreadsheet. Yearly shows dividends and realised gain for each year, by market.
 
 ![History page: a line chart of value above cost over twelve months](docs/images/history.png)
 
@@ -201,7 +202,8 @@ The full rules, with more examples, are in
 
 ### On the NAS, with Docker
 
-From a checkout of this repository:
+From a checkout of this repository (on a Synology, put `sudo` before each
+`docker` command):
 
 ```sh
 docker build -t portfolio-tracker .
@@ -286,9 +288,9 @@ The browser tests need Chromium for Playwright
 `PLAYWRIGHT_CHROMIUM_PATH` to one you have. `uv run pytest -q --ignore=tests/e2e`
 leaves them out.
 
-CI runs on every push and pull request (`.github/workflows/ci.yml`): lint, format
-check, type check and all tests, then a second job builds the image, runs it in
-demo mode and asks it for `/healthz` and `/login`.
+CI runs on every push and pull request (`.github/workflows/ci.yml`), as two jobs
+side by side. One runs lint, format check, type check and all tests. The other
+builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
 
 ## Project layout
 
