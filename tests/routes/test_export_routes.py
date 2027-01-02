@@ -218,9 +218,21 @@ def test_a_second_export_gives_up_waiting_and_says_why(
     assert statuses == [200]
 
 
-def test_the_wait_for_another_export_is_short() -> None:
-    # It holds one of the server's few threads all that time.
-    assert service.WAIT_SECONDS == 3
+@pytest.mark.parametrize("path", PATHS[1:])
+def test_an_export_waits_no_longer_than_the_set_time(
+    auth_client: FlaskClient, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    waits: list[float] = []
+
+    class Lock:
+        def acquire(self, timeout: float) -> bool:
+            waits.append(timeout)
+            return False
+
+    monkeypatch.setattr(service, "_ONE_AT_A_TIME", Lock())
+    monkeypatch.setattr(service, "WAIT_SECONDS", 1.25)
+    assert auth_client.post(path).status_code == 503
+    assert waits == [1.25]
 
 
 def test_an_export_waits_for_one_that_ends_in_time(
