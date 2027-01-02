@@ -277,6 +277,8 @@ def test_menus_work_from_the_keyboard(page: Page, site: Site) -> None:
     page.keyboard.press("ArrowDown")
     expect(page.get_by_role("link", name="History", exact=True)).to_be_focused()
     page.keyboard.press("ArrowDown")
+    expect(page.get_by_role("link", name="Yearly", exact=True)).to_be_focused()
+    page.keyboard.press("ArrowDown")
     expect(page.get_by_role("link", name="Other assets")).to_be_focused()
     page.keyboard.press("ArrowDown")
     expect(page.get_by_role("link", name="Import from spreadsheet")).to_be_focused()

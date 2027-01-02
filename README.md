@@ -190,13 +190,15 @@ Use one or the other for a thing, not both, or it is counted twice.
   all of it, with dividends by week, month or year and the rows themselves.
   The dividends are your dividend transactions by their dates, foreign ones at
   the latest exchange rate, as on the summary. Read only
+- Yearly, in More: dividends and realised gain for each year, as bars and by
+  market, foreign amounts at the latest exchange rate. The totals over all years
+  are the summary's. Read only
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report
 - Demo data, Docker image
 
 **Planned, not built**
 
-- Yearly view
 - Export
 
 An exchange rate cannot be stored by hand: with the feed off, foreign holdings

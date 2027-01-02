@@ -6,7 +6,7 @@ rounding is of the units left by a split.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -124,8 +124,9 @@ def apply(position: Position, txn: Txn) -> Position:
             raise LedgerError(f"Unknown transaction type: {txn.type}")
 
 
-def compute_position(txns: Sequence[Txn]) -> Position:
-    """Replay a history in (date, id) order; unsaved rows go last on their day."""
+def replay(txns: Sequence[Txn]) -> Iterator[tuple[Txn, Position, Position]]:
+    """Each transaction with the position before and after it, in (date, id)
+    order; unsaved rows go last on their day."""
     ordered = sorted(
         enumerate(txns),
         key=lambda item: (item[1].date, item[1].id is None, item[1].id or 0),
@@ -133,9 +134,18 @@ def compute_position(txns: Sequence[Txn]) -> Position:
     position = Position(_ZERO, _ZERO, _ZERO, _ZERO)
     for index, txn in ordered:
         try:
-            position = apply(position, txn)
+            after = apply(position, txn)
         except LedgerError as error:
             raise LedgerError(error.message, index) from None
+        yield txn, position, after
+        position = after
+
+
+def compute_position(txns: Sequence[Txn]) -> Position:
+    """The position after a whole history, replayed as ``replay`` orders it."""
+    position = Position(_ZERO, _ZERO, _ZERO, _ZERO)
+    for _, _, after in replay(txns):
+        position = after
     return position
 
 

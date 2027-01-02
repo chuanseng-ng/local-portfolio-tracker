@@ -1799,6 +1799,152 @@ a.ledger-row:hover .entry,
     }
 }
 
+/* --- pages: yearly --------------------------------------------------------- */
+
+.year-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
+}
+
+.year-head h2 {
+    margin: 0;
+    font-size: var(--head);
+}
+
+.year-totals {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A label, its bar and its figure. The outer columns have set widths, so that
+   every bar of the page has the same room and they can be compared. */
+.year-totals li {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr) 13rem;
+    align-items: center;
+    column-gap: 0.75rem;
+    padding: 0.25rem 0;
+}
+
+.year-totals .row-figure {
+    white-space: nowrap;
+}
+
+.year-bar {
+    display: block;
+    width: 100%;
+    height: 18px;
+}
+
+.year-table {
+    width: 100%;
+    margin-top: 0.75rem;
+    font-stretch: var(--narrow);
+    font-variant-numeric: tabular-nums;
+}
+
+.year-table th,
+.year-table td {
+    padding: 0.375rem 0 0.375rem 0.75rem;
+    border-top: 1px solid var(--rule);
+    vertical-align: baseline;
+}
+
+.year-table thead th {
+    border-top: 0;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    font-weight: 500;
+}
+
+.year-table th:first-child {
+    width: 4rem;
+    padding-left: 0;
+    font-weight: 700;
+}
+
+.year-table .num {
+    text-align: right;
+}
+
+.year-native {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.year-base {
+    display: inline-block;
+    min-width: 8.5rem;
+}
+
+/* The gap is on this side, so that a native amount on a line of its own ends
+   where the figure under it does. */
+.year-native + .year-base {
+    margin-left: 1rem;
+}
+
+/* A gain's or loss's mark is never left on a line without its figure. */
+.year-base,
+.year-totals .figure-change {
+    white-space: nowrap;
+}
+
+.year .warning + .year-table {
+    margin-top: 0.5rem;
+}
+
+/* The same columns in every year's table, so that the figures line up down the
+   page. A phone is left to share out what room it has. */
+@media (min-width: 576px) {
+    .year-table {
+        table-layout: fixed;
+    }
+}
+
+/* On a phone the bar has a line of its own, and markets are in S$ only. */
+@media (max-width: 575.98px) {
+    .year-totals li {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .year-totals .year-bar {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .year-native {
+        display: none;
+    }
+
+    .year-base {
+        min-width: 0;
+    }
+
+    .year-native + .year-base {
+        margin-left: 0;
+    }
+}
+
+/* The narrowest phones: nine figures still fit, in the small size. */
+@media (max-width: 359.98px) {
+    .year-table {
+        font-size: var(--text-small);
+    }
+
+    .year-table th:first-child {
+        width: auto;
+    }
+
+    .year-table th,
+    .year-table td {
+        padding-left: 0.5rem;
+    }
+}
+
 /* --- pages: holdings ------------------------------------------------------- */
 
 .market-tabs {

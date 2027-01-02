@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, gain, year_bar, empty_sheet %}
+{% block title %}Yearly — Portfolio{% endblock %}
+
+{#- The currencies of some markets, each once: "US$ and NT$". #}
+{% macro currencies(codes) -%}
+  {%- set found = [] -%}
+  {%- for code in codes if symbols[code] not in found -%}
+    {%- set _ = found.append(symbols[code]) -%}
+  {%- endfor -%}
+  {{ found|join(" and ") }}
+{%- endmacro %}
+
+{#- The opening sentence: the latest year with a sale, a dividend or an expiry.
+    A total is none when all of it is in a currency without a rate; what is left
+    out of one is said here, not only in the warning below. #}
+{% macro summed_up(year) %}
+  {%- set lead = "So far in " ~ year.year if year.year == this_year else "In " ~ year.year %}
+  {%- set dividends = year.dividends %}
+  {%- set realised = year.realised %}
+  {%- if dividends is none and realised is none %}
+    <p class="statement">{{ lead }} there is no S$ total: there is no exchange rate for {{ currencies(year.left_out) }}.</p>
+  {%- else %}
+    {%- set uncounted = [] %}
+    {%- if year.dividends_left_out %}{% set _ = uncounted.append(currencies(year.dividends_left_out) ~ " dividends") %}{% endif %}
+    {%- if year.realised_left_out %}
+      {#- The same currencies as the dividends are not named twice. #}
+      {%- set again = uncounted and currencies(year.realised_left_out) == currencies(year.dividends_left_out) %}
+      {%- set _ = uncounted.append(("" if again else currencies(year.realised_left_out) ~ " ") ~ "realised gains") %}
+    {%- endif %}
+    <p class="statement">{{ lead }} you
+      {% if dividends is not none -%}
+        {%- if dividends or year.dividends_left_out %}collected <strong>{{ money(dividends, "S$") }}</strong> in dividends
+        {%- else %}collected no dividends{% endif %}
+        {%- if realised is not none %} and {% endif %}
+      {%- endif %}
+      {%- if realised is not none -%}
+        {%- set way = trend(realised) %}
+        {%- if way == "gain" %}made a realised gain of <strong class="gain">{{ money(realised, "S$") }}</strong>
+        {%- elif way == "loss" %}had a realised loss of <strong class="loss">{{ money(realised|abs, "S$") }}</strong>
+        {%- elif year.realised_left_out %}had a realised total of <strong>{{ money(realised, "S$") }}</strong>
+        {%- else %}had no realised gain or loss{% endif %}
+      {%- endif %}.
+      {%- if uncounted %} {{ uncounted|join(" and ") }} are not counted: there is no exchange rate.{% endif %}</p>
+  {%- endif %}
+{% endmacro %}
+
+{#- A total of all years, saying what it leaves out. #}
+{% macro all_total(total, left_out, signed) %}
+  {%- if total is none -%}
+    <span class="tag">no rate for {{ currencies(left_out) }}</span>
+  {%- else -%}
+    {% if signed %}{{ gain(total, none, "S$") }}{% else %}{{ money(total, "S$") }}{% endif %}
+    {%- if left_out %} <span class="tag">leaves out {{ currencies(left_out) }}</span>{% endif -%}
+  {%- endif -%}
+{% endmacro %}
+
+{#- One market's figure for one year: its own currency beside the S$ where the
+    page has room, and always where there is no rate. #}
+{% macro cell(figure, symbol, signed) %}
+  {%- if figure is none -%}
+    <span class="soft">–</span>
+  {%- elif figure.base is none -%}
+    <span class="cell-sub">{{ money(figure.native, symbol) }}</span> <span class="tag">no rate</span>
+  {%- else -%}
+    {%- if symbol != "S$" %}<span class="year-native">{{ money(figure.native, symbol, "+" if signed and trend(figure.native) == "gain" else "") }}</span> {% endif -%}
+    <span class="year-base">{% if signed %}{{ gain(figure.base, none, "S$") }}{% else %}{{ money(figure.base, "S$") }}{% endif %}</span>
+  {%- endif -%}
+{% endmacro %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Yearly</h1>
+  </div>
+
+  {% if not report.years %}
+    {{ empty_sheet("Nothing to show yet. Each year appears here once you record a sale, a dividend or an expiry.",
+                   action="Add a transaction",
+                   also=(url_for("imports.show"), "Import from spreadsheet") if offer_import else none) }}
+  {% else %}
+    <div class="sheet">
+      <div class="part">
+        {{ summed_up(report.years[0]) }}
+      </div>
+
+      {% set old_rates = rates|selectattr("old")|list %}
+      {% if left_out_symbols or old_rates %}
+        <div class="part warnings">
+          {% for symbol in left_out_symbols %}
+            <p>There is no exchange rate for {{ symbol }}, so amounts in {{ symbol }} are left out of the S$ figures.</p>
+          {% endfor %}
+          {% for rate in old_rates %}
+            <p>The exchange rate for {{ rate.symbol }} is from {{ fmt_date(rate.day) }}.</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% for year in report.years %}
+        <section class="part year" aria-labelledby="{{ year.year }}-title">
+          <div class="year-head">
+            <h2 id="{{ year.year }}-title">{{ year.year }}</h2>
+            <a class="line-link" href="{{ url_for('transaction.index', year=year.year) }}">Transactions in {{ year.year }}</a>
+          </div>
+          <ul class="year-totals">
+            <li data-total="dividends">
+              <span class="year-label">Dividends</span>
+              {{ year_bar(year.dividends_bar, "ink") }}
+              <span class="row-figure">
+                {%- if year.dividends is none %}<span class="tag">no rate</span>
+                {%- else %}{{ money(year.dividends, "S$") }}{% endif -%}
+              </span>
+            </li>
+            <li data-total="realised">
+              {%- set losing = year.realised is not none and trend(year.realised) == "loss" %}
+              <span class="year-label">Realised {{ "loss" if losing else "gain" }}</span>
+              {{ year_bar(year.realised_bar, "loss" if losing else "gain") }}
+              <span class="row-figure">
+                {%- if year.realised is none %}<span class="tag">no rate</span>
+                {%- else %}{{ gain(year.realised, none, "S$") }}{% endif -%}
+              </span>
+            </li>
+          </ul>
+          {% if year.left_out %}
+            <p class="warning">Leaves out {% for code in year.left_out %}{{ labels.get(code, code) }}{{ ", " if not loop.last }}{% endfor %}.</p>
+          {% endif %}
+          <table class="year-table">
+            <caption class="visually-hidden">{{ year.year }} by market</caption>
+            <thead>
+              <tr>
+                <th scope="col">Market</th>
+                <th scope="col" class="num">Dividends</th>
+                <th scope="col" class="num">Realised gain</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for line in year.lines %}
+                <tr>
+                  <th scope="row">{{ labels.get(line.market_code, line.market_code) }}</th>
+                  <td class="num">{{ cell(line.dividends, symbols[line.market_code], false) }}</td>
+                  <td class="num">{{ cell(line.realised, symbols[line.market_code], true) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+      {% endfor %}
+
+      <section class="part" aria-labelledby="all-years-title">
+        <h2 id="all-years-title">All years</h2>
+        <dl class="lines">
+          <div data-total="dividends"><dt>Dividends collected</dt><dd>{{ all_total(report.dividends, report.dividends_left_out, false) }}</dd></div>
+          <div data-total="realised"><dt>Realised gain</dt><dd>{{ all_total(report.realised, report.realised_left_out, true) }}</dd></div>
+        </dl>
+        <p class="footnote">The summary shows these same two totals. Realised gain is after fees, and counts the cost written off when something expired.</p>
+        <p class="footnote">Each figure is rounded on its own, so rows can be a cent off their total.</p>
+        {% if rates %}
+          <p class="footnote rates-note">
+            Foreign amounts are converted to S$ at the latest rate, not the rate on the day of the sale or dividend:
+            {% for rate in rates %}{{ rate.symbol }} 1 = S$ {{ fmt_price(rate.rate) }}
+            (rate as of {{ fmt_date(rate.day) }}){{ ", " if not loop.last }}{% endfor %}.
+          </p>
+        {% endif %}
+      </section>
+    </div>
+  {% endif %}
+{% endblock %}
