@@ -20,6 +20,7 @@ class TxnRow(Txn):
     market_code: str
     remarks: str | None
     created_at: str
+    closing: str | None = None  # "expiry" for the entry that wrote a position off
 
 
 _SELECT = (
@@ -58,6 +59,7 @@ def _txn_row(row: sqlite3.Row) -> TxnRow:
         market_code=row["market_code"],
         remarks=row["remarks"],
         created_at=row["created_at"],
+        closing=row["closing"],
     )
 
 
@@ -126,12 +128,22 @@ def get(conn: sqlite3.Connection, id: int) -> TxnRow | None:
     return _txn_row(row) if row else None
 
 
+def closing_of(conn: sqlite3.Connection, instrument_id: int) -> TxnRow | None:
+    """The entry that wrote this instrument's position off, if one has."""
+    row = conn.execute(
+        _SELECT + "WHERE t.instrument_id = ? AND t.closing IS NOT NULL",
+        (instrument_id,),
+    ).fetchone()
+    return _txn_row(row) if row else None
+
+
 def insert(
     conn: sqlite3.Connection,
     instrument_id: int,
     txn: Txn,
     remarks: str | None,
     created_at: str | None = None,
+    closing: str | None = None,
 ) -> int:
     """Add a transaction and return its id.
 
@@ -141,10 +153,10 @@ def insert(
     """
     cursor = conn.execute(
         "INSERT INTO transactions (id, date, type, units, price, fees, split_ratio, "
-        "split_new, split_old, remarks, instrument_id, created_at) "
+        "split_new, split_old, remarks, instrument_id, created_at, closing) "
         # A NULL id makes SQLite choose the next one.
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP))",
-        (txn.id, *_values(txn, remarks), instrument_id, created_at),
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?)",
+        (txn.id, *_values(txn, remarks), instrument_id, created_at, closing),
     )
     assert cursor.lastrowid is not None  # noqa: S101 - always set by an INSERT
     return cursor.lastrowid

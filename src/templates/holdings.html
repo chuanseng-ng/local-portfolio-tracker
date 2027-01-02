@@ -16,7 +16,8 @@
 
 {% macro tags(holding) -%}
   {%- if holding.instrument.unlisted %}<span class="tag">unlisted</span>{% endif %}
-  {%- if holding.closed %}<span class="tag">closed</span>
+  {%- if holding.instrument.expired_on %}<span class="tag">expired {{ fmt_date(holding.instrument.expired_on) }}</span>
+  {%- elif holding.closed %}<span class="tag">closed</span>
   {%- else %}{{ price_tag(holding) }}{% endif -%}
 {%- endmacro %}
 

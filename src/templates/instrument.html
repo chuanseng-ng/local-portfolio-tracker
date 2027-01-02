@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, price, gain, unrealised, price_tag, price_in_use, txn_total %}
+{% from "_macros.html" import money, price, gain, unrealised, price_tag, price_in_use, txn_total, expired_sentence %}
 {% from "_instrument_fields.html" import instrument_fields, instrument_save with context %}
 {% block title %}{{ instrument.name }} — Portfolio{% endblock %}
 {% block add_url %}{{ url_for("transaction.new", instrument=instrument.id) }}{% endblock %}
@@ -15,7 +15,9 @@
       <p class="aside">{{ [instrument.ticker, instrument.category, instrument.sector]|select|join(", ") }}.
         All amounts in {{ symbol }}.
         {%- if instrument.unlisted %} <span class="tag">unlisted</span>{% endif %}</p>
-      {% if instrument.ticker and not instrument.ticker_checked %}
+      {% if instrument.expired_on %}
+        <p><span class="tag">expired {{ fmt_date(instrument.expired_on) }}</span></p>
+      {% elif instrument.ticker and not instrument.ticker_checked %}
         <p class="warning">This ticker has not been checked yet. Save details to check it.</p>
       {% endif %}
     </div>
@@ -43,7 +45,7 @@
               <dd>{{ price(v.last_price, symbol) }}</dd>
             </div>
           </dl>
-          {% if holding.used %}{{ price_in_use(holding.used, holding.unused, symbol, instrument.unlisted) }}{% endif %}
+          {% if holding.used and not instrument.expired_on %}{{ price_in_use(holding.used, holding.unused, symbol, instrument.unlisted) }}{% endif %}
           {% if instrument.ticker_currency and instrument.ticker_currency != market.currency %}
             <p class="soft mt-2">Prices for this ticker arrive in {{ instrument.ticker_currency }} and are converted at the latest rate.</p>
           {% endif %}
@@ -69,11 +71,25 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="submission_id" value="{{ submission_id }}">
             {% if errors.form %}<div class="flash flash-error" role="alert">{{ errors.form }}</div>{% endif %}
+            {% set used = holding.used %}
             {{ instrument_fields(form, errors, check, [], labels, categories, max_lengths,
-                                 fixed_market=market, symbol=symbol, stored_ticker=instrument.ticker) }}
+                                 fixed_market=market, symbol=symbol, stored_ticker=instrument.ticker,
+                                 stored_price="" if instrument.manual_price is none else "{:f}".format(instrument.manual_price),
+                                 kept_price=used if used and used.source == "manual" else holding.unused if holding.unused and holding.unused.source == "manual" else none,
+                                 price_optional=instrument.unlisted and instrument.manual_price is none) }}
             <div class="form-save">{{ instrument_save(check, "Save details") }}</div>
           </form>
         </details>
+
+        {% if instrument.expired_on %}
+          <div class="part">
+            <a class="line-link" href="{{ url_for('expiry.confirm_undo', instrument_id=instrument.id) }}">Undo expiry</a>
+          </div>
+        {% elif not holding.closed %}
+          <div class="part">
+            <a class="line-link" href="{{ url_for('expiry.confirm', instrument_id=instrument.id) }}">Mark as expired</a>
+          </div>
+        {% endif %}
       </div>
 
       <section aria-labelledby="history-title">
@@ -87,17 +103,22 @@
             {% for txn, total in history %}
               <li>
                 <a class="ledger-row" href="{{ url_for('transaction.edit', txn_id=txn.id) }}">
-                  <span class="margin">{{ txn.type }}</span>
+                  <span class="margin">{{ "Expiry" if txn.closing else txn.type }}</span>
                   <span class="entry">{{ fmt_date(txn.date) }}</span>
-                  <span class="row-figure">{{ txn_total(txn, total, symbol) }}</span>
+                  <span class="row-figure">
+                    {%- if txn.closing %}{{ gain(losses[txn.id], none, symbol) }}
+                    {%- else %}{{ txn_total(txn, total, symbol) }}{% endif -%}
+                  </span>
                   <span class="row-detail">
-                    {%- if txn.type == "Split" -%}
+                    {%- if txn.closing -%}
+                      <span>{{ expired_sentence(txn) }}</span>
+                    {%- elif txn.type == "Split" -%}
                       <span>Ratio {{ plain(txn.split_new) }} for {{ plain(txn.split_old) }}</span>
                     {%- else -%}
                       <span>{{ fmt_units(txn.units) }} × {{ price(txn.price, symbol) }}</span>
                       {%- if txn.fees %} <span>Fees {{ money(txn.fees, symbol) }}</span>{% endif -%}
                     {%- endif %}
-                    {%- if txn.remarks %} <span class="note">{{ txn.remarks }}</span>{% endif -%}
+                    {%- if txn.remarks and not txn.closing %} <span class="note">{{ txn.remarks }}</span>{% endif -%}
                   </span>
                 </a>
               </li>

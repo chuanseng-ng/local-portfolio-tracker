@@ -38,6 +38,7 @@ from routes.portfolio import (
     UNSENDABLE,
     today,
     trade_total,
+    written_off,
 )
 from setup.auth import login_required
 from setup.db import get_db
@@ -86,6 +87,7 @@ def _page(
         labels=MARKET_LABELS,
         holding=load_holding(conn, instrument, today()),
         history=[(txn, trade_total(txn)) for txn in history],
+        losses=written_off(conn, history),
         categories=CATEGORIES,
         max_lengths=MAX_LENGTHS,
         form={"name": instrument.name} | dict(form),

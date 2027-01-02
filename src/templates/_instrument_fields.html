@@ -3,7 +3,8 @@
 {% from "_macros.html" import price %}
 
 {% macro instrument_fields(form, errors, check, markets, labels, categories, max_lengths,
-                           fixed_market=none, symbol="", stored_ticker=none) %}
+                           fixed_market=none, symbol="", stored_ticker=none,
+                           stored_price="", kept_price=none, price_optional=false) %}
   {#- The first field, down the form, that a refused save is about. #}
   {% set first_invalid = ["name", "market", "category", "sector", "ticker",
       "manual_price", "annual_dividend_per_unit"]|select("in", errors)|first|default("") %}
@@ -63,12 +64,24 @@
     <div class="col-12">
       <label class="check-line">
         <input type="checkbox" id="unlisted" name="unlisted" value="1" aria-describedby="unlisted-hint"
-               {% if form.get("unlisted") == "1" %}checked{% endif %}>
+               {% if form.get("unlisted") == "1" %}checked{% endif %}{% if price_optional %} data-price-optional{% endif %}>
         Not listed on an exchange</label>
       <div class="form-text" id="unlisted-hint">
         For private shares, bonds, savings bonds and anything else without a ticker. You type its price yourself.
         {%- if stored_ticker %}
-          <div class="warning unlisted-only">The ticker {{ stored_ticker }} and its feed prices will no longer be used.</div>
+          {#- What takes over, by the price the field holds; the script keeps
+              it in step with what is typed. #}
+          {% set typed = form.get("manual_price", "").strip() %}
+          {% set takes_over = "none" if not typed else "kept" if kept_price and typed == stored_price else "typed" %}
+          <div class="warning unlisted-only">The ticker {{ stored_ticker }} and its feed prices will be removed.
+            <span data-takes-over="none" {% if takes_over != "none" %}hidden{% endif %}>Enter the price to use from now on.</span>
+            {% if kept_price %}
+              <span data-takes-over="kept" data-price="{{ stored_price }}" {% if takes_over != "kept" %}hidden{% endif %}>Your price of {{ price(kept_price.amount, symbol) }}
+                {%- if kept_price.split_adjusted %} (split-adjusted){% endif %}
+                {%- if kept_price.date %} from {{ fmt_date(kept_price.date) }}{% endif %} will be used.</span>
+            {% endif %}
+            <span data-takes-over="typed" {% if takes_over != "typed" %}hidden{% endif %}>The price you have typed will be used.</span>
+          </div>
         {%- endif %}
       </div>
     </div>

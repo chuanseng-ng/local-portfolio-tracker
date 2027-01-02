@@ -53,6 +53,8 @@ NOUNS: dict[TxnType, str] = {
     "Split": "split",
 }
 BREAKS_LATER = "This would break a later transaction."
+# Nothing about an expired instrument's history is changed until it is not.
+UNDO_EXPIRY_FIRST = "Undo the expiry first."
 RATE_NEEDED = "Enter the exchange rate, or untick the cash ledger box."
 # Said instead once the rate on file has been filled in for the owner to see.
 RATE_OFFERED = "Check the exchange rate, then save again."
@@ -316,6 +318,15 @@ def evaluate(
     return change
 
 
+def _expired_refusal(expired: date, day: date | None, adding: bool) -> str:
+    if adding and day is not None and day >= expired:
+        return (
+            f"This expired on {expired.day} {expired:%b %Y}. "
+            "Undo the expiry to add a later transaction."
+        )
+    return UNDO_EXPIRY_FIRST
+
+
 def _evaluate_trade(
     conn: sqlite3.Connection,
     form: Mapping[str, str],
@@ -342,6 +353,11 @@ def _evaluate_trade(
         change.errors["date"] = "Enter a date"
     elif day > now:
         change.errors["date"] = "Date cannot be in the future"
+
+    # Said alone: nothing else about the form matters while it stands.
+    if change.instrument and (expired := change.instrument.expired_on):
+        change.errors["form"] = _expired_refusal(expired, day, editing is None)
+        return change
 
     earlier: Position | None = None
     if day is not None and change.before is not None:
@@ -387,6 +403,13 @@ def _evaluate_trade(
 
 def removal_error(conn: sqlite3.Connection, row: TxnRow) -> str | None:
     """Why ``row`` cannot be taken out of its history, if it cannot."""
+    instrument = instruments.get(conn, row.instrument_id)
+    if instrument and instrument.expired_on:
+        # One dated after the entry that closed it is in the way of undoing the
+        # expiry, which asks for it to be removed.
+        closing = transactions.closing_of(conn, row.instrument_id)
+        if not closing or (row.date, row.id or 0) < (closing.date, closing.id or 0):
+            return UNDO_EXPIRY_FIRST
     history = transactions.list_for_instrument(conn, row.instrument_id)
     try:
         compute_position([t for t in history if t.id != row.id])

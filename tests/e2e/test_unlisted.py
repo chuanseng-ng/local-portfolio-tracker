@@ -10,7 +10,9 @@ from repository import instruments, other_assets
 from setup.db import connect
 
 BOX = "Not listed on an exchange"
-WARNING = "The ticker ORCB.DEMO and its feed prices will no longer be used."
+WARNING = "The ticker ORCB.DEMO and its feed prices will be removed."
+ENTER = "Enter the price to use from now on."
+TYPED = "The price you have typed will be used."
 
 
 def _watch(page: Page) -> list[str]:
@@ -111,7 +113,14 @@ def test_ticking_and_unticking_a_listed_one(
     expect(page.get_by_text(WARNING)).to_be_hidden()
 
     box.check()
-    page.get_by_label("Manual price (S$)").fill("40")
+    price = page.get_by_label("Manual price (S$)")
+    if scripts:
+        said = page.locator(".warning.unlisted-only")
+        price.fill("")
+        expect(said).to_have_text(f"{WARNING} {ENTER}", use_inner_text=True)
+        price.fill("40")
+        expect(said).to_have_text(f"{WARNING} {TYPED}", use_inner_text=True)
+    price.fill("40")
     page.get_by_role("button", name="Save details").click()
     expect(page.get_by_text("Details saved.")).to_be_visible()
     with closing(connect(site.database)) as conn:

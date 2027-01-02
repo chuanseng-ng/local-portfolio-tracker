@@ -4,6 +4,7 @@ Every name, ticker and figure here is invented.
 """
 
 import re
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -198,13 +199,166 @@ def test_the_price_is_described_by_the_hint_that_is_shown(
 # --- the edit form ------------------------------------------------------------
 
 
-def test_the_edit_page_says_what_ticking_will_drop(
+def takes_over(page: str) -> str:
+    """The warning under the box, as it reads: without the sentences hidden."""
+    found = re.search(r'<div class="warning unlisted-only">(.*?)</div>', page, re.S)
+    assert found
+    # A hidden sentence runs up to the next one, or the end.
+    hidden = (
+        r"<span data-takes-over[^>]*\bhidden>(?:(?!data-takes-over).)*?</span>"
+        r"\s*(?=<span data-takes-over|$)"
+    )
+    shown = re.sub(
+        hidden,
+        "",
+        found[1].strip(),
+        flags=re.S,
+    )
+    return " ".join(text_of(shown).split())
+
+
+REMOVED = "The ticker ABCD.DEMO and its feed prices will be removed."
+ENTER = "Enter the price to use from now on."
+
+
+def test_the_edit_page_says_what_takes_over(
     auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     number = with_ticker(portfolio)
     page = auth_client.get(f"/instruments/{number}").text
-    warning = "The ticker ABCD.DEMO and its feed prices will no longer be used."
-    assert warning in text_of(page)
+    day = long_date(today() - timedelta(days=3))
+    assert takes_over(page) == (
+        f"{REMOVED} Your price of S$ 11.00 from {day} will be used."
+    )
+
+
+def test_with_no_price_typed_it_asks_for_one(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    number = with_ticker(portfolio)
+    portfolio.conn.execute(
+        "UPDATE instruments SET manual_price = NULL, manual_price_date = NULL"
+    )
+    portfolio.conn.commit()
+    page = auth_client.get(f"/instruments/{number}").text
+    assert takes_over(page) == f"{REMOVED} {ENTER}"
+
+
+@pytest.mark.parametrize(
+    ("typed", "then"),
+    [("", ENTER), ("14", "The price you have typed will be used.")],
+)
+def test_a_refused_form_speaks_of_the_price_it_holds(
+    auth_client: FlaskClient, portfolio: Portfolio, typed: str, then: str
+) -> None:
+    number = with_ticker(portfolio)
+    page = edit(
+        auth_client,
+        number,
+        unlisted="1",
+        manual_price=typed,
+        annual_dividend_per_unit="x",
+    )
+    assert takes_over(page) == f"{REMOVED} {then}"
+
+
+# --- one with no price, as the upgrade leaves some ----------------------------
+
+
+def unpriced_unlisted(portfolio: Portfolio, *, expired: bool) -> int:
+    number = portfolio.instrument("Quiet Note")
+    portfolio.conn.execute(
+        "UPDATE instruments SET unlisted = 1, expired_on = ? WHERE id = ?",
+        ("2026-12-18" if expired else None, number),
+    )
+    portfolio.txn(number, "Buy", "100", "1")
+    return number
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_one_already_unlisted_with_no_price_can_be_edited(
+    auth_client: FlaskClient, portfolio: Portfolio, expired: bool
+) -> None:
+    number = unpriced_unlisted(portfolio, expired=expired)
+    page = edit(
+        auth_client,
+        number,
+        name="Quieter Note",
+        category="Dividend",
+        sector="Bonds",
+        unlisted="1",
+        manual_price="",
+    )
+    assert "Details saved." in page
+    saved = only(portfolio)
+    assert (saved.name, saved.category, saved.sector) == (
+        "Quieter Note",
+        "Dividend",
+        "Bonds",
+    )
+    assert (saved.unlisted, saved.manual_price) == (True, None)
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_a_price_that_exists_cannot_be_cleared(
+    auth_client: FlaskClient, portfolio: Portfolio, expired: bool
+) -> None:
+    number = unpriced_unlisted(portfolio, expired=expired)
+    portfolio.conn.execute(
+        "UPDATE instruments SET manual_price = '2', manual_price_date = '2026-12-01'"
+    )
+    portfolio.conn.commit()
+    page = edit(auth_client, number, unlisted="1", manual_price="")
+    assert NO_PRICE in text_of(page)
+    assert only(portfolio).manual_price == Decimal("2")
+
+
+@pytest.mark.parametrize(
+    ("stored", "marked"), [(None, True), ("2", False)], ids=["no price", "priced"]
+)
+def test_the_form_says_when_the_price_may_be_left_blank(
+    auth_client: FlaskClient, portfolio: Portfolio, stored: str | None, marked: bool
+) -> None:
+    number = unpriced_unlisted(portfolio, expired=False)
+    portfolio.conn.execute("UPDATE instruments SET manual_price = ?", (stored,))
+    portfolio.conn.commit()
+    page = auth_client.get(f"/instruments/{number}").text
+    assert ("data-price-optional" in page) is marked
+
+
+# --- one that has also expired ------------------------------------------------
+
+
+def test_an_unlisted_one_can_expire_and_come_back(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    number = held_unlisted(portfolio)
+    expire = f"/instruments/{number}/expire"
+    undo = f"/instruments/{number}/unexpire"
+
+    def post(path: str, **more: str) -> str:
+        found = re.search(r'name="version" value="([^"]+)"', auth_client.get(path).text)
+        assert found
+        data = {"version": found[1]} | sent() | more
+        return auth_client.post(path, data=data, follow_redirects=True).text
+
+    assert f'href="{expire}"' in auth_client.get(f"/instruments/{number}").text
+    page = post(expire, date=today().isoformat())
+    assert "Marked as expired." in page
+    assert TAG.search(page)
+    assert re.search(r'class="tag">expired ', page)
+    assert "price-in-use" not in page
+    assert f'href="{undo}"' in page
+    listed = auth_client.get("/holdings/SGD?closed=1").text
+    assert TAG.search(listed)
+    assert re.search(r'class="tag">expired ', listed)
+
+    page = post(undo)
+    assert "Expiry undone." in page
+    assert TAG.search(page)
+    assert 'class="tag">expired ' not in page
+    assert "price-in-use" in page
+    assert f'href="{expire}"' in page
 
 
 def test_ticking_clears_the_ticker_and_its_feed_prices(

@@ -5,14 +5,16 @@ from __future__ import annotations
 import re
 import secrets
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
 from flask import current_app
 
-from domain.ledger import Txn
-from repository import feed_state
+from domain.ledger import Txn, compute_position
+from repository import feed_state, transactions
+from repository.transactions import TxnRow
 from setup import clock
 
 # The one-time id a form is sent with, so that sending it twice acts once.
@@ -47,6 +49,18 @@ def trade_total(txn: Txn) -> Decimal | None:
             return txn.units * txn.price
         case _:
             return None
+
+
+def written_off(conn: sqlite3.Connection, rows: Iterable[TxnRow]) -> dict[int, Decimal]:
+    """For each entry that closed an expired position, the cost it lost, as the
+    realised figure it came to; by transaction id."""
+    found = {}
+    for row in rows:
+        if row.closing and row.id is not None:
+            history = transactions.list_for_instrument(conn, row.instrument_id)
+            before = compute_position([t for t in history if t.id != row.id])
+            found[row.id] = -before.cost
+    return found
 
 
 def plain(number: Decimal) -> str:

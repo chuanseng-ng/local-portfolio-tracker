@@ -26,6 +26,7 @@ class Instrument:
     last_fetch_failed_on: dt.date | None  # None while the last fetch worked
     ticker_currency: str | None  # accepted for this ticker, if any has been
     unlisted: bool = False  # not on an exchange: no ticker, never fetched
+    expired_on: dt.date | None = None  # the day it ran out at no value
 
 
 def _decimal(text: str | None) -> Decimal | None:
@@ -60,11 +61,14 @@ def _instrument(row: sqlite3.Row) -> Instrument:
         ),
         ticker_currency=row["ticker_currency"],
         unlisted=bool(row["unlisted"]),
+        expired_on=(
+            dt.date.fromisoformat(row["expired_on"]) if row["expired_on"] else None
+        ),
     )
 
 
 def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
-    """Those to fetch a price for: listed, not archived, with a ticker.
+    """Those to fetch a price for: listed, not archived or expired, with a ticker.
 
     The one longest without a price comes first, so that a run that is cut short
     does not leave the same ones out each time: never priced, then the oldest
@@ -72,7 +76,8 @@ def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
     """
     rows = conn.execute(
         "SELECT * FROM instruments "
-        "WHERE archived = 0 AND unlisted = 0 AND trim(ifnull(ticker, '')) <> '' "
+        "WHERE archived = 0 AND unlisted = 0 AND expired_on IS NULL "
+        "AND trim(ifnull(ticker, '')) <> '' "
         # NULL, for none, sorts first.
         "ORDER BY (SELECT max(date) FROM prices WHERE source = 'feed' "
         "AND instrument_id = instruments.id), name COLLATE NOCASE, id"
@@ -136,6 +141,14 @@ def create(
 
 def rename(conn: sqlite3.Connection, id: int, name: str) -> None:
     conn.execute("UPDATE instruments SET name = ? WHERE id = ?", (name, id))
+
+
+def set_expired(conn: sqlite3.Connection, id: int, day: dt.date | None) -> None:
+    """Record the day it ran out, or that it has not."""
+    conn.execute(
+        "UPDATE instruments SET expired_on = ? WHERE id = ?",
+        (None if day is None else day.isoformat(), id),
+    )
 
 
 def delete_if_unused(conn: sqlite3.Connection, id: int) -> None:

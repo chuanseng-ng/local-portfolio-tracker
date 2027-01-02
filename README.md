@@ -71,6 +71,16 @@ holds, including what you entered in it since, after first saving a backup as
 
 The `Yrly` tab and the bonus splitting table are not imported.
 
+## Expired options
+
+When an option (or anything else) runs out worthless, open its page and press
+"Mark as expired". You choose the date, today or earlier and not before its
+latest transaction. All units held are closed at no value, so the whole cost
+becomes a realised loss; nothing is written in the cash ledger, and its price is
+no longer fetched. It is then hidden from holdings unless closed ones are shown.
+Its transactions cannot be changed while it is expired: "Undo expiry" on the
+same page puts the units and cost back.
+
 ## The cash ledger
 
 Cash is in More, then Cash on a phone, and in the top bar on a wider screen. It
@@ -101,8 +111,8 @@ date yourself. A holding in a currency with no exchange rate on file is left out
 of the totals on screen, and said so, and no day of history is recorded until
 there is a rate. Refreshing prices fetches the rates of these holdings too.
 
-The summary opens with your listed holdings alone. Once there is cash, an other
-holding or a balance, "Everything together" adds them up in S$: listed holdings,
+The summary opens with your holdings alone, by market. Once there is cash, an
+other holding or a balance, "Everything together" adds them up in S$: holdings,
 other holdings and cash make the total, and CPF and SRS make a second total with
 it. With holdings of more than one type, each type has its own line.
 
@@ -140,16 +150,17 @@ Use one or the other for a thing, not both, or it is counted twice.
   undo of the latest change, and the effect shown before saving
 - Average cost, realised and unrealised gain, dividends
 - A cash ledger with a running balance, kept by hand and by trades
+- Marking a holding as expired, which writes its cost off, and undoing that
 - Other holdings by type, CPF and SRS, and totals that include them and the cash
 - Adding and editing instruments, with a check of the ticker, or marked as not
   listed and priced by hand
 - Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
   demand; a manual price per instrument. Of the manual price and the feed's, the
   one dated later is used, and the manual one on the same day
-- A daily record of the totals (listed holdings, other holdings and cash) and
+- A daily record of the totals (holdings, other holdings and cash) and
   the cash balance (skipped, and said so, while a market or an other holding has
   no exchange rate), and daily backups. Rows the app wrote before it kept other
-  holdings counted listed holdings only, so the history shows a step on the
+  holdings counted holdings only, so the history shows a step on the
   upgrade day; rows imported from the spreadsheet counted funds and cash already
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report

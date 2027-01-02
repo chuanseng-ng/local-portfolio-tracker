@@ -168,6 +168,13 @@ def _read(
     elif ticker and not any(c.isalnum() for c in ticker):
         errors["ticker"] = "A ticker needs at least one letter or number"
 
+    # An unlisted one may have no price, as the upgrade leaves some, and stay
+    # so; one that has a price cannot be left without.
+    needs_price = unlisted and (
+        instrument is None
+        or not instrument.unlisted
+        or instrument.manual_price is not None
+    )
     numbers: dict[str, Decimal | None] = {}
     for key, allow_zero in (
         ("manual_price", False),
@@ -182,7 +189,7 @@ def _read(
                 )
             except ValueError as error:
                 errors[key] = str(error)
-        elif unlisted and key == "manual_price":
+        elif needs_price and key == "manual_price":
             errors[key] = NO_PRICE_NO_TICKER
 
     if errors or market is None:
@@ -347,9 +354,10 @@ def submit(
         return Refused(errors)
 
     quote: Quote | None = None
-    # One never checked is looked up again, though its text is the same.
+    # One never checked is looked up again, though its text is the same; not so
+    # an expired one, which the feed may well have dropped.
     checked = _unchanged(details, instrument) and bool(
-        instrument and instrument.ticker_checked
+        instrument and (instrument.ticker_checked or instrument.expired_on)
     )
     if details.ticker and not checked:
         # Before the write lock is taken: the feed may be slow to answer.
