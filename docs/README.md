@@ -3,11 +3,13 @@
 | Document | Read it to |
 | --- | --- |
 | [README](../README.md) | See what the app is and start it |
-| [User guide](user-guide.md) | Record a buy or dividend, import, export and other tasks |
+| [User guide](user-guide.md) | See the pages; record a buy or dividend, import, export and other tasks |
 | [How it works](how-it-works.md) | Check how a figure is calculated |
 | [Deployment](deployment.md) | Run it on a NAS, upgrade, back up, restore |
 | [Configuration](configuration.md) | Look up a setting |
 | [Security notes](security-notes.md) | Know what is and is not protected |
+| [Known limits](limits.md) | Know what it does not do and what is not verified |
+| [Development](development.md) | Run the tests and find your way in the code |
 
 ## Design history
 

@@ -1,7 +1,8 @@
 # About the screenshots
 
 They show the real app with invented data only. Most were taken on the demo
-portfolio (`src/demo/`), with these invented rows added to a throwaway copy:
+portfolio (`src/demo/`), in a throwaway copy with the demo's own cash, other
+holdings and history taken out and these invented rows put in:
 
 - Other holdings: Sandpiper Balanced Fund, Cedar Quay Private Shares, Kittiwake
   Fixed Deposit and Paper Lantern Endowment Plan.

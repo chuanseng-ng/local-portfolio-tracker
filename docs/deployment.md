@@ -2,12 +2,16 @@
 
 The app ships as a Dockerfile; you build the image yourself. It listens on port
 **7171** and keeps everything in `/app/data`. It is meant to run beside
-Finance_Track_Web, which uses port 7070: the two share nothing.
+Finance_Track_Web, which uses port 7070: the two share nothing. Port 7171 also
+stays clear of 5000 and 5001, which the Synology's own web interface uses.
 
-Every setting is described in [configuration.md](configuration.md).
+Every setting is described in [configuration.md](configuration.md). The Docker,
+Synology and Tailscale steps below have not been run on a NAS by the authors
+([what is not verified](limits.md#not-verified)).
 
 ## Contents
 
+- [How it fits together](#how-it-fits-together)
 - [Docker](#docker)
 - [Synology Container Manager](#synology-container-manager)
 - [Reaching it over Tailscale](#reaching-it-over-tailscale)
@@ -17,6 +21,30 @@ Every setting is described in [configuration.md](configuration.md).
 - [Importing the spreadsheet](#importing-the-spreadsheet)
 - [Export](#export)
 - [Troubleshooting](#troubleshooting)
+
+## How it fits together
+
+```mermaid
+flowchart TD
+  B["Phone or laptop browser"]
+  subgraph NAS["NAS: one container"]
+    W["waitress + Flask app"]
+    J["Daily job (a thread of the app)"]
+    D[("portfolio.db (SQLite)")]
+    K["backups/ (copies)"]
+  end
+  Y["Yahoo Finance feed"]
+  B -->|"Tailscale, port 7171"| W
+  W --> D
+  W -->|"before a restore or a deleting import"| K
+  J --> D
+  J -->|"daily copy"| K
+  W -->|"Refresh prices button"| Y
+  J -->|"once a day"| Y
+```
+
+Only a ticker or a currency pair, and for past exchange rates a span of dates, is
+sent to the feed. No page loads anything from another site.
 
 ## Docker
 
@@ -162,7 +190,20 @@ for 15 minutes. Restarting the container clears it.
    Database changes the new version needs are applied when it starts.
 5. Press "Refresh prices" and look over the figures.
 
-Things to know:
+What you may see change after an upgrade from a version without ticker repair,
+"holdings only" marks or dated exchange rates:
+
+- Tickers such as `ABCD:L` now read `ABCD.L` and are priced at the next refresh.
+- Older history rows may be tagged "holdings only" and leave the charts, and
+  History may say that one row's scope is not known.
+- Dividends collected and realised gains in S$ change, change again as past rates
+  arrive, and then settle.
+- The Summary and History pages are bigger, since they now carry each day of the
+  chart so that it can be read off.
+- A `.zip` downloaded before restoring was added cannot be restored: download a
+  new export.
+
+The details:
 
 - **No release yet.** Until the first release, the database layout may change
   without an upgrade step: after updating such a version, an older database may
@@ -266,7 +307,8 @@ database, the log of price refreshes and the last undo included.
 The app works without internet access, except for fetching prices. For that the
 container needs outbound HTTPS to `query1.finance.yahoo.com`, and to nowhere
 else. Only the ticker or currency pair is sent, and, for past exchange rates,
-the first and last day of the year wanted.
+the first and last day of the span wanted: a year and the week before it, up to
+yesterday at the latest.
 
 The feed is Yahoo Finance's unofficial interface: it may change, limit you or
 stop working. Prices then stay as they were, marked stale, and you can type a

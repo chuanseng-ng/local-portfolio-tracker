@@ -24,8 +24,12 @@ the spreadsheet are kept with them.
 flowchart TD
   T["Transaction saved"] --> DB[("Transactions")]
   T -->|"if ticked"| C[("Cash ledger")]
+  X["Restore from an export"] -->|"backup, then replace all records"| DB
+  F["Price feed: prices, dividends, rates"] --> PR[("Prices, and rates by day")]
+  DB -->|"days that need a past rate"| F
   DB --> P["Position: units, cost, realised, dividends"]
-  PR["Prices and rates"] --> V["Valuation"]
+  PR -->|"latest"| V["Valuation"]
+  PR -->|"rate of each day"| P
   P --> V
   V --> S["Summary and holdings"]
   C --> S
@@ -35,7 +39,8 @@ flowchart TD
   O --> H
 ```
 
-CPF and SRS balances are on the summary but not in history rows.
+CPF and SRS balances are on the summary but not in history rows. A restore
+replaces the cash ledger, other assets, history, prices and rates too.
 
 ## Cost, gains and splits
 
@@ -193,6 +198,9 @@ sequenceDiagram
   J->>F: ask for prices and rates
   F-->>J: answers
   J->>D: store them
+  J->>F: ask for past rates still missing
+  F-->>J: answers
+  J->>D: store those with none on file
   J->>D: write the day's history row
   J->>D: copy to backups
   Note over J,D: Refresh prices stores prices, rates and dividends, no history row
@@ -210,6 +218,15 @@ sequenceDiagram
   See [upgrading](deployment.md#upgrading).
 - Rows are not recalculated when you later correct something.
 
+The Yearly page is different: it is worked out from the transactions each time,
+under the same average-cost rule, and its totals over all years are the summary's.
+History's dividend bars are your dividend transactions by their dates. They run up
+to today, even where the latest history row is older; the chart and table end at
+that row, and the page then gives both ends of the dividend period, which is
+longer than the range picked. Where the latest rows are marked "holdings only",
+the chart ends before them and the table runs on, and the page gives both days.
+Dividends dated after today are not counted.
+
 ## Two ways to restore
 
 | From | What comes back | How |
@@ -223,12 +240,3 @@ database, upgrades and checks it, takes a backup, then replaces everything and
 compares every row with what was read and upgraded. It never merges. Neither way
 holds the login, which is configuration. The history comes back as it was: a row
 for today that the export lacks is written by the next daily run or restart.
-
-The Yearly page is different: it is worked out from the transactions each time,
-under the same average-cost rule, and its totals over all years are the summary's.
-History's dividend bars are your dividend transactions by their dates. They run up
-to today, even where the latest history row is older; the chart and table end at
-that row, and the page then gives both ends of the dividend period, which is
-longer than the range picked. Where the latest rows are marked "holdings only",
-the chart ends before them and the table runs on, and the page gives both days.
-Dividends dated after today are not counted.

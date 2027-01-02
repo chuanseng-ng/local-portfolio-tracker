@@ -1,12 +1,18 @@
 # Security notes
 
+## Protections
+
+The login locks after repeated wrong passwords, forms carry CSRF protection and pages are served with a strict content security policy. No page loads anything from another site.
+
 ## Sessions
 
 Sessions are signed cookies held by the browser, so a copy of a cookie taken before logging out can still be replayed until it expires or the password is changed.
 
+Each page answered to a signed-in browser renews the cookie. Icons and static files do not, but a signed-in page that is still being answered while you log out can log the browser back in.
+
 ## The price feed
 
-The server asks only `query1.finance.yahoo.com`, over HTTPS, and follows no redirect. It sends a ticker or currency pair, for past exchange rates the span of one year, and a generic user agent, so Yahoo learns which symbols are asked for, which years you sold or were paid in a foreign currency, and from which address. What comes back is treated as untrusted. `PORTFOLIO_FEED=off` stops all of it.
+The server asks only `query1.finance.yahoo.com`, over HTTPS, and follows no redirect. It sends a ticker or currency pair, for past exchange rates a span of dates (a year and the week before it), and a generic user agent, so Yahoo learns which symbols are asked for, which years you sold or were paid in a foreign currency, and from which address. What comes back is treated as untrusted. `PORTFOLIO_FEED=off` stops all of it.
 
 ## Backups
 
