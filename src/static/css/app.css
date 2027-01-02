@@ -1664,6 +1664,33 @@ a.ledger-row:hover .entry,
     stroke: none;
 }
 
+/* The summary's glance at the same chart: no amounts, and all of it one link. */
+.summary-chart {
+    --plot: 88px;
+    display: block;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    text-decoration: none;
+}
+
+/* Inside the sheet, not over its border. */
+.summary-chart:focus-visible {
+    outline-offset: -3px;
+}
+
+.summary-chart .chart-dates {
+    font-stretch: var(--narrow);
+    font-variant-numeric: tabular-nums;
+}
+
+.summary-chart-caption {
+    display: block;
+    margin-top: 0.5rem;
+    color: var(--ink);
+    font-weight: 500;
+    text-decoration: underline;
+}
+
 .dividends-total {
     margin-bottom: 0.5rem;
 }

@@ -6,12 +6,14 @@ from decimal import Decimal
 import pytest
 
 from domain.history import (
+    SMALL_SAMPLE_LIMIT,
     Day,
     Dividend,
     Income,
     chart,
     gain,
     gain_ratio,
+    glance,
     income,
     range_of,
     sample,
@@ -311,6 +313,33 @@ def test_a_gap_takes_its_width() -> None:
 
 def test_one_row_is_not_a_chart() -> None:
     assert chart([day("2026-01-01")]) is None
+
+
+def test_the_glance_is_the_year_to_the_latest_row() -> None:
+    rows = [day("2025-01-01"), day("2026-01-02"), day("2027-01-02", "120")]
+    found = glance(rows)
+    assert found
+    assert found.chart == chart(rows[1:])
+    assert found.whole_year
+
+
+def test_a_glance_over_less_than_a_year_says_so() -> None:
+    found = glance([day("2026-12-01"), day("2027-01-02")])
+    assert found
+    assert not found.whole_year
+
+
+@pytest.mark.parametrize("rows", [[], [day("2027-01-02")]])
+def test_there_is_no_glance_without_two_days(rows: list[Day]) -> None:
+    assert glance(rows) is None
+
+
+def test_a_glance_is_sampled() -> None:
+    start = date(2026, 1, 2)
+    rows = [day(str(start + timedelta(days=n)), str(n)) for n in range(366)]
+    found = glance(rows)
+    assert found
+    assert found.chart == chart(sample(rows, SMALL_SAMPLE_LIMIT))
 
 
 @pytest.mark.parametrize(

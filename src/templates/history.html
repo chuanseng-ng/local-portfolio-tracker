@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import money, money_short, gain, statement %}
+{% from "_chart.html" import value_cost_plot %}
 {% block title %}History — Portfolio{% endblock %}
 
 {% macro skips() %}
@@ -79,17 +80,7 @@
             <div class="chart-scale" aria-hidden="true">
               {% for amount in chart.labels %}<span>{{ money_short(amount, "S$") }}</span>{% endfor %}
             </div>
-            <svg class="chart-plot" viewBox="0 0 1000 300" preserveAspectRatio="none" role="img"
-                 aria-label="Value and cost from {{ fmt_date(chart.first) }} to {{ fmt_date(chart.last) }}. The table of days below lists the figures.">
-              {% for amount in chart.labels %}
-                {%- set y = loop.index0 * 300 // (chart.labels|length - 1) %}
-                <line class="chart-rule" x1="0" x2="1000" y1="{{ y }}" y2="{{ y }}"/>
-              {% endfor %}
-              {% for area in chart.gain_areas %}<polygon class="chart-gain" points="{{ area }}"/>{% endfor %}
-              {% for area in chart.loss_areas %}<polygon class="chart-loss" points="{{ area }}" fill="url(#hatch)"/>{% endfor %}
-              <polyline class="chart-cost" points="{{ chart.cost_points }}"/>
-              <polyline class="chart-value" points="{{ chart.value_points }}"/>
-            </svg>
+            {{ value_cost_plot(chart, "Value and cost from " ~ fmt_date(chart.first) ~ " to " ~ fmt_date(chart.last) ~ ". The table of days below lists the figures.") }}
             <div class="chart-dates" aria-hidden="true">
               <span>{{ fmt_date(chart.first) }}</span>
               <span>{{ fmt_date(chart.middle) }}</span>

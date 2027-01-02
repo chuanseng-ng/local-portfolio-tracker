@@ -137,7 +137,9 @@ there is a rate. Refreshing prices fetches the rates of these holdings too.
 The summary opens with your holdings alone, by market. Once there is cash, an
 other holding or a balance, "Everything together" adds them up in S$: holdings,
 other holdings and cash make the total, and CPF and SRS make a second total with
-it. With holdings of more than one type, each type has its own line.
+it. With holdings of more than one type, each type has its own line. At the
+foot, once there are two days of history, a small chart of value against cost
+over the last year links to History.
 
 ### Something that is not listed
 

@@ -19,8 +19,9 @@ from setup.money import shown_gain
 RANGES: dict[str, int | None] = {"1m": 1, "6m": 6, "1y": 12, "all": None}
 DEFAULT_RANGE = "1y"
 
-# The most rows a chart is drawn from.
+# The most rows a chart is drawn from, and the summary's small one.
 SAMPLE_LIMIT = 240
+SMALL_SAMPLE_LIMIT = 120
 # Months of history beyond which "All" counts dividends by year.
 _MONTHS_SHOWN = 24
 
@@ -338,3 +339,20 @@ def chart(rows: Sequence[Day]) -> Chart | None:
         middle=first + dt.timedelta(days=length // 2),
         last=last,
     )
+
+
+@dataclass(frozen=True)
+class Glance:
+    """The summary's chart: the year to the latest row."""
+
+    chart: Chart
+    whole_year: bool  # there are rows from as far back as the year goes
+
+
+def glance(rows: Sequence[Day]) -> Glance | None:
+    """``rows`` are oldest first, and may reach back further than the year."""
+    found = window(rows, "1y")
+    drawn = chart(sample(found.rows, SMALL_SAMPLE_LIMIT))
+    if drawn is None or found.start is None:
+        return None
+    return Glance(drawn, rows[0].date <= found.start)
