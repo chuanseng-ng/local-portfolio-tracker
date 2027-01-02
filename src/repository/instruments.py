@@ -7,6 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
 
+from domain.pricing import FeedDividend
 from repository import prices
 
 
@@ -25,6 +26,10 @@ class Instrument:
     ticker_checked: bool  # the feed has answered for it, or the owner said so
     last_fetch_failed_on: dt.date | None  # None while the last fetch worked
     ticker_currency: str | None  # accepted for this ticker, if any has been
+    dividend_date: dt.date | None = None  # when the yearly dividend was typed
+    feed_dividend: FeedDividend | None = None  # None until the feed has answered
+    feed_dividend_checked: dt.date | None = None  # when it last did
+    dividend_unit_unknown: bool = False  # pence or pounds: the feed did not say
     expired_on: dt.date | None = None  # the day it ran out at no value
 
 
@@ -34,6 +39,20 @@ def _decimal(text: str | None) -> Decimal | None:
 
 def _text(number: Decimal | None) -> str | None:
     return None if number is None else str(number)
+
+
+def _date(text: str | None) -> dt.date | None:
+    return dt.date.fromisoformat(text) if text else None
+
+
+def _feed_dividend(row: sqlite3.Row) -> FeedDividend | None:
+    if row["feed_dividend_checked"] is None:
+        return None
+    return FeedDividend(
+        _decimal(row["feed_dividend"]),
+        _date(row["feed_dividend_date"]),
+        row["feed_dividend_count"],
+    )
 
 
 def _instrument(row: sqlite3.Row) -> Instrument:
@@ -59,9 +78,11 @@ def _instrument(row: sqlite3.Row) -> Instrument:
             else None
         ),
         ticker_currency=row["ticker_currency"],
-        expired_on=(
-            dt.date.fromisoformat(row["expired_on"]) if row["expired_on"] else None
-        ),
+        dividend_date=_date(row["dividend_date"]),
+        feed_dividend=_feed_dividend(row),
+        feed_dividend_checked=_date(row["feed_dividend_checked"]),
+        dividend_unit_unknown=bool(row["feed_dividend_unit_unknown"]),
+        expired_on=_date(row["expired_on"]),
     )
 
 
@@ -169,14 +190,18 @@ def update_details(
     manual_price: Decimal | None,
     annual_dividend_per_unit: Decimal | None,
     today: dt.date,
+    dividend_typed: bool = True,
+    use_own_dividend: bool = False,
 ) -> None:
     """Save the edit form.
 
-    A manual price is dated ``today`` when it is new. Saving the same figure
-    again keeps its date, so that changing some other detail does not pass an
-    old price off as a current one. A different ticker has not been checked,
-    nor has it failed; and what the feed said of the old one, which is not a
-    price of the new one, is removed.
+    A manual price or yearly dividend is dated ``today`` when it is new. Saving
+    the same figure again keeps its date, so that changing some other detail
+    does not pass an old figure off as a current one; ``use_own_dividend``, the
+    owner choosing it over the feed's, dates it all the same. A dividend that was
+    not typed just now, as one from a spreadsheet, is given no date. A different
+    ticker has not been checked, nor has it failed; and what the feed said of
+    the old one, which is not true of the new one, is removed.
     """
     old = get(conn, id)
     if old is None:
@@ -184,10 +209,19 @@ def update_details(
     price_date = old.manual_price_date
     if manual_price != old.manual_price:
         price_date = None if manual_price is None else today
+    dividend_date = old.dividend_date
+    if annual_dividend_per_unit != old.annual_dividend_per_unit:
+        dated = dividend_typed and annual_dividend_per_unit is not None
+        dividend_date = today if dated else None
+    if use_own_dividend and annual_dividend_per_unit is not None:
+        dividend_date = today
     if ticker != old.ticker:
         conn.execute(
             "UPDATE instruments SET ticker_checked = 0, last_fetch_failed_on = NULL, "
-            "ticker_currency = NULL WHERE id = ?",
+            "ticker_currency = NULL, feed_dividend = NULL, "
+            "feed_dividend_date = NULL, feed_dividend_count = NULL, "
+            "feed_dividend_checked = NULL, feed_dividend_unit_unknown = 0 "
+            "WHERE id = ?",
             (id,),
         )
         # Only a ticker can have brought prices that belong to another.
@@ -195,8 +229,8 @@ def update_details(
             prices.delete_feed_prices(conn, id)
     conn.execute(
         "UPDATE instruments SET category = ?, sector = ?, ticker = ?, "
-        "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ? "
-        "WHERE id = ?",
+        "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ?, "
+        "dividend_date = ? WHERE id = ?",
         (
             category,
             sector,
@@ -204,8 +238,43 @@ def update_details(
             _text(manual_price),
             None if price_date is None else price_date.isoformat(),
             _text(annual_dividend_per_unit),
+            None if dividend_date is None else dividend_date.isoformat(),
             id,
         ),
+    )
+
+
+def set_feed_dividend(
+    conn: sqlite3.Connection,
+    id: int,
+    ticker: str,
+    found: FeedDividend,
+    checked: dt.date,
+) -> None:
+    """Keep what the feed said; nothing if the instrument's ticker has changed, or
+    it has expired."""
+    conn.execute(
+        "UPDATE instruments SET feed_dividend = ?, feed_dividend_date = ?, "
+        "feed_dividend_count = ?, feed_dividend_checked = ?, "
+        "feed_dividend_unit_unknown = 0 "
+        "WHERE id = ? AND ticker = ? AND expired_on IS NULL",
+        (
+            _text(found.per_unit),
+            None if found.date is None else found.date.isoformat(),
+            found.count,
+            checked.isoformat(),
+            id,
+            ticker,
+        ),
+    )
+
+
+def set_dividend_unit_unknown(conn: sqlite3.Connection, id: int, ticker: str) -> None:
+    """Note that the feed did not say pence or pounds; any figure stays."""
+    conn.execute(
+        "UPDATE instruments SET feed_dividend_unit_unknown = 1 "
+        "WHERE id = ? AND ticker = ? AND expired_on IS NULL",
+        (id, ticker),
     )
 
 

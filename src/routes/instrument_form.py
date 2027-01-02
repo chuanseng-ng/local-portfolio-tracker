@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from domain.conversion import convert, missing_rate, rate_pair
+from domain.refresh import store_dividend
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol
 from repository import (
     cash_entries,
@@ -57,6 +58,7 @@ class Details:
     ticker: str | None
     manual_price: Decimal | None
     annual_dividend_per_unit: Decimal | None
+    use_own_dividend: bool = False  # over the price feed's
 
 
 @dataclass(frozen=True)
@@ -177,6 +179,9 @@ def _read(
                 )
             except ValueError as error:
                 errors[key] = str(error)
+    use_own = bool(form.get("use_my_dividend"))
+    if use_own and not form.get("annual_dividend_per_unit", "").strip():
+        errors["annual_dividend_per_unit"] = "Enter your yearly dividend figure."
 
     if errors or market is None:
         return None, errors
@@ -188,6 +193,7 @@ def _read(
         ticker or None,
         numbers["manual_price"],
         numbers["annual_dividend_per_unit"],
+        use_own,
     ), errors
 
 
@@ -294,6 +300,7 @@ def _write(
         manual_price=details.manual_price,
         annual_dividend_per_unit=details.annual_dividend_per_unit,
         today=today,
+        use_own_dividend=details.use_own_dividend,
     )
     return instrument_id, ticker
 
@@ -306,9 +313,10 @@ def _record_quote(
     quote: Quote,
     today: date,
 ) -> None:
-    """Keep what the owner has just confirmed: the currency, and the price in
-    the market's, if there is a rate to convert it with."""
+    """Keep what the owner has just confirmed: the currency, and the price and
+    dividends in the market's, if there is a rate to convert them with."""
     feed_state.mark_fetched(conn, instrument_id, ticker, quote.currency)
+    store_dividend(conn, instrument_id, ticker, quote, details.market.currency, today)
     price: Decimal | None = quote.price
     if quote.currency != details.market.currency:
         price = convert(

@@ -1,15 +1,16 @@
-"""Which price a holding is valued with, and bringing an older one into line
-with the units held today."""
+"""Which price a holding is valued with, which yearly dividend is expected of
+it, and bringing an older price into line with the units held today."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Literal
 
 from domain.ledger import Txn
+from feed.base import Payment
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,79 @@ def choose_price(
     if feed and feed.date and manual.date and feed.date > manual.date:
         return feed, manual
     return manual, feed
+
+
+@dataclass(frozen=True)
+class FeedDividend:
+    """What the feed last said of the twelve months before it was asked."""
+
+    per_unit: Decimal | None  # their sum; None when there were no payments
+    date: date | None  # of the latest of them
+    count: int
+
+
+def _a_year_before(today: date) -> date:
+    try:
+        return today.replace(year=today.year - 1)
+    except ValueError:  # 29 February
+        return today.replace(year=today.year - 1, day=28)
+
+
+def last_twelve_months(payments: Sequence[Payment], today: date) -> list[Payment]:
+    """The payments dated after a year before ``today``, up to ``today``."""
+    start = _a_year_before(today)
+    return [payment for payment in payments if start < payment.date <= today]
+
+
+def trailing_dividend(payments: Sequence[Payment], today: date) -> FeedDividend:
+    """The sum of the last twelve months' payments, all in one currency."""
+    paid = last_twelve_months(payments, today)
+    if not paid:
+        return FeedDividend(None, None, 0)
+    with localcontext(prec=60):  # the sum is exact
+        total = sum((payment.amount for payment in paid), Decimal(0))
+    return FeedDividend(total, max(payment.date for payment in paid), len(paid))
+
+
+@dataclass(frozen=True)
+class ChosenDividend:
+    """The yearly dividend per unit in use, and whose figure it is."""
+
+    per_unit: Decimal | None
+    source: Literal["manual", "feed"] | None
+    # What the feed shows as of today, whichever figure is used.
+    feed: FeedDividend | None = field(default=None, compare=False)
+
+
+def choose_dividend(
+    manual: Decimal | None,
+    manual_date: date | None,
+    feed: FeedDividend | None,
+    *,
+    today: date,
+) -> ChosenDividend:
+    """Which yearly dividend per unit to expect.
+
+    The owner's figure holds until the feed has a payment dated after the day
+    it was typed; one with no date is older than any payment. Where the feed
+    shows no payments, or has never answered, theirs is used whatever its date.
+    A feed figure whose latest payment is over a year old shows none.
+    """
+    if feed and feed.date and feed.date < _a_year_before(today):
+        feed = FeedDividend(None, None, 0)
+    paid = feed.per_unit if feed else None
+    latest = feed.date if feed else None
+    if (
+        paid is not None
+        and latest is not None
+        and (manual is None or manual_date is None or manual_date < latest)
+    ):
+        return ChosenDividend(paid, "feed", feed)
+    if manual is not None:
+        return ChosenDividend(manual, "manual", feed)
+    if feed is None:
+        return ChosenDividend(None, None)
+    return ChosenDividend(Decimal(0), "feed", feed)
 
 
 def adjust_price_for_splits(
