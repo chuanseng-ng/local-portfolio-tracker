@@ -53,6 +53,7 @@ def test_the_block_fits_and_its_rows_lead_to_their_pages(
     page: Page, site: Site
 ) -> None:
     log_in(page, site)
+    site.holdings_only()
     fill(site)
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))

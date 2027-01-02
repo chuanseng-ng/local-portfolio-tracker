@@ -13,9 +13,10 @@ from decimal import Decimal
 from typing import Literal
 from zoneinfo import ZoneInfo
 
+from demo import extras
 from domain.ledger import Txn, compute_position
 from feed.base import Quote, fx_symbol
-from repository import feed_state, instruments, prices, transactions
+from repository import feed_state, imports, instruments, prices, transactions
 from setup import clock
 from setup.config import DEFAULT_TIMEZONE
 
@@ -138,8 +139,27 @@ def _fee(holding: _Holding, rng: random.Random) -> Decimal:
     return rng.randint(low, high) * _CENT
 
 
+def _later_dividends(holding: _Holding, history: list[Txn], today: date) -> list[Txn]:
+    """The payouts after the planned months, up to ``today``, so that there are
+    recent ones however late the demo is started. They are on fixed days."""
+    held = compute_position(history).units
+    if not held or not holding.payouts_per_year:
+        return []
+    assert holding.annual_dividend  # noqa: S101
+    step = 12 // holding.payouts_per_year
+    month = holding.buy_months[0] + 3
+    month += step * len(range(month, _LAST_MONTH + 1, step))
+    per_payout = Decimal(holding.annual_dividend) / holding.payouts_per_year
+    price = per_payout.quantize(Decimal("0.0001"))
+    found = []
+    while (day := date(_FIRST_YEAR + month // 12, month % 12 + 1, 15)) <= today:
+        found.append(Txn(None, day, "Div", held, price, Decimal(0), None))
+        month += step
+    return found
+
+
 def _history(holding: _Holding, rng: random.Random) -> list[Txn]:
-    """One holding's transactions, oldest first."""
+    """One holding's planned transactions, oldest first."""
     events: list[tuple[int, Literal["Buy", "Sell", "Div", "Split"], str]] = [
         (month, "Buy", "") for month in holding.buy_months
     ]
@@ -212,7 +232,8 @@ def _add(
         # The London funds are priced in US dollars.
         currency = {"SGD": "SGD", "TWD": "TWD"}.get(holding.market, "USD")
         feed_state.mark_fetched(conn, instrument_id, holding.ticker, currency)
-    for txn in _history(holding, rng):
+    history = _history(holding, rng)
+    for txn in history + _later_dividends(holding, history, today):
         transactions.insert(conn, instrument_id, txn, None)
     if holding.price_kind in ("feed", "stale"):
         age = _STALE_DAYS if holding.price_kind == "stale" else rng.randint(0, 2)
@@ -244,10 +265,12 @@ def demo_quotes(today: date) -> dict[str, Quote]:
 
 
 def seed(conn: sqlite3.Connection, today: date | None = None) -> None:
-    """Fill an empty database and commit; do nothing if it has instruments.
+    """Fill an empty database and commit; do nothing if anything of an owner's
+    is there: an instrument, a transaction, cash, another holding, a balance or
+    a row of history.
 
-    Feed prices are dated relative to ``today`` (default: the current date in
-    the default ``PORTFOLIO_TIMEZONE``).
+    Feed prices, recent dividends and the history are dated relative to
+    ``today`` (default: the current date in the default ``PORTFOLIO_TIMEZONE``).
     """
     today = today or clock.today_in(ZoneInfo(DEFAULT_TIMEZONE))
     rng = random.Random(7)  # noqa: S311 - invented data, not a secret
@@ -255,9 +278,15 @@ def seed(conn: sqlite3.Connection, today: date | None = None) -> None:
         # The write lock comes before the check, so that two processes starting
         # together cannot both fill it.
         conn.execute("BEGIN IMMEDIATE")
-        if conn.execute("SELECT 1 FROM instruments LIMIT 1").fetchone():
+        if (
+            imports.holds_data(conn)
+            or conn.execute(
+                "SELECT 1 FROM snapshots UNION ALL SELECT 1 FROM snapshot_skips"
+            ).fetchone()
+        ):
             return
         for holding in _HOLDINGS:
             _add(conn, holding, today, rng)
         for pair in ("USD-SGD", "GBP-SGD"):
             prices.set_rate(conn, pair, today, _FX_RATE)
+        extras.add(conn, today)

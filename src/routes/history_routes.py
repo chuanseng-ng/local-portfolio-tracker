@@ -10,6 +10,7 @@ from domain.holdings import rates_to_base
 from domain.snapshot_scope import unsure_day
 from importer.service import database_is_empty
 from repository import markets, snapshots, transactions
+from routes.portfolio import today
 from setup.auth import login_required
 from setup.db import get_db
 from setup.money import shown_gain
@@ -68,8 +69,9 @@ def index() -> ResponseReturnValue:
         {currency: rate for currency, (rate, _) in rates.items()},
         key,
         found.start,
-        first.date,
+        listed[0].date,
         last.date,
+        today(),
     )
     symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
     config = current_app.extensions["portfolio_config"]
@@ -91,6 +93,8 @@ def index() -> ResponseReturnValue:
         - sum(first.date <= d.date <= last.date for d in listed),
         holdings_only=[d.date for d in listed if not d.whole],
         listed=len(listed),
+        # Later than ``last`` where the latest rows counted holdings only.
+        table_end=listed[-1].date,
         unsure=unsure if any(d.date == unsure for d in listed) else None,
         chart=history.chart(history.sample(rows)),
         income=income,

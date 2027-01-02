@@ -25,6 +25,7 @@ TAG = '<span class="tag">holdings only</span>'
 @pytest.fixture(autouse=True)
 def now(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("routes.summary_routes.today", lambda: LAST)
+    monkeypatch.setattr("routes.history_routes.today", lambda: LAST)
 
 
 def holdings_only(portfolio: Portfolio, *days: str) -> None:
@@ -120,6 +121,7 @@ def test_the_latest_rows_marked(auth_client: FlaskClient, portfolio: Portfolio) 
     orchid = portfolio.instrument("Orchid Bank")
     portfolio.txn(orchid, "Buy", "100", "10")
     portfolio.txn(orchid, "Div", "100", "0.40", day="2026-12-31")
+    portfolio.txn(orchid, "Div", "100", "0.80", day="2027-01-03")
     row(portfolio, "2026-12-28", "1000", "900")
     row(portfolio, "2026-12-29", "1100", "900")
     holdings_only(portfolio, "2026-12-30", "2027-01-02")
@@ -128,7 +130,10 @@ def test_the_latest_rows_marked(auth_client: FlaskClient, portfolio: Portfolio) 
     assert html.count(TAG) == 2
     assert foot(html).startswith("2 days, up to 2 Jan 2027, counted holdings only.")
     part = dividend_part(html)
-    assert "Dividends dated after 29 Dec 2026 are not counted yet." in part
+    # Counted to today, past the day the chart ends on.
+    assert "S$ 40.00 in dividends." in part
+    assert "the chart ends on 29 Dec 2026 and the table on 2 Jan 2027." in part
+    assert "Dividends dated after 2 Jan 2027 are not counted yet." in part
     assert "no row" not in visible_text(html)
 
 
@@ -275,4 +280,62 @@ def test_a_row_that_cannot_be_told_is_said(
     assert (
         "Each row without that mark counts holdings, other holdings and cash, "
         "except perhaps that of 30 Dec 2026, " in text
+    )
+
+
+def dividends_on(
+    client: FlaskClient,
+    portfolio: Portfolio,
+    monkeypatch: pytest.MonkeyPatch,
+    query: str = "",
+) -> str:
+    """The dividends part on 6 Jan 2027, with a dividend paid that day."""
+    monkeypatch.setattr("routes.history_routes.today", lambda: date(2027, 1, 6))
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Buy", "100", "10")
+    portfolio.txn(orchid, "Div", "100", "0.04", day="2027-01-06")
+    return dividend_part(page(client, query))
+
+
+@pytest.mark.parametrize(
+    ("whole", "marked", "said"),
+    [
+        # The latest rows are marked: listed, but not drawn.
+        (
+            ("2026-12-28", "2026-12-29"),
+            ("2026-12-30",),
+            "the chart ends on 29 Dec 2026 and the table on 30 Dec 2026.",
+        ),
+        # The same with one whole day, so there is no chart to speak of.
+        (("2026-12-29",), ("2026-12-30",), "the table ends on 30 Dec 2026."),
+        # Every row is marked, so they are what is drawn.
+        ((), ("2026-12-29", "2026-12-30"), "the chart and table end on 30 Dec 2026."),
+    ],
+)
+def test_where_the_chart_and_table_end_with_marked_latest_rows(
+    auth_client: FlaskClient,
+    portfolio: Portfolio,
+    monkeypatch: pytest.MonkeyPatch,
+    whole: tuple[str, ...],
+    marked: tuple[str, ...],
+    said: str,
+) -> None:
+    for day in whole:
+        row(portfolio, day, "1000", "900")
+    holdings_only(portfolio, *marked)
+    part = dividends_on(auth_client, portfolio, monkeypatch)
+    assert "S$ 4.00 in dividends." in part
+    assert f"to 6 Jan 2027; {said}" in part
+
+
+def test_dividends_are_counted_from_a_marked_earliest_row(
+    auth_client: FlaskClient, portfolio: Portfolio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    holdings_only(portfolio, "2026-12-27")
+    row(portfolio, "2026-12-28", "1000", "900")
+    row(portfolio, "2026-12-29", "1000", "900")
+    part = dividends_on(auth_client, portfolio, monkeypatch, "?range=all")
+    assert (
+        "Dividends are counted from 27 Dec 2026 to 6 Jan 2027; the chart and table "
+        "end on 29 Dec 2026." in part
     )

@@ -35,6 +35,7 @@ def _fits(page: Page) -> None:
 def test_an_unlisted_instrument_and_a_property_on_a_phone(
     page: Page, site: Site
 ) -> None:
+    site.holdings_only()
     page.set_viewport_size(NARROW)
     log_in(page, site)
     errors = _watch(page)

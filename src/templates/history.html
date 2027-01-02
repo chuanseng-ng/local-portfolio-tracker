@@ -120,7 +120,9 @@
 
       <section class="part" aria-labelledby="dividends-title">
         <h2 id="dividends-title">Dividends</h2>
-        <p class="dividends-total">{{ money(income.total, "S$") }} in this range.</p>
+        {# Counted past the latest row, the dividends cover longer than the range. #}
+        {% set past_rows = income.end > last.date %}
+        <p class="dividends-total">{{ money(income.total, "S$") }} in {{ "dividends" if past_rows else "this range" }}.</p>
         {% if left_out_symbols %}
           <div class="warnings">
             {% for symbol in left_out_symbols %}
@@ -144,8 +146,14 @@
         {% if income.foreign %}
           <p class="footnote">Foreign dividends are converted at the latest exchange rate, not the rate on the day paid.</p>
         {% endif %}
+        {% if past_rows %}
+          <p class="footnote">Dividends are counted from {{ fmt_date(income.begin) }} to {{ fmt_date(income.end) }};
+            {%- if table_end == last.date %} the chart and table end on {{ fmt_date(last.date) }}.
+            {%- elif chart %} the chart ends on {{ fmt_date(last.date) }} and the table on {{ fmt_date(table_end) }}.
+            {%- else %} the table ends on {{ fmt_date(table_end) }}.{% endif %}</p>
+        {% endif %}
         {% if income.later %}
-          <p class="footnote">Dividends dated after {{ fmt_date(last.date) }} are not counted yet.</p>
+          <p class="footnote">Dividends dated after {{ fmt_date(income.end) }} are not counted yet.</p>
         {% endif %}
       </section>
 
