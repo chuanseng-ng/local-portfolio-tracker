@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from repository import settings
+
 log = logging.getLogger(__name__)
 
 # A database whose 0008 ran this soon after its 0001 was created with it.
@@ -124,22 +126,45 @@ def _mark_holdings_only(
     )
 
 
+def _own_unsure_day(
+    conn: sqlite3.Connection, zone: ZoneInfo, job_time: dt.time
+) -> dt.date | None:
+    upgrade = _upgrade(conn, zone, job_time)
+    if upgrade is None or upgrade.imported is None or upgrade.imported >= upgrade.at:
+        return None
+    day = upgrade.imported.astimezone(zone).date()
+    return day if day <= upgrade.last else None
+
+
+def latest_import_day(conn: sqlite3.Connection) -> dt.date | None:
+    """The day of the latest import, as its own time dates it: all that can be
+    doubted where nothing says when the database was upgraded."""
+    rows = conn.execute("SELECT imported_at FROM import_runs")
+    try:
+        times = [_time(row[0], dt.UTC) for row in rows]
+    except _UNREADABLE:
+        return None
+    return max(times).date() if times else None
+
+
 def unsure_day(
     conn: sqlite3.Connection, zone: ZoneInfo, job_time: dt.time
 ) -> dt.date | None:
     """The day of an import made before the upgrade, if its row is unmarked.
 
     The spreadsheet may have brought that row, or the app may have written it
-    afterwards as it then did, and nothing stored tells which.
+    afterwards as it then did, and nothing stored tells which. After a restore
+    the export says which day, as this database's upgrade is not the one meant.
     """
+    said = settings.get(conn, settings.UNSURE_DAY)
     try:
-        upgrade = _upgrade(conn, zone, job_time)
+        if said is None:
+            day = _own_unsure_day(conn, zone, job_time)
+        else:
+            day = dt.date.fromisoformat(said) if said else None
     except _UNREADABLE:
         return None  # ``classify`` has said so in the log
-    if upgrade is None or upgrade.imported is None or upgrade.imported >= upgrade.at:
-        return None
-    day = upgrade.imported.astimezone(zone).date()
-    if day > upgrade.last:
+    if day is None:
         return None
     unmarked = conn.execute(
         "SELECT 1 FROM snapshots WHERE date = ? AND scope = 'all'",

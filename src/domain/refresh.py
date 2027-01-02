@@ -11,6 +11,8 @@ import math
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 from domain import rate_history
@@ -42,6 +44,9 @@ MANUAL_INTERVAL_S = 60
 _GIVE_UP_AFTER = 3
 # Nor is anything more asked once a run has taken this long.
 RUN_LIMIT_S = 60
+# How long the daily job's run waits for another run, or a restore, to end: it
+# is tried once a day, and refused outright that day's prices would be lost.
+DAILY_WAIT_S: float = 120
 
 _RUNNING = threading.Lock()
 
@@ -70,6 +75,21 @@ class RefreshTooSoon(Exception):
 
 def is_running() -> bool:
     return _RUNNING.locked()
+
+
+@contextmanager
+def paused() -> Iterator[None]:
+    """No refresh runs while this is held, since one that began before the
+    instruments were replaced would store its prices against others.
+
+    Raises RefreshRunning if one is going.
+    """
+    if not _RUNNING.acquire(blocking=False):
+        raise RefreshRunning
+    try:
+        yield
+    finally:
+        _RUNNING.release()
 
 
 def seconds_until_next_manual(conn: sqlite3.Connection, now: dt.datetime) -> int:
@@ -167,10 +187,16 @@ def refresh_prices(
 ) -> RefreshResult:
     """Fetch every price and rate the portfolio uses, and commit them.
 
-    Raises ``RefreshRunning`` while another run is going, and
-    ``RefreshTooSoon`` for a manual run within a minute of the last one.
+    Raises ``RefreshRunning`` while another run is going (a daily run first
+    waits for it), and ``RefreshTooSoon`` for a manual run within a minute of
+    the last one.
     """
-    if not _RUNNING.acquire(blocking=False):
+    held = (
+        _RUNNING.acquire(timeout=DAILY_WAIT_S)
+        if kind == "daily"
+        else _RUNNING.acquire(blocking=False)
+    )
+    if not held:
         raise RefreshRunning
     try:
         if kind == "manual":

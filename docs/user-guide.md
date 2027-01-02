@@ -16,6 +16,7 @@
 - [Import the spreadsheet](#import-the-spreadsheet)
 - [Export your data](#export-your-data)
 - [Restore from a backup](#restore-from-a-backup)
+- [Restore from an export](#restore-from-an-export)
 
 ## Find your way around
 
@@ -218,6 +219,47 @@ and what is left out, is under [Export](deployment.md#export).
 
 ## Restore from a backup
 
-An export cannot be read back. Restore a database backup from the data folder's
-`backups/`, following the steps under
-[The daily job and backups](deployment.md#the-daily-job-and-backups).
+There are two kinds of copy to restore from.
+
+- A database backup, from the data folder's `backups/`: the whole database as it
+  was. Follow the steps under
+  [The daily job and backups](deployment.md#the-daily-job-and-backups).
+- An export you downloaded as CSV files: see below.
+
+## Restore from an export
+
+Restoring deletes everything in the app and puts back what the export holds. It
+never merges the two.
+
+1. More, then Export, then "Restore from an export".
+2. Choose the `.zip` and press "Check this file". Nothing changes yet. The page
+   shows how many records the file holds and how many the app holds now.
+3. Choose the same file again, tick "Delete everything in the app and restore
+   this export", and press the button that names the transactions and history
+   rows.
+
+![Restore check: how many records the file holds beside how many the app holds](images/restore-check.png)
+
+A check is good for an hour, in the login that made it; after that, check the
+file again.
+
+A backup is taken first, as `backups/before-restore-<date>-<time>.sqlite3`, and
+the page that follows names it. Every row is compared with what was read from the
+file; if anything differs or fails, nothing is changed. An export made by an
+earlier version of the app is brought up to date first, as an upgrade would do,
+and the page says so.
+
+If the export has no history row for today, there is none until the daily job
+next runs or the app is restarted.
+
+- Only `restore.json` inside the `.zip` is read. Editing the CSV files has no
+  effect.
+- The workbook cannot be restored, nor can a `.zip` downloaded before restoring
+  was added.
+- Your login name and password stay as they are; they are never in an export.
+  The log of price refreshes and the last undo are not in one either, so the
+  summary shows no time of last refresh until you refresh.
+- A page opened before a restore, or before an import that deletes first, saves
+  nothing afterwards: the app says the portfolio was replaced. Open the page
+  again.
+- Demo mode has no restore.

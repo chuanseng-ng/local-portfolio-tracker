@@ -1,0 +1,216 @@
+{
+ "format": "local-portfolio-tracker",
+ "format_version": 1,
+ "exported_at": "2027-01-02T09:30:05+08:00",
+ "migrations": [
+  "0001_initial.sql",
+  "0002_price_feed.sql",
+  "0003_ticker_currency.sql",
+  "0004_snapshot_skips.sql",
+  "0005_import.sql",
+  "0006_import_adjustments.sql",
+  "0007_cash_links.sql",
+  "0008_other_assets.sql",
+  "0010_expiry.sql",
+  "0011_dividend_feed.sql",
+  "0012_unlisted.sql"
+ ],
+ "tables": {
+  "instruments": {
+   "columns": [
+    "annual_dividend_per_unit",
+    "archived",
+    "category",
+    "dividend_date",
+    "expired_on",
+    "feed_dividend",
+    "feed_dividend_checked",
+    "feed_dividend_count",
+    "feed_dividend_date",
+    "feed_dividend_unit_unknown",
+    "id",
+    "last_fetch_failed_on",
+    "manual_price",
+    "manual_price_date",
+    "market_code",
+    "name",
+    "sector",
+    "ticker",
+    "ticker_checked",
+    "ticker_currency",
+    "unlisted"
+   ],
+   "rows": [
+    [
+     null,
+     0,
+     "Growth",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     0,
+     1,
+     null,
+     null,
+     null,
+     "SGD",
+     "Orchid Bank",
+     null,
+     null,
+     0,
+     null,
+     1
+    ]
+   ]
+  },
+  "transactions": {
+   "columns": [
+    "closing",
+    "created_at",
+    "date",
+    "fees",
+    "id",
+    "instrument_id",
+    "price",
+    "remarks",
+    "split_new",
+    "split_old",
+    "split_ratio",
+    "type",
+    "units"
+   ],
+   "rows": [
+    [
+     null,
+     "2026-01-02 03:04:05",
+     "2026-01-02",
+     "0",
+     1,
+     1,
+     "2.50",
+     null,
+     null,
+     null,
+     null,
+     "Buy",
+     "10"
+    ]
+   ]
+  },
+  "cash_entries": {
+   "columns": [
+    "amount",
+    "conversion_ratio",
+    "date",
+    "flow",
+    "id",
+    "link_role",
+    "related_asset",
+    "remarks",
+    "sub_flow",
+    "transaction_id"
+   ],
+   "rows": []
+  },
+  "manual_holdings": {
+   "columns": [
+    "as_of_date",
+    "cost",
+    "currency",
+    "current_value",
+    "id",
+    "kind",
+    "name",
+    "remarks"
+   ],
+   "rows": []
+  },
+  "retirement_balances": {
+   "columns": [
+    "account",
+    "amount",
+    "as_of_date",
+    "id",
+    "remarks"
+   ],
+   "rows": []
+  },
+  "snapshots": {
+   "columns": [
+    "cash",
+    "cost",
+    "date",
+    "dividends_collected",
+    "expected_annual_dividends",
+    "realised",
+    "unrealised",
+    "value"
+   ],
+   "rows": [
+    [
+     "0",
+     "25.00",
+     "2026-01-02",
+     "0",
+     "0",
+     "0",
+     "1.00",
+     "26.00"
+    ]
+   ]
+  },
+  "snapshot_skips": {
+   "columns": [
+    "currencies",
+    "date"
+   ],
+   "rows": []
+  },
+  "prices": {
+   "columns": [
+    "date",
+    "instrument_id",
+    "price",
+    "source"
+   ],
+   "rows": []
+  },
+  "fx_rates": {
+   "columns": [
+    "date",
+    "pair",
+    "rate"
+   ],
+   "rows": []
+  },
+  "import_runs": {
+   "columns": [
+    "adjustments",
+    "counts",
+    "file_name",
+    "formulas",
+    "id",
+    "imported_at"
+   ],
+   "rows": []
+  },
+  "import_sheet_figures": {
+   "columns": [
+    "cost",
+    "dividends",
+    "instrument_id",
+    "kind",
+    "realised",
+    "row",
+    "run_id",
+    "sheet",
+    "transaction_id",
+    "units"
+   ],
+   "rows": []
+  }
+ }
+}

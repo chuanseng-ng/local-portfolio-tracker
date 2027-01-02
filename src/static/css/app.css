@@ -2099,6 +2099,25 @@ a.ledger-row:hover .entry,
     display: block;
 }
 
+/* What a restore would replace: inside a part, so flush with its text, and the
+   names take the room that the two narrow columns of counts leave. */
+.counts-table > :not(caption) > * > :first-child {
+    padding-left: 0;
+}
+
+.counts-table > :not(caption) > * > :last-child {
+    padding-right: 0;
+}
+
+.counts-table tbody th {
+    width: auto;
+}
+
+.counts-table .num {
+    width: 1%;
+    white-space: nowrap;
+}
+
 /* The bars get a quarter of the table: a small loss has to be seen. */
 .ledger-table .bar-cell {
     width: 26%;

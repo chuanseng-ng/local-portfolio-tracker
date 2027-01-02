@@ -40,8 +40,11 @@ from routes import (
     instrument_routes,
     other_assets_routes,
     refresh_routes,
+    restore_routes,
+    stale,
     summary_routes,
     transaction_routes,
+    uploads,
     yearly_routes,
 )
 from routes.errors import error_page
@@ -122,7 +125,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
     """``feed`` stands in for the configured one, in tests."""
     _prepare_database(config)
     app = Flask(__name__)
-    app.request_class = import_routes.UploadRequest
+    app.request_class = uploads.UploadRequest
     app.secret_key = config.secret_key
     app.session_interface = SessionInterface()
     app.config.update(
@@ -146,15 +149,19 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
     # Order matters: refuse remote clients before anything else looks at them.
     app.before_request(make_local_only_guard(config.allow_remote))
     # Before CSRF protection, which reads the form.
-    app.before_request(import_routes.admit_upload)
+    app.before_request(uploads.admit_upload)
     CSRFProtect(app)
-    app.register_error_handler(RequestEntityTooLarge, import_routes.too_large)
+    app.register_error_handler(RequestEntityTooLarge, uploads.too_large)
     app.register_error_handler(CSRFError, _csrf_failed)
     app.register_error_handler(NotFound, _not_found)
     app.register_error_handler(Forbidden, _forbidden)
     for unworded in (BadRequest, MethodNotAllowed, InternalServerError):
         app.register_error_handler(unworded, error_page)
     app.before_request(require_login)
+    # After the login's, and refusing what was made for another portfolio.
+    app.before_request(stale.refuse_stale_form)
+    app.register_error_handler(stale.Replaced, stale.refusal)
+    app.add_template_global(stale.field, "generation_field")
 
     for helper in (
         fmt_axis,
@@ -185,6 +192,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
         refresh_routes,
         import_routes,
         export_routes,
+        restore_routes,
     ):
         app.register_blueprint(module.bp)
     return app

@@ -70,6 +70,7 @@
           <form class="disclosure-body instrument-form" method="post"
                 action="{{ url_for('instrument.edit', instrument_id=instrument.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {{ generation_field() }}
             <input type="hidden" name="submission_id" value="{{ submission_id }}">
             {% if errors.form %}<div class="flash flash-error" role="alert">{{ errors.form }}</div>{% endif %}
             {% set used = holding.used %}

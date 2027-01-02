@@ -11,6 +11,7 @@
 
   <form class="sheet sheet-form instrument-form" method="post" action="{{ url_for('instrument.new') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ generation_field() }}
     <input type="hidden" name="submission_id" value="{{ submission_id }}">
     {% if then %}<input type="hidden" name="then" value="{{ then }}">{% endif %}
     <div class="part">

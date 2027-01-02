@@ -29,6 +29,7 @@ from repository import (
 )
 from repository.instruments import Instrument
 from repository.markets import Market
+from routes import stale
 from routes.portfolio import MARKET_LABELS
 from setup.money import parse_decimal
 
@@ -416,6 +417,7 @@ def submit(
     if url := submissions.result_of(conn, sent):
         conn.rollback()
         return AlreadySaved(url)
+    stale.check(conn)
     if problem := _check_name(conn, details.name, details.market, instrument):
         conn.rollback()
         return Refused({"name": problem})

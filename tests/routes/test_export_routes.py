@@ -264,7 +264,7 @@ def test_an_export_that_fails_does_not_block_the_next(
 
 def test_the_page_says_what_is_not_in_the_files(auth_client: FlaskClient) -> None:
     page = " ".join(auth_client.get("/export").text.split())
-    for words in ("undo", "logs of the price feed and the import", "settings"):
+    for words in ("undo", "logs of the price feed", "settings"):
         assert words in page
     assert "password" in page
 
@@ -283,8 +283,7 @@ def test_the_page_says_what_an_export_holds(
     assert "2 instruments, 3 transactions, 0 cash entries" in page
     assert "0 days of history" in page
     assert "real figures" in page
-    assert "cannot read it back" in page
-    assert "docs/deployment.md" in page
+    assert "can also be read back" in " ".join(page.split())
     for path in PATHS[1:]:
         form = page.split(f'action="{path}"', 1)[1].split("</form>", 1)[0]
         assert 'name="csrf_token"' in form

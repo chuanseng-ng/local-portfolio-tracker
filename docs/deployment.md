@@ -247,6 +247,10 @@ Backups are `backups/portfolio-YYYY-MM-DD.sqlite3` inside the data folder, e.g.
 other names are never deleted. They are on the same disk as the database, so
 copy them elsewhere (e.g. with Hyper Backup) to survive losing it.
 
+A backup is one of two ways back; the other is
+[restoring from an export](#restoring-from-an-export). A backup holds the whole
+database, the log of price refreshes and the last undo included.
+
 **To restore one:**
 
 1. Stop the container.
@@ -298,7 +302,7 @@ yourself when you no longer want them. Restore one as you would
 The image's command gives waitress `--inbuf-overflow=12582912`, so that an
 uploaded workbook is held in memory rather than written to a temporary file. If
 you replace the command, keep that option. A proxy in front of the app must
-allow uploads of 10 MB.
+allow uploads of 10 MB. The same holds for restoring an export.
 
 ## Export
 
@@ -307,8 +311,9 @@ files in a `.zip`: instruments, transactions, cash entries, other holdings, CPF
 and SRS balances, the daily history, the days the daily job skipped, stored
 prices and exchange rates, the list of markets, and everything the import changed
 or left out. It is a copy to keep, made when you ask; the app does not keep it.
-The app cannot read it back: to restore the app, use a
-[database backup](#the-daily-job-and-backups).
+The `.zip` also holds `restore.json`, the same records exactly as stored, and
+can be [restored](#restoring-from-an-export). The workbook cannot, because a
+spreadsheet rounds long figures.
 
 - In the daily history, the realised gain and dividends collected of a row are
   those worked out when it was written. Rows written from the upgrade to dated
@@ -330,11 +335,49 @@ The app cannot read it back: to restore the app, use a
 - Left out: the records that undo a change and the list of sent forms
   (short-lived workings of the app), the logs of the price feed, each import's
   counts, formulas and copy of the old spreadsheet's figures (the import report
-  shows them), settings (the app stores none), and the login name, password and
-  keys, which are not in the database.
-- One export is made at a time. A second one waits a few seconds, then says
-  that another is still running; try it again in a moment. With scripts on, the
-  page's buttons rest for about 10 seconds after a press.
+  shows them, and `restore.json` holds them), settings (the app's notes about this
+  database), and the login name, password and keys, which are not in the
+  database.
+- One export or restore is made at a time. A second one waits a few seconds,
+  then says that another is still running; try it again in a moment. With
+  scripts on, the export page's buttons rest for about 10 seconds after a press.
+
+### Restoring from an export
+
+More, then Export, then "Restore from an export"; the steps are in the
+[user guide](user-guide.md#restore-from-an-export).
+
+- Only `restore.json` is read. It is loaded first into a scratch database in
+  memory, at the version of the app that made it, upgraded by the app's own
+  migrations and checked, down to figures the app would never write, such as a
+  negative price or an exchange rate of nothing. A file from a newer version of
+  the app is refused: upgrade first.
+- A `.zip` downloaded before restoring was added has no `restore.json` and
+  cannot be restored.
+- The copy taken first is `backups/before-restore-YYYYMMDD-HHMMSS.sqlite3` in
+  the data folder, kept like the copies taken before an import: the app never
+  removes it.
+- Everything is replaced in one transaction and then compared row by row with
+  the file. On any failure the database stays as it was.
+- The `.zip` may be at most 10 MB, with at most 64 MB of `restore.json` and
+  128 MB in all inside.
+- A check is good for an hour, in the login that made it.
+- A page opened before a restore, or before an import that deletes first, saves
+  nothing afterwards: open it again.
+- Where History could not vouch for one day's row in the database exported, it
+  says the same after the restore. A file that does not record this leaves the
+  day of the latest import in doubt.
+- It waits for no price refresh: while one runs, it asks you to try again. A
+  daily job that comes due during a restore waits for it, up to two minutes.
+- The history is what the export holds. If it has no row for today, there is
+  none until the daily job next runs or the app is restarted.
+- The exchange rates in the export come back as they were. The record of which
+  past years the feed was asked about is not in it, so the next refresh asks
+  again. That adds rates only for days that have none, so a figure moves only if
+  the export lacked the rate of its day.
+- The id of a deleted transaction is not used again afterwards.
+- Configuration (login, time zone, port) is not in an export; set it up as
+  usual.
 
 ## Troubleshooting
 

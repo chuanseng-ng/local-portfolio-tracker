@@ -71,6 +71,7 @@
           {% if category == "undo" and session.get("undo") %}
             <form method="post" action="{{ url_for('transaction.undo') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {{ generation_field() }}
               <input type="hidden" name="token" value="{{ session['undo'] }}">
               <button type="submit" class="btn btn-secondary">Undo</button>
             </form>

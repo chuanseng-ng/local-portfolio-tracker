@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import io
 import sqlite3
 import threading
-from collections.abc import Callable, Sequence
-from datetime import datetime
+import zipfile
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
+from domain.snapshot_scope import unsure_day
+from export import dump
 from export.model import Sheet, Value
 from export.tables import EXCLUDED_TABLES, TABLES, Table
+from setup.config import DEFAULT_JOB_TIME
 
 __all__ = ["EXCLUDED_TABLES", "TABLES", "Busy", "build", "collect", "counts"]
 
@@ -54,14 +61,21 @@ _NOTES = (
         "The records that undo a change and the list of sent forms (short-lived "
         "workings of the app); the logs of the price feed; of each import, its "
         "counts, formulas and the old spreadsheet's own figures (the import report "
-        "shows them); settings (the app stores none); and the login name and "
-        "password, which are not in the database.",
+        "shows them, and restore.json in the .zip holds them); settings, which are "
+        "the app's notes about this database; and the login name and password, "
+        "which are not in the database.",
+    ),
+    (
+        "Restoring",
+        "The app can read back the .zip of CSV files, using restore.json in it, "
+        "which holds the same records exactly as stored. It cannot read this "
+        "workbook.",
     ),
 )
 
 
 class Busy(Exception):
-    """Another export is still running."""
+    """Another export or restore is still running."""
 
 
 def _value(row: sqlite3.Row, key: str, labels: object) -> Value:
@@ -102,39 +116,89 @@ def _about(sheets: Sequence[Sheet], now: datetime, migrations: Sequence[str]) ->
     )
 
 
+@contextmanager
+def _reading(conn: sqlite3.Connection) -> Iterator[None]:
+    """One transaction, so that a change saved meanwhile is in all that is read
+    or in none; the caller's, if it has one."""
+    if conn.in_transaction:
+        yield
+        return
+    conn.execute("BEGIN")
+    try:
+        yield
+    finally:
+        conn.rollback()
+
+
+def _migrations(conn: sqlite3.Connection) -> list[str]:
+    rows = conn.execute("SELECT name FROM schema_migrations ORDER BY name")
+    return [row["name"] for row in rows]
+
+
 def collect(conn: sqlite3.Connection, now: datetime) -> list[Sheet]:
     """Every sheet, "About" first, all read as of one moment.
 
     ``now`` is the time in the owner's zone.
     """
-    # One transaction, so that a change saved meanwhile is in all or in none.
-    conn.execute("BEGIN")
-    try:
+    with _reading(conn):
         sheets = [_sheet(conn, table) for table in TABLES]
-        migrations = [
-            row["name"]
-            for row in conn.execute("SELECT name FROM schema_migrations ORDER BY name")
-        ]
-    finally:
-        conn.rollback()
+        migrations = _migrations(conn)
     return [_about(sheets, now, migrations), *sheets]
 
 
-def build(
-    conn: sqlite3.Connection,
-    now: datetime,
-    write: Callable[[Sequence[Sheet]], bytes],
-) -> bytes:
-    """The file that ``write`` makes of the sheets, one export at a time.
+@contextmanager
+def exclusive() -> Iterator[None]:
+    """One export or restore at a time: each holds everything in memory.
 
     Raises Busy if the one before it has not ended within WAIT_SECONDS.
     """
     if not _ONE_AT_A_TIME.acquire(timeout=WAIT_SECONDS):
         raise Busy
     try:
-        return write(collect(conn, now))
+        yield
     finally:
         _ONE_AT_A_TIME.release()
+
+
+def _add_restore_file(archive: bytes, restore_file: bytes) -> bytes:
+    out = io.BytesIO(archive)
+    with zipfile.ZipFile(out, "a", zipfile.ZIP_DEFLATED) as opened:
+        opened.writestr(dump.FILE_NAME, restore_file)
+    return out.getvalue()
+
+
+def _stored(conn: sqlite3.Connection, now: datetime, job_time: time) -> bytes:
+    zone = now.tzinfo
+    assert isinstance(zone, ZoneInfo)  # noqa: S101 - the owner's zone
+    return dump.to_json(
+        dump.tables(conn),
+        now,
+        _migrations(conn),
+        dump.sequences(conn),
+        unsure_day(conn, zone, job_time),
+    )
+
+
+def build(
+    conn: sqlite3.Connection,
+    now: datetime,
+    write: Callable[[Sequence[Sheet]], bytes],
+    *,
+    restorable: bool = False,
+    job_time: time = DEFAULT_JOB_TIME,
+) -> bytes:
+    """The file that ``write`` makes of the sheets, one export at a time.
+
+    With ``restorable``, ``write`` makes a .zip, and restore.json is put in it,
+    read as of the same moment as the sheets. ``now`` is in the owner's zone and
+    ``job_time`` is the daily job's there. Raises Busy as ``exclusive`` does.
+    """
+    with exclusive():
+        with _reading(conn):
+            sheets = collect(conn, now)
+            stored = _stored(conn, now, job_time) if restorable else None
+        data = write(sheets)
+        return data if stored is None else _add_restore_file(data, stored)
 
 
 def counts(conn: sqlite3.Connection) -> dict[str, int]:

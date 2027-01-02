@@ -129,4 +129,5 @@ def pages(site: Site) -> list[str]:
         "/history",
         "/yearly",
         "/export",
+        "/export/restore",
     ]
