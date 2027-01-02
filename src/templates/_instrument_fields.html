@@ -61,7 +61,7 @@
     {{ field("manual_price", "Manual price" ~ money_label,
              "Used until the price feed has a newer price. Leave blank to rely on the feed.", "decimal", true) }}
     {{ field("annual_dividend_per_unit", "Yearly dividend per unit" ~ money_label,
-             "Used for expected dividends and yield.", "decimal", true) }}
+             "Filled from the price feed when it has payments in the last 12 months. A figure you type is used until the feed has a newer payment.", "decimal", true) }}
   </div>
 {% endmacro %}
 

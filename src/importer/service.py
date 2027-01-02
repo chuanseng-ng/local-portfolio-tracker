@@ -60,7 +60,8 @@ def _write(
             sector=item.sector,
             ticker=item.ticker,
         )
-        # Which dates the manual price; the ticker stays unchecked.
+        # Which dates the manual price; the ticker stays unchecked. The sheet
+        # does not say when its dividend figure was typed.
         instruments.update_details(
             conn,
             instrument_id,
@@ -70,6 +71,7 @@ def _write(
             manual_price=item.manual_price,
             annual_dividend_per_unit=item.annual_dividend_per_unit,
             today=parsed.as_of,
+            dividend_typed=False,
         )
         ids[item.market_code, item.name] = instrument_id
 

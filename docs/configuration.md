@@ -17,6 +17,12 @@ the app (or recreate the container) after changing one. There is no config file.
 | `PORTFOLIO_FEED` | `yahoo` | Where prices and exchange rates come from. `yahoo` asks Yahoo Finance's unofficial interface, which may stop working; only the ticker or currency pair is sent. `off` fetches nothing. |
 | `PORTFOLIO_DAILY_JOB_TIME` | `00:05` | The time of day, 24-hour `HH:MM` in `PORTFOLIO_TIMEZONE`, of the daily job: price fetch, the day's totals and a backup (see [deployment](deployment.md#the-daily-job-and-backups)). |
 
+With `yahoo`, the same request for a ticker also brings its dividends. The
+expected yearly dividend is their trailing 12 months: special one-off payments
+are counted, accumulating funds show none, and a payment the feed has missed
+shows only as a lower count on the instrument's page. You can type your own
+figure there; it is used until the feed has a newer payment.
+
 A true/false setting accepts `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off`.
 
 The container also reads two settings of its own:

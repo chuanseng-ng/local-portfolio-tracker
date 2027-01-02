@@ -71,6 +71,17 @@ holds, including what you entered in it since, after first saving a backup as
 
 The `Yrly` tab and the bonus splitting table are not imported.
 
+## Expected yearly dividends
+
+For an instrument with a ticker, each refresh adds up the dividends per unit
+that the price feed lists for the last 12 months (trailing 12 months) and uses
+that as the yearly figure. Special one-off payments are counted, and an
+accumulating fund shows none. If the feed has missed a payment the total is
+low; the instrument page says how many payments it counted, so you can check.
+A figure you type is used until the feed has a payment dated after the day you
+typed it, and whenever the feed shows no payments. A figure from the spreadsheet
+has no date, so the feed's payments replace it.
+
 ## The cash ledger
 
 Cash is in More, then Cash on a phone, and in the top bar on a wider screen. It

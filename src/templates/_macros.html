@@ -103,6 +103,26 @@
     {%- endif %}</p>
 {%- endmacro %}
 
+{#- Whose yearly dividend is in use on the instrument page, and what the price
+    feed shows. Nothing is said until the feed has answered. -#}
+{% macro dividend_in_use(instrument, chosen, symbol) -%}
+  {%- set feed = instrument.feed_dividend -%}
+  {%- set mine = instrument.annual_dividend_per_unit -%}
+  {%- if feed -%}
+  {%- set payments = feed.count ~ (" payment" if feed.count == 1 else " payments") -%}
+  <p class="soft mt-2 dividend-in-use">
+    {%- if not feed.count %}The price feed shows no payments in the last 12 months.
+    {%- if chosen.source == "manual" %} Using your figure of {{ price(chosen.per_unit, symbol) }} per unit.{% endif %}
+    {%- elif chosen.source == "manual" %}Using your figure of {{ price(mine, symbol) }} per unit, entered on {{ fmt_date(instrument.dividend_date) }}.
+    The price feed shows {{ price(feed.per_unit, symbol) }} from {{ payments }}, the latest on {{ fmt_date(feed.date) }}.
+    {%- elif mine is not none %}Using the price feed's {{ price(feed.per_unit, symbol) }} per unit from {{ payments }}.
+    Your figure of {{ price(mine, symbol) }} is older and is not used.
+    {%- else %}Yearly dividend of {{ price(feed.per_unit, symbol) }} per unit: {{ payments }} in the last 12 months, from the price feed.
+    The latest was on {{ fmt_date(feed.date) }}.
+    {%- endif %}</p>
+  {%- endif -%}
+{%- endmacro %}
+
 {#- Where a held position's price comes from, and what is wrong with its ticker,
     when that is worth saying. -#}
 {% macro price_tag(holding) -%}

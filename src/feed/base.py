@@ -9,12 +9,22 @@ from typing import Protocol
 
 
 @dataclass(frozen=True)
+class Payment:
+    """One dividend the feed knows of."""
+
+    date: dt.date  # where the exchange is
+    amount: Decimal  # per unit, in the quote's currency
+
+
+@dataclass(frozen=True)
 class Quote:
     symbol: str
     name: str
     currency: str  # ISO code, upper case; pence already converted to pounds
     price: Decimal
     date: dt.date  # of the price, where the exchange is
+    # Those of the last year or more, oldest first; None when not known.
+    dividends: tuple[Payment, ...] | None = None
 
 
 class UnknownSymbol(Exception):

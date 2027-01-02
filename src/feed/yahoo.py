@@ -23,15 +23,19 @@ from urllib.parse import quote as url_quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
-from feed.base import BadQuote, FeedUnavailable, Quote, UnknownSymbol
+from feed.base import BadQuote, FeedUnavailable, Payment, Quote, UnknownSymbol
 
-_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{}?range=5d&interval=1d"
+# Two years, so that the dividends of the last twelve months are all there.
+_URL = (
+    "https://query1.finance.yahoo.com/v8/finance/chart/{}"
+    "?range=2y&interval=1d&events=div"
+)
 _USER_AGENT = "Mozilla/5.0"
 _SYMBOL = re.compile(r"[A-Za-z0-9.=^-]{1,20}")
 _CURRENCY = re.compile(r"[A-Z]{3}")
 # London quotes many shares in pence, a hundredth of a pound.
 _PENCE = ("GBp", "GBX")
-# Five days of one symbol is a few kilobytes.
+# Two years of days of one symbol is some tens of kilobytes.
 _MAX_BYTES = 1_000_000
 _CHUNK_BYTES = 65_536
 # A price outside these powers of ten, or with more digits, is a fault.
@@ -143,7 +147,8 @@ def _parse(symbol: str, body: bytes) -> Quote:
             if str(error.get("code")).lower() == "not found":
                 raise UnknownSymbol(symbol)
             raise FeedUnavailable("the feed reported an error")
-        return _quote(symbol, chart["result"][0]["meta"])
+        result = chart["result"][0]
+        return _quote(symbol, result["meta"], result.get("events"))
     # Not JSON, not this shape, or a number or time zone beyond reason.
     except (
         ArithmeticError,
@@ -157,11 +162,13 @@ def _parse(symbol: str, body: bytes) -> Quote:
         raise FeedUnavailable("unexpected answer") from error
 
 
-def _quote(symbol: str, meta: dict[str, Any]) -> Quote:
+def _quote(symbol: str, meta: dict[str, Any], events: object) -> Quote:
     price = _price(meta.get("regularMarketPrice"))
     currency = meta.get("currency")
+    per_unit = 1
     if currency in _PENCE:
-        currency, price = "GBP", price / 100
+        currency, per_unit = "GBP", 100
+        price = price / per_unit
     if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
         raise FeedUnavailable("unknown currency")
     at = meta.get("regularMarketTime")
@@ -172,7 +179,54 @@ def _quote(symbol: str, meta: dict[str, Any]) -> Quote:
     names = (meta.get("longName"), meta.get("shortName"))
     cleaned = (_clean_name(n) for n in names if isinstance(n, str))
     name = next((n for n in cleaned if n), symbol)
-    return Quote(symbol, name, currency, price, date)
+    return Quote(
+        symbol, name, currency, price, date, _dividends(events, zone, per_unit)
+    )
+
+
+def _dividends(
+    events: object, zone: ZoneInfo, per_unit: int
+) -> tuple[Payment, ...] | None:
+    """The payments listed, oldest first; none where the answer lists none.
+
+    None when what is there cannot be read: the price is still good, and a sum
+    of the entries that can be read would be too low.
+    """
+    if events is None:
+        return ()
+    try:
+        if not isinstance(events, dict):
+            return None
+        found = []
+        for entry in events.get("dividends", {}).values():
+            amount, at = entry["amount"], entry["date"]
+            if isinstance(amount, bool) or not isinstance(amount, int | Decimal):
+                return None
+            amount = Decimal(amount)
+            if not amount.is_finite() or amount < 0 or not _within_reason(amount):
+                return None
+            if isinstance(at, bool) or not isinstance(at, int):
+                return None
+            if amount:
+                date = dt.datetime.fromtimestamp(at, zone).date()
+                found.append(Payment(date, amount / per_unit))
+    # Not this shape, or a time beyond reason.
+    except (
+        ArithmeticError,
+        AttributeError,
+        LookupError,
+        OSError,
+        TypeError,
+        ValueError,
+    ):
+        return None
+    return tuple(sorted(found, key=lambda payment: payment.date))
+
+
+def _within_reason(number: Decimal) -> bool:
+    return (
+        number.adjusted() in _EXPONENTS and len(number.as_tuple().digits) <= _MAX_DIGITS
+    )
 
 
 def _clean_name(name: str) -> str:
@@ -187,6 +241,6 @@ def _price(found: object) -> Decimal:
     price = Decimal(found)
     if not price.is_finite() or price <= 0:
         raise BadQuote("no price")
-    if price.adjusted() not in _EXPONENTS or len(price.as_tuple().digits) > _MAX_DIGITS:
+    if not _within_reason(price):
         raise BadQuote("price beyond reason")
     return price

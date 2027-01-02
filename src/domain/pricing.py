@@ -1,15 +1,16 @@
-"""Which price a holding is valued with, and bringing an older one into line
-with the units held today."""
+"""Which price a holding is valued with, which yearly dividend is expected of
+it, and bringing an older price into line with the units held today."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Literal
 
 from domain.ledger import Txn
+from feed.base import Payment
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,61 @@ def choose_price(
     if feed and feed.date and manual.date and feed.date > manual.date:
         return feed, manual
     return manual, feed
+
+
+@dataclass(frozen=True)
+class FeedDividend:
+    """What the feed last said of the twelve months before it was asked."""
+
+    per_unit: Decimal | None  # their sum; None when there were no payments
+    date: date | None  # of the latest of them
+    count: int
+
+
+def trailing_dividend(payments: Sequence[Payment], today: date) -> FeedDividend:
+    """The payments dated after a year before ``today``, up to ``today``."""
+    try:
+        start = today.replace(year=today.year - 1)
+    except ValueError:  # 29 February
+        start = today.replace(year=today.year - 1, day=28)
+    paid = [payment for payment in payments if start < payment.date <= today]
+    if not paid:
+        return FeedDividend(None, None, 0)
+    with localcontext(prec=60):  # the sum is exact
+        total = sum((payment.amount for payment in paid), Decimal(0))
+    return FeedDividend(total, max(payment.date for payment in paid), len(paid))
+
+
+@dataclass(frozen=True)
+class ChosenDividend:
+    """The yearly dividend per unit in use, and whose figure it is."""
+
+    per_unit: Decimal | None
+    source: Literal["manual", "feed"] | None
+
+
+def choose_dividend(
+    manual: Decimal | None, manual_date: date | None, feed: FeedDividend | None
+) -> ChosenDividend:
+    """Which yearly dividend per unit to expect.
+
+    The owner's figure holds until the feed has a payment dated after the day
+    it was typed; one with no date is older than any payment. Where the feed
+    shows no payments, or has never answered, theirs is used whatever its date.
+    """
+    paid = feed.per_unit if feed else None
+    latest = feed.date if feed else None
+    if (
+        paid is not None
+        and latest is not None
+        and (manual is None or manual_date is None or manual_date < latest)
+    ):
+        return ChosenDividend(paid, "feed")
+    if manual is not None:
+        return ChosenDividend(manual, "manual")
+    if feed is None:
+        return ChosenDividend(None, None)
+    return ChosenDividend(Decimal(0), "feed")
 
 
 def adjust_price_for_splits(

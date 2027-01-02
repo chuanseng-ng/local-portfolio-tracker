@@ -11,7 +11,13 @@ from typing import Literal
 
 from domain.conversion import BASE_CURRENCY, rate_pair
 from domain.ledger import Valuation, compute_position, value
-from domain.pricing import Price, adjust_price_for_splits, choose_price
+from domain.pricing import (
+    ChosenDividend,
+    Price,
+    adjust_price_for_splits,
+    choose_dividend,
+    choose_price,
+)
 from repository import instruments, markets, prices, transactions
 from repository.instruments import Instrument
 
@@ -32,6 +38,7 @@ class Holding:
     traded: bool  # has at least one transaction
     split_adjusted: bool  # the price is from before a split, and divided by it
     converted_from: str | None  # the currency the price in use was quoted in
+    dividend: ChosenDividend  # the yearly one per unit that is expected
 
     @property
     def closed(self) -> bool:
@@ -62,11 +69,16 @@ def load_holding(
         per_unit("feed", *feed) if feed else None,
     )
     source = used.source if used else None
+    dividend = choose_dividend(
+        instrument.annual_dividend_per_unit,
+        instrument.dividend_date,
+        instrument.feed_dividend,
+    )
     valuation = value(
         compute_position(history),
         used.amount if used and source == "manual" else None,
         used.amount if used and source == "feed" else None,
-        instrument.annual_dividend_per_unit,
+        dividend.per_unit,
     )
     price_date = used.date if used else None
     # Only what is still held, and is priced by the feed, can be behind; a
@@ -96,6 +108,7 @@ def load_holding(
         bool(history),
         bool(used and used.split_adjusted),
         converted,
+        dividend,
     )
 
 

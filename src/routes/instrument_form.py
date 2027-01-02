@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from domain.conversion import convert, missing_rate, rate_pair
+from domain.refresh import store_dividend
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol
 from repository import (
     cash_entries,
@@ -306,9 +307,10 @@ def _record_quote(
     quote: Quote,
     today: date,
 ) -> None:
-    """Keep what the owner has just confirmed: the currency, and the price in
-    the market's, if there is a rate to convert it with."""
+    """Keep what the owner has just confirmed: the currency, and the price and
+    dividends in the market's, if there is a rate to convert them with."""
     feed_state.mark_fetched(conn, instrument_id, ticker, quote.currency)
+    store_dividend(conn, instrument_id, ticker, quote, details.market.currency, today)
     price: Decimal | None = quote.price
     if quote.currency != details.market.currency:
         price = convert(

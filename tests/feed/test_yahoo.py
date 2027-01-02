@@ -236,7 +236,7 @@ def test_the_request_names_the_symbol_and_nothing_else() -> None:
     [request] = opener.requests
     assert request.full_url == (
         "https://query1.finance.yahoo.com/v8/finance/chart/%5ESTI%3DX"
-        "?range=5d&interval=1d"
+        "?range=2y&interval=1d&events=div"
     )
     assert request.header_items() == [("User-agent", "Mozilla/5.0")]
     assert opener.timeouts == [10]

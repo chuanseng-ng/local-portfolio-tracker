@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, price, gain, unrealised, price_tag, price_in_use, txn_total %}
+{% from "_macros.html" import money, price, gain, unrealised, price_tag, price_in_use, dividend_in_use, txn_total %}
 {% from "_instrument_fields.html" import instrument_fields, instrument_save with context %}
 {% block title %}{{ instrument.name }} — Portfolio{% endblock %}
 {% block add_url %}{{ url_for("transaction.new", instrument=instrument.id) }}{% endblock %}
@@ -59,6 +59,7 @@
             <div><dt>Expected yearly dividends</dt><dd>{{ money(v.expected_annual_dividends, symbol) }}</dd></div>
             <div><dt>Yield on cost</dt><dd>{{ fmt_share(v.yield_on_cost) }}</dd></div>
           </dl>
+          {{ dividend_in_use(instrument, holding.dividend, symbol) }}
         </section>
 
         <details class="disclosure" {% if errors or check %}open{% endif %}>
