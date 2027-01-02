@@ -3,6 +3,7 @@
 ## Contents
 
 - [Find your way around](#find-your-way-around)
+- [Read a day off the charts](#read-a-day-off-the-charts)
 - [Add a buy](#add-a-buy)
 - [Sell](#sell)
 - [Record a dividend](#record-a-dividend)
@@ -24,6 +25,17 @@ On a phone the bottom bar has Summary, Holdings, Add, Transactions and More, and
 Cash is the first item in More. More also holds History, Yearly, Other assets,
 Import from spreadsheet, Export and Log out. "Hide" masks amounts and the moon
 button switches the theme; both are remembered on that device.
+
+## Read a day off the charts
+
+On History and on the summary's chart, point at the chart or drag across it to
+see the date, value, cost and gain or loss of the day nearest that place. From
+the keyboard, reach the chart with Tab, move with Left, Right, Home and End, and
+press Escape to clear.
+
+A long range is drawn from at most 240 days on History and 120 on the summary,
+so only those days can be read there; the table under History lists every row,
+and a shorter range reads more of them.
 
 ## Add a buy
 

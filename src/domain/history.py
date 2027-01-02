@@ -273,6 +273,9 @@ class Chart:
     first: dt.date
     middle: dt.date  # the date half way along
     last: dt.date
+    # Each day drawn, in the order of the points, with its gain and gain on
+    # cost: what the chart's readout shows.
+    plotted: list[tuple[Day, Decimal, Decimal | None]]
 
 
 Point = tuple[float, float]
@@ -360,6 +363,7 @@ def chart(rows: Sequence[Day]) -> Chart | None:
         first=first,
         middle=first + dt.timedelta(days=length // 2),
         last=last,
+        plotted=[(row, gain(row), gain_ratio(row)) for row in rows],
     )
 
 

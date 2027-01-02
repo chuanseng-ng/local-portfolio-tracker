@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import money, money_short, gain, statement, at_latest_rate %}
-{% from "_chart.html" import value_cost_plot %}
+{% from "_chart.html" import value_cost_plot, chart_readout %}
 {% block title %}History — Portfolio{% endblock %}
 
 {% macro skips() %}
@@ -96,6 +96,8 @@
               <span class="key-item"><svg class="key-swatch" aria-hidden="true" focusable="false"><rect class="chart-loss" width="100%" height="100%" fill="url(#hatch)"/></svg> Loss</span>
             {% endif %}
           </figcaption>
+          {#- Above the drawing, where a finger on it does not cover it. #}
+          {{ chart_readout(chart) }}
           <div class="chart-grid">
             <div class="chart-scale" aria-hidden="true">
               {% for amount in chart.labels %}<span>{{ money_short(amount, "S$") }}</span>{% endfor %}
@@ -197,4 +199,7 @@
       </section>
     </div>
   {% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if chart %}<script src="{{ url_for('static', filename='js/chart_readout.js') }}"></script>{% endif %}
 {% endblock %}
