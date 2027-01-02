@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, sentence, terms, txn_total, empty_sheet %}
+{% from "_macros.html" import money, gain, sentence, terms, txn_total, empty_sheet %}
 {% block title %}Transactions — Portfolio{% endblock %}
 
 {% block content %}
@@ -77,12 +77,18 @@
               {% set day, year = fmt_date(txn.date).rsplit(" ", 1) %}
               <span class="margin"><span class="date-day">{{ day }}</span> <span class="date-year">{{ year }}</span></span>
               <span class="entry">{{ sentence(txn, txn.instrument_name, symbol) }}</span>
-              <span class="row-figure">{{ txn_total(txn, total, symbol) }}</span>
-              <span class="row-detail">
-                <span>{{ terms(txn, symbol) }}</span>
-                {%- if txn.fees %} <span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}
-                {%- if txn.remarks %} <span class="note">{{ txn.remarks }}</span>{% endif -%}
-              </span>
+              {% if txn.closing %}
+                {#- No money changed hands: the figure is what was lost. #}
+                <span class="row-figure">{{ gain(losses[txn.id], none, symbol) }}</span>
+                <span class="row-detail"><span>{{ txn.instrument_name }}</span></span>
+              {% else %}
+                <span class="row-figure">{{ txn_total(txn, total, symbol) }}</span>
+                <span class="row-detail">
+                  <span>{{ terms(txn, symbol) }}</span>
+                  {%- if txn.fees %} <span>Fees {{ money(txn.fees, symbol) }}</span>{% endif %}
+                  {%- if txn.remarks %} <span class="note">{{ txn.remarks }}</span>{% endif -%}
+                </span>
+              {% endif %}
             </a>
           </li>
         {% endfor %}

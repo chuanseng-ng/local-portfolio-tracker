@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Expiry entry — Portfolio{% endblock %}
+{% block add_url %}{{ url_for("transaction.new", instrument=txn.instrument_id) }}{% endblock %}
+
+{% block content %}
+  <a class="back-link" href="{{ url_for('transaction.index') }}">Back to transactions</a>
+  <div class="sheet sheet-form">
+    <div class="part">
+      <h1>Expiry entry</h1>
+      <p class="aside">{{ txn.instrument_name }}</p>
+    </div>
+    <div class="part">
+      <p>This entry was written when {{ txn.instrument_name }} expired on {{ fmt_date(txn.date) }}.
+        It is not changed or deleted by itself: undo the expiry, and it goes.</p>
+      <a class="line-link" href="{{ url_for('instrument.show', instrument_id=txn.instrument_id) }}">Open {{ txn.instrument_name }}</a>
+    </div>
+  </div>
+{% endblock %}

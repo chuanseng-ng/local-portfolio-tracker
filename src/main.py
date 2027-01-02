@@ -23,6 +23,7 @@ from jobs.daily import start_scheduler
 from routes import (
     auth_routes,
     cash_routes,
+    expiry_routes,
     health_routes,
     holdings_routes,
     import_routes,
@@ -146,6 +147,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
         summary_routes,
         holdings_routes,
         instrument_routes,
+        expiry_routes,
         transaction_routes,
         cash_routes,
         other_assets_routes,
