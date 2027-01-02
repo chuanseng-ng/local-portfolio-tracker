@@ -78,7 +78,22 @@ def skips(conn: sqlite3.Connection) -> list[Skip]:
 
 def days(conn: sqlite3.Connection) -> list[Day]:
     """Every row of history, oldest first."""
-    rows = conn.execute("SELECT date, cost, value FROM snapshots ORDER BY date")
+    return _days(conn.execute("SELECT date, cost, value FROM snapshots ORDER BY date"))
+
+
+def recent(conn: sqlite3.Connection) -> list[Day]:
+    """The rows of the thirteen months to the latest one, oldest first. A year
+    is wanted; the month over is because SQLite counts one back from 29 Feb to
+    1 Mar, where the chart's year begins on 28 Feb."""
+    return _days(
+        conn.execute(
+            "SELECT date, cost, value FROM snapshots WHERE date >= "
+            "(SELECT date(MAX(date), '-13 months') FROM snapshots) ORDER BY date"
+        )
+    )
+
+
+def _days(rows: sqlite3.Cursor) -> list[Day]:
     return [
         Day(
             dt.date.fromisoformat(r["date"]),

@@ -6,12 +6,14 @@ from decimal import Decimal
 import pytest
 
 from domain.history import (
+    SMALL_SAMPLE_LIMIT,
     Day,
     Dividend,
     Income,
     chart,
     gain,
     gain_ratio,
+    glance,
     income,
     range_of,
     sample,
@@ -311,6 +313,62 @@ def test_a_gap_takes_its_width() -> None:
 
 def test_one_row_is_not_a_chart() -> None:
     assert chart([day("2026-01-01")]) is None
+
+
+def test_the_glance_is_the_year_to_the_latest_row() -> None:
+    rows = [day("2025-01-01"), day("2026-01-02"), day("2027-01-02", "120")]
+    found = glance(rows, date(2027, 1, 2))
+    assert found
+    assert found.chart == chart(rows[1:])
+    assert found.whole_year
+    assert found.current
+
+
+@pytest.mark.parametrize(
+    ("dates", "first", "whole_year"),
+    [
+        # The year begins on 2 Jan 2026: seven days after it still counts.
+        (["2026-01-09", "2027-01-02"], date(2026, 1, 9), True),
+        (["2026-01-10", "2027-01-02"], date(2026, 1, 10), False),
+        # Rows from before the year do not make what is drawn a year.
+        (["2025-12-20", "2026-12-28", "2027-01-02"], date(2026, 12, 28), False),
+        (["2026-01-01", "2026-12-28", "2027-01-02"], date(2026, 12, 28), False),
+    ],
+)
+def test_a_glance_is_a_whole_year_by_what_it_draws(
+    dates: list[str], first: date, whole_year: bool
+) -> None:
+    found = glance([day(d) for d in dates], date(2027, 1, 2))
+    assert found
+    assert found.chart.first == first
+    assert found.whole_year is whole_year
+
+
+@pytest.mark.parametrize(
+    ("today", "current"),
+    [
+        (date(2027, 1, 1), True),  # a row dated after today
+        (date(2027, 1, 9), True),
+        (date(2027, 1, 10), False),
+    ],
+)
+def test_a_glance_is_current_for_a_week(today: date, current: bool) -> None:
+    found = glance([day("2026-01-02"), day("2027-01-02")], today)
+    assert found
+    assert found.current is current
+
+
+@pytest.mark.parametrize("rows", [[], [day("2027-01-02")]])
+def test_there_is_no_glance_without_two_days(rows: list[Day]) -> None:
+    assert glance(rows, date(2027, 1, 2)) is None
+
+
+def test_a_glance_is_sampled() -> None:
+    start = date(2026, 1, 2)
+    rows = [day(str(start + timedelta(days=n)), str(n)) for n in range(366)]
+    found = glance(rows, date(2027, 1, 2))
+    assert found
+    assert found.chart == chart(sample(rows, SMALL_SAMPLE_LIMIT))
 
 
 @pytest.mark.parametrize(

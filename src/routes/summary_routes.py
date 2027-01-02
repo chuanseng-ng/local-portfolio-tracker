@@ -12,6 +12,7 @@ from flask.typing import ResponseReturnValue
 
 from domain.bars import Bar, layout
 from domain.conversion import BASE_CURRENCY
+from domain.history import glance
 from domain.holdings import OLD_AFTER, load_market, rate_to_base, rates_to_base
 from domain.net_worth import Bucket as NetBucket
 from domain.net_worth import NetWorth, is_stale, net_worth
@@ -194,6 +195,7 @@ def summary() -> ResponseReturnValue:
         "summary.html",
         offer_import=not rows and database_is_empty(conn),
         together=together,
+        glance=glance(snapshots.recent(conn), day_now),
         left_out=len(worth.left_out),
         stale_funds=_stale((f.as_of for f in funds), day_now),
         stale_balances=_stale((b.as_of for b in balances), day_now),

@@ -1,0 +1,16 @@
+{#- The value-and-cost drawing of a domain.history Chart: value solid, cost
+    dashed, shaded between. "label" names it as a picture; without one it is
+    decoration, and what stands beside it must say what it shows. #}
+{% macro value_cost_plot(chart, label=none, ruled=true) -%}
+<svg class="chart-plot" viewBox="0 0 1000 300" preserveAspectRatio="none" {% if label %}role="img"
+                 aria-label="{{ label }}"{% else %}aria-hidden="true" focusable="false"{% endif %}>
+              {% for amount in chart.labels if ruled %}
+                {%- set y = loop.index0 * 300 // (chart.labels|length - 1) %}
+                <line class="chart-rule" x1="0" x2="1000" y1="{{ y }}" y2="{{ y }}"/>
+              {% endfor %}
+              {% for area in chart.gain_areas %}<polygon class="chart-gain" points="{{ area }}"/>{% endfor %}
+              {% for area in chart.loss_areas %}<polygon class="chart-loss" points="{{ area }}" fill="url(#hatch)"/>{% endfor %}
+              <polyline class="chart-cost" points="{{ chart.cost_points }}"/>
+              <polyline class="chart-value" points="{{ chart.value_points }}"/>
+            </svg>
+{%- endmacro %}

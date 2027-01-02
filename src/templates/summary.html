@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import money, gain, change_pct, statement, cost_bar, empty_sheet, bar_key, refresh_button %}
+{% from "_chart.html" import value_cost_plot %}
 {% block title %}Summary — Portfolio{% endblock %}
 {#- Listed holdings with cash and what is outside the market, and what is
     wrong with the figures of the last. #}
@@ -35,6 +36,26 @@
     <p class="warning">1 {{ noun }} has not been updated since {{ fmt_date(stale.since) }}.</p>
   {% elif stale %}
     <p class="warning">{{ stale.count }} {{ noun }}s have not been updated lately. The oldest figure is from {{ fmt_date(stale.since) }}.</p>
+  {% endif %}
+{% endmacro %}
+
+{#- The year's history at a glance, the whole block one link whose name is its
+    caption. It shows no amounts, so there are none for Hide to cover. The
+    dates under the drawing are out of the name, so the caption repeats them
+    for those who do not see them. #}
+{% macro history_glance() %}
+  {% if glance %}
+    {% set first, last = fmt_date(glance.chart.first), fmt_date(glance.chart.last) %}
+    {% if glance.current %}
+      {% set span = "over the last 12 months" if glance.whole_year else "since " ~ first %}
+    {% else %}
+      {% set span = "in the 12 months to " ~ last if glance.whole_year else "from " ~ first ~ " to " ~ last %}
+    {% endif %}
+    <a class="part summary-chart" href="{{ url_for('history.index') }}">
+      {{ value_cost_plot(glance.chart, ruled=false) }}
+      <span class="chart-dates" aria-hidden="true"><span>{{ first }}</span> <span>{{ last }}</span></span>
+      <span class="summary-chart-caption">Value (solid) and cost (dashed) {{ span }}. <span class="visually-hidden">Shown from {{ first }} to {{ last }}.</span> Open history.</span>
+    </a>
   {% endif %}
 {% endmacro %}
 
@@ -79,6 +100,7 @@
       {% if rates %}
         <div class="part">{{ rates_note() }}</div>
       {% endif %}
+      {{ history_glance() }}
     </div>
   {% else %}
   <div class="sheet">
@@ -169,6 +191,7 @@
       </dl>
       {{ rates_note() }}
     </section>
+    {{ history_glance() }}
   </div>
   {% endif %}
 {% endblock %}
