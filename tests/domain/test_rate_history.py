@@ -233,9 +233,9 @@ def test_past_rates_are_fetched_when_nothing_else_is_wanted(
     add(conn, ("Div", IN_2024))
     monkeypatch.setattr(instruments, "markets_in_use", lambda conn: set())
     feed = FakeFeed({}, closes=CLOSES)
-    result = refresh_prices(conn, feed, TODAY, "daily")
+    run(conn, feed)
     assert asked(feed) == [2024]
-    assert result.past_rates == 1
+    assert prices.rates(conn, "USD-SGD") == [(IN_2024, D("1.35"))]
 
 
 def test_a_wipe_clears_what_was_asked_so_it_is_fetched_again(

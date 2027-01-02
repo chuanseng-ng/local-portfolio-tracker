@@ -54,8 +54,6 @@ class RefreshResult:
     rates_failed: tuple[str, ...]  # pairs
     unavailable: bool  # the feed could not be reached at all
     older: int = 0  # answered with less than is already stored
-    # Rates of past days stored; None when none were wanted.
-    past_rates: int | None = None
 
 
 class RefreshRunning(Exception):
@@ -201,8 +199,7 @@ def _run(
     # Those prices are converted with, before the ones only totals use.
     pairs = [rate_pair(c) for c in sorted(converting - {BASE_CURRENCY})]
     pairs += [rate_pair(c) for c in sorted(in_use - converting - {BASE_CURRENCY})]
-    past_wanted = bool(rate_history.wanted(conn, today))
-    if not listed and not pairs and not past_wanted:
+    if not listed and not pairs and not rate_history.wanted(conn, today):
         return RefreshResult(0, (), 0, (), False)
     run_id = feed_state.start_run(conn, kind, clock.utc_now())
     conn.commit()
@@ -277,7 +274,7 @@ def _run(
 
         # Last: nothing waits for the rates of past days, and what the run has
         # no time for is asked for by the next one.
-        past_rates = rate_history.fill(conn, feed, today)
+        rate_history.fill(conn, feed, today)
     finally:
         # Whatever happened, the run is over. What was being written is not kept.
         conn.rollback()
@@ -290,7 +287,6 @@ def _run(
         tuple(rates_failed),
         feed.unreachable,
         older,
-        past_rates if past_wanted or past_rates else None,
     )
 
 
