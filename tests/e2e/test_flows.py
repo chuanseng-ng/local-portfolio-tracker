@@ -25,6 +25,9 @@ def test_login_add_buy_and_undo(page: Page, site: Site) -> None:
     before = site.transaction_count()
     page.goto(f"{site.url}/")
     page.get_by_role("link", name="Add transaction").click()
+    # The page swaps its plain list for the search box once its script has
+    # run; waiting for the box keeps the test from taking hold of the list.
+    expect(page.locator("#instrument-search")).to_be_visible()
     page.get_by_role("combobox", name="Instrument").fill("Orchid")
     page.get_by_role("option", name="Orchid Bank").click()
     page.get_by_role("textbox", name="Units", exact=True).fill("7")
@@ -271,6 +274,8 @@ def test_menus_work_from_the_keyboard(page: Page, site: Site) -> None:
     page.locator(".bottom-nav").get_by_role("button", name="More").press("Enter")
     page.keyboard.press("ArrowDown")
     expect(page.get_by_role("link", name="Cash", exact=True)).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    expect(page.get_by_role("link", name="History", exact=True)).to_be_focused()
     page.keyboard.press("ArrowDown")
     expect(page.get_by_role("link", name="Other assets")).to_be_focused()
     page.keyboard.press("ArrowDown")
