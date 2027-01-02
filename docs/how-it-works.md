@@ -175,4 +175,7 @@ sequenceDiagram
 
 The Yearly page is different: it is worked out from the transactions each time,
 under the same average-cost rule, and its totals over all years are the summary's.
-History's dividend bars are your dividend transactions by their dates.
+History's dividend bars are your dividend transactions by their dates. They run up
+to today, even where the latest history row is older; the chart and table end at
+that row, and the page then gives both ends of the dividend period, which is
+longer than the range picked. Dividends dated after today are not counted.

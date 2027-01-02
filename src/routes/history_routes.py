@@ -9,6 +9,7 @@ from domain import history
 from domain.holdings import rates_to_base
 from importer.service import database_is_empty
 from repository import markets, snapshots, transactions
+from routes.portfolio import today
 from setup.auth import login_required
 from setup.db import get_db
 from setup.money import shown_gain
@@ -67,6 +68,7 @@ def index() -> ResponseReturnValue:
         found.start,
         first.date,
         last.date,
+        today(),
     )
     symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
     return render_template(
