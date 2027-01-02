@@ -31,6 +31,9 @@ def bucket_for_market(
     market_code: str,
     valuations: Sequence[Valuation],
     rate_to_base: Decimal,
+    *,
+    realised: Decimal | None = None,
+    dividends: Decimal | None = None,
 ) -> Bucket:
     """Add up one market.
 
@@ -39,9 +42,10 @@ def bucket_for_market(
     value - cost == unrealised and yield (expected / cost) compares like with
     like. Its realised gain and dividends collected are history and stay in.
 
-    Provisional: one latest rate converts every figure, including cost,
-    realised gains and dividends. The importer plan checks this against the
-    sheet; it is the only place that converts.
+    ``rate_to_base`` is the latest rate, for what is true now. ``realised`` and
+    ``dividends`` are already in the base currency, each entry at the rate of
+    its day (``domain.earned``); left out, as for a page in the market's own
+    currency, they are added up here like the rest.
     """
     priced = [v for v in valuations if v.market_value is not None]
     unpriced = [v for v in valuations if v.market_value is None and v.position.units]
@@ -55,8 +59,12 @@ def bucket_for_market(
         cost=to_base(v.position.cost for v in priced),
         value=to_base(v.market_value for v in priced if v.market_value is not None),
         unrealised=to_base(v.unrealised for v in priced if v.unrealised is not None),
-        realised=to_base(v.position.realised for v in valuations),
-        dividends=to_base(v.position.dividends for v in valuations),
+        realised=to_base(v.position.realised for v in valuations)
+        if realised is None
+        else realised,
+        dividends=to_base(v.position.dividends for v in valuations)
+        if dividends is None
+        else dividends,
         expected_annual_dividends=to_base(v.expected_annual_dividends for v in priced),
         unpriced_count=len(unpriced),
     )

@@ -25,6 +25,8 @@ _FIRST_YEAR = 2022
 _LAST_MONTH = 59
 _FX_RATE = Decimal("1.30")
 _CENT = Decimal("0.01")
+# The exchange rates the demo's holdings need.
+_PAIRS = ("USD-SGD", "GBP-SGD")
 _STALE_DAYS = 10
 
 
@@ -264,6 +266,11 @@ def demo_quotes(today: date) -> dict[str, Quote]:
     return quotes
 
 
+def demo_closes(today: date) -> dict[str, dict[date, Decimal]]:
+    """The past rates the stand-in feed answers with: those the seed stores."""
+    return {fx_symbol(pair): extras.past_rates(pair, today) for pair in _PAIRS}
+
+
 def seed(conn: sqlite3.Connection, today: date | None = None) -> None:
     """Fill an empty database and commit; do nothing if anything of an owner's
     is there: an instrument, a transaction, cash, another holding, a balance or
@@ -287,6 +294,8 @@ def seed(conn: sqlite3.Connection, today: date | None = None) -> None:
             return
         for holding in _HOLDINGS:
             _add(conn, holding, today, rng)
-        for pair in ("USD-SGD", "GBP-SGD"):
+        for pair in _PAIRS:
             prices.set_rate(conn, pair, today, _FX_RATE)
+            for day, rate in extras.past_rates(pair, today).items():
+                prices.set_rate(conn, pair, day, rate)
         extras.add(conn, today)

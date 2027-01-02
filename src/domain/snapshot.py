@@ -5,6 +5,9 @@ from __future__ import annotations
 import datetime as dt
 import sqlite3
 
+from domain.conversion import rate_book
+from domain.earned import in_base
+
 # The summary reads holdings with these, so the two cannot disagree about one.
 from domain.holdings import load_market, rate_to_base, rates_to_base
 from domain.net_worth import Bucket, net_worth
@@ -34,7 +37,9 @@ def write_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
     """
     buckets = []
     missing: list[str] = []
-    for market in markets.list_markets(conn):
+    listed = markets.list_markets(conn)
+    book = rate_book(conn, [market.currency for market in listed])
+    for market in listed:
         holdings = load_market(conn, market.code, day)
         if not holdings:
             continue
@@ -43,8 +48,17 @@ def write_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
             missing.append(market.currency)
             continue
         valuations = [holding.valuation for holding in holdings]
+        earned = [event for holding in holdings for event in holding.events]
+        realised, dividends, _ = in_base(earned, market.currency, book)
         buckets.append(
-            bucket_for_market(market.code, market.code, valuations, found[0])
+            bucket_for_market(
+                market.code,
+                market.code,
+                valuations,
+                found[0],
+                realised=realised,
+                dividends=dividends,
+            )
         )
     funds = other_assets.funds(conn)
     held = {fund.currency for fund in funds}

@@ -4,6 +4,18 @@
   <span class="amount"><span class="amount-value">{{ sign }}{{ fmt_money(amount, symbol) }}</span></span>
 {%- endmacro %}
 
+{#- Said where a sale or a dividend has no rate of its day. "rates" are those
+    that stood in; "looks" is whether a refresh would ask for the missing ones,
+    none with the feed off. #}
+{% macro at_latest_rate(count, rates, looks) -%}
+  {{ "1 entry has" if count == 1 else count ~ " entries have" }} no exchange rate on file for {{ "its day, so it is" if count == 1 else "their day, so they are" }} converted at the latest rate:
+  {% for rate in rates %}{{ rate.symbol }} 1 = S$ {{ fmt_price(rate.rate) }}
+  (rate as of {{ fmt_date(rate.day) }}){{ ", " if not loop.last }}{% endfor %}.
+  {%- if looks %} Refreshing prices looks for the missing rates.
+  {%- elif looks is not none %} The price feed had no rate for {{ "that day" if count == 1 else "those days" }}, and the app looks again after a week.
+  {%- endif %}
+{%- endmacro %}
+
 {#- A round figure written short, for a chart's axis; masked like any other. -#}
 {% macro money_short(amount, symbol) -%}
   <span class="amount"><span class="amount-value">{{ fmt_axis(amount, symbol) }}</span></span>

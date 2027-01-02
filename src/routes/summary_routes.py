@@ -11,7 +11,8 @@ from flask import Blueprint, render_template, url_for
 from flask.typing import ResponseReturnValue
 
 from domain.bars import Bar, layout
-from domain.conversion import BASE_CURRENCY
+from domain.conversion import BASE_CURRENCY, rate_book
+from domain.earned import in_base
 from domain.history import glance
 from domain.holdings import OLD_AFTER, load_market, rate_to_base, rates_to_base
 from domain.net_worth import Bucket as NetBucket
@@ -114,7 +115,10 @@ def summary() -> ResponseReturnValue:
     unpriced = 0
     stale_dates: list[date] = []  # of prices whose latest fetch failed
     old_dates: list[date] = []  # of the others that are some days old
-    for market in markets.list_markets(conn):
+    listed = markets.list_markets(conn)
+    book = rate_book(conn, [market.currency for market in listed])
+    at_latest = 0  # dividends and sales with no rate of their day
+    for market in listed:
         holdings = load_market(conn, market.code, day_now)
         if not holdings:
             continue
@@ -131,7 +135,17 @@ def summary() -> ResponseReturnValue:
         if found is not None:
             rate, day = found
             valuations = [h.valuation for h in holdings]
-            bucket = bucket_for_market(label, market.code, valuations, rate)
+            earned = [event for h in holdings for event in h.events]
+            realised, dividends, fell_back = in_base(earned, market.currency, book)
+            at_latest += fell_back
+            bucket = bucket_for_market(
+                label,
+                market.code,
+                valuations,
+                rate,
+                realised=realised,
+                dividends=dividends,
+            )
             if day is not None:
                 old = day_now - day > OLD_AFTER
                 rates[market.currency] = Rate(market.symbol, rate, day, old)
@@ -205,6 +219,7 @@ def summary() -> ResponseReturnValue:
         total=total,
         shares=shares,
         rates=list(rates.values()),
+        at_latest=at_latest,
         unrealised_pct=_ratio(total.unrealised, total.cost),
         yield_on_cost=_ratio(total.expected_annual_dividends, total.cost),
         unpriced=unpriced,

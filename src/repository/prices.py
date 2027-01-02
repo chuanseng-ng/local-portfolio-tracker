@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import sqlite3
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
@@ -76,6 +77,67 @@ def latest_rate(conn: sqlite3.Connection, pair: str) -> tuple[Decimal, dt.date] 
     if row is None:
         return None
     return Decimal(row["rate"]), dt.date.fromisoformat(row["date"])
+
+
+def rates(conn: sqlite3.Connection, pair: str) -> list[tuple[dt.date, Decimal]]:
+    """Every rate on file for ``pair``, oldest first."""
+    rows = conn.execute(
+        "SELECT date, rate FROM fx_rates WHERE pair = ? ORDER BY date", (pair,)
+    )
+    return [(dt.date.fromisoformat(r["date"]), Decimal(r["rate"])) for r in rows]
+
+
+def add_rate_if_missing(
+    conn: sqlite3.Connection, pair: str, date: dt.date, rate: Decimal
+) -> bool:
+    """Store a rate for a day that has none; one already there is never changed."""
+    cursor = conn.execute(
+        "INSERT INTO fx_rates (pair, date, rate) VALUES (?, ?, ?) "
+        "ON CONFLICT (pair, date) DO NOTHING",
+        (pair, date.isoformat(), str(rate)),
+    )
+    return cursor.rowcount == 1
+
+
+@dataclass(frozen=True)
+class YearAsked:
+    """What came of asking for the past rates of a pair and year."""
+
+    asked_on: dt.date | None  # when last answered
+    failed: int  # 0, or the turn of the unanswered request that came last
+
+
+def years_asked(conn: sqlite3.Connection) -> dict[tuple[str, int], YearAsked]:
+    rows = conn.execute("SELECT pair, year, asked_on, failed FROM fx_history_asked")
+    return {
+        (r["pair"], r["year"]): YearAsked(
+            dt.date.fromisoformat(r["asked_on"]) if r["asked_on"] else None,
+            r["failed"] or 0,
+        )
+        for r in rows
+    }
+
+
+def set_year_asked(
+    conn: sqlite3.Connection, pair: str, year: int, date: dt.date
+) -> None:
+    """Record that the feed answered."""
+    conn.execute(
+        "INSERT INTO fx_history_asked (pair, year, asked_on) VALUES (?, ?, ?) "
+        "ON CONFLICT (pair, year) DO UPDATE SET asked_on = excluded.asked_on, "
+        "failed = NULL",
+        (pair, year, date.isoformat()),
+    )
+
+
+def set_year_failed(conn: sqlite3.Connection, pair: str, year: int) -> None:
+    """Record that a request went unanswered; an earlier answer is kept."""
+    conn.execute(
+        "INSERT INTO fx_history_asked (pair, year, failed) VALUES (?, ?, "
+        "(SELECT COALESCE(MAX(failed), 0) + 1 FROM fx_history_asked)) "
+        "ON CONFLICT (pair, year) DO UPDATE SET failed = excluded.failed",
+        (pair, year),
+    )
 
 
 def set_rate(conn: sqlite3.Connection, pair: str, date: dt.date, rate: Decimal) -> None:

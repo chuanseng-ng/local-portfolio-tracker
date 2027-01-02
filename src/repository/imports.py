@@ -33,6 +33,7 @@ _DATA_TABLES = (
     "prices",
     "instruments",
     "fx_rates",
+    "fx_history_asked",  # with the rates gone, they are to be asked for again
     "manual_holdings",
     "retirement_balances",
     "snapshots",

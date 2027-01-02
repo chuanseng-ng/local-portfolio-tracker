@@ -1,15 +1,43 @@
 """Dividends and realised gains by year. All figures invented and worked by hand."""
 
-from datetime import date
+from collections.abc import Mapping, Sequence
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
 from domain import yearly
+from domain.conversion import RateBook
 from domain.ledger import Txn
 
 D = Decimal
 MARKETS = ("SGD", "USD", "TWD")
 RATES = {"SGD": D(1), "USD": D("1.30")}
+# A rate for every week, so that each day has its own.
+WEEKS = [date(2023, 1, 2) + timedelta(weeks=n) for n in range(300)]
+
+
+def report(
+    instruments: Sequence[tuple[str, Sequence[Txn]]],
+    rates: Mapping[str, Decimal],
+    markets: Sequence[str],
+) -> yearly.Report:
+    """Each market's code is its currency here, at one rate throughout."""
+    book = RateBook({m: [(day, rate) for day in WEEKS] for m, rate in rates.items()})
+    return yearly.report(instruments, {m: m for m in markets}, book, markets)
+
+
+def test_each_sale_and_dividend_is_converted_at_its_own_day() -> None:
+    book = RateBook(
+        {"USD": [(date(2025, 4, 1), D("1.40")), (date(2025, 5, 1), D("1.35"))]}
+    )
+    history = [*COBALT, txn("Div", "2025-08-01", "0", "0")]
+    found = yearly.report([("USD", history)], {"USD": "USD"}, book, MARKETS)
+    (year,) = found.years
+    # 15 × 1.40 and 50 × 1.35; the last, of nothing, has no rate of its day.
+    assert (year.dividends, year.realised) == (D("21.00"), D("67.50"))
+    assert (found.dividends, found.realised) == (D("21.00"), D("67.50"))
+    assert (year.at_latest, found.at_latest, found.fallback) == (1, 1, ["USD"])
+    assert year.lines[0].dividends == yearly.Figure(D(15), D("21.00"), 1)
 
 
 def txn(
@@ -53,7 +81,7 @@ MIXED = [("SGD", ORCHID), ("USD", COBALT), ("USD", EXPIRED)]
 
 
 def test_each_year_has_its_sales_and_dividends_newest_first() -> None:
-    found = yearly.report(MIXED, RATES, MARKETS)
+    found = report(MIXED, RATES, MARKETS)
     assert [(y.year, y.dividends, y.realised) for y in found.years] == [
         (2026, D("0.00"), D("-139.50")),  # -61.50 and US$ -60 at 1.30
         (2025, D("19.50"), D("138.00")),  # 73 and US$ 50 at 1.30
@@ -64,7 +92,7 @@ def test_each_year_has_its_sales_and_dividends_newest_first() -> None:
 
 
 def test_a_market_has_its_own_amount_beside_the_base_one() -> None:
-    year = yearly.report(MIXED, RATES, MARKETS).years[1]
+    year = report(MIXED, RATES, MARKETS).years[1]
     assert year.year == 2025
     assert year.lines == [
         yearly.Line("SGD", None, yearly.Figure(D(73), D("73.00"))),
@@ -78,8 +106,8 @@ def test_a_market_has_its_own_amount_beside_the_base_one() -> None:
 
 def test_buys_and_splits_alone_make_no_year() -> None:
     quiet = [txn("Buy", "2020-01-02", "1", "1"), txn("Split", "2021-01-02", ratio="3")]
-    assert yearly.report([("SGD", quiet)], RATES, MARKETS).years == []
-    assert yearly.report([], RATES, MARKETS).years == []
+    assert report([("SGD", quiet)], RATES, MARKETS).years == []
+    assert report([], RATES, MARKETS).years == []
 
 
 def test_a_split_makes_no_gain() -> None:
@@ -88,7 +116,7 @@ def test_a_split_makes_no_gain() -> None:
         txn("Split", "2025-01-02", ratio="4"),
         txn("Sell", "2025-02-02", "40", "2.5"),
     ]
-    (year,) = yearly.report([("SGD", split)], RATES, MARKETS).years
+    (year,) = report([("SGD", split)], RATES, MARKETS).years
     assert year.realised == D("0.00")
     assert year.realised_bar == "0.00%"
 
@@ -99,7 +127,7 @@ def test_a_market_without_a_rate_is_left_out_and_named() -> None:
         txn("Div", "2025-08-01", "10", "3"),
         txn("Sell", "2027-01-02", "10", "90"),
     ]
-    found = yearly.report([("TWD", lantern), ("SGD", ORCHID)], RATES, MARKETS)
+    found = report([("TWD", lantern), ("SGD", ORCHID)], RATES, MARKETS)
     assert found.left_out == ["TWD"]
     by_year = {y.year: y for y in found.years}
     # Nothing but TWD: there is no total to give.
@@ -120,7 +148,7 @@ def test_each_figure_is_rounded_on_its_own() -> None:
         txn("Div", "2025-05-01", "120", "0.0367"),
         txn("Div", "2026-05-01", "120", "0.0367"),
     ]
-    found = yearly.report([("SGD", twice)], RATES, MARKETS)
+    found = report([("SGD", twice)], RATES, MARKETS)
     assert [y.dividends for y in found.years] == [D("4.40"), D("4.40")]
     for year in found.years:
         assert year.lines[0].dividends
@@ -131,7 +159,7 @@ def test_each_figure_is_rounded_on_its_own() -> None:
 def test_a_year_is_rounded_from_its_exact_sum_not_from_its_cells() -> None:
     drip = [txn("Div", "2025-05-01", "1", "0.004")]
     one_to_one = {"SGD": D(1), "USD": D(1)}
-    found = yearly.report([("SGD", drip), ("USD", drip)], one_to_one, MARKETS)
+    found = report([("SGD", drip), ("USD", drip)], one_to_one, MARKETS)
     (year,) = found.years
     assert [line.dividends.base for line in year.lines if line.dividends] == [
         D("0.00"),
@@ -146,7 +174,7 @@ def test_a_loss_is_below_nothing_in_its_cell_its_year_and_in_all() -> None:
         txn("Sell", "2025-02-01", "10", "4.123"),  # a loss of 58.77
         txn("Sell", "2026-02-01", "10", "11"),  # a gain of 10
     ]
-    found = yearly.report([("SGD", sunk)], RATES, MARKETS)
+    found = report([("SGD", sunk)], RATES, MARKETS)
     gain, loss = found.years
     assert loss.lines[0].realised == yearly.Figure(D("-58.770"), D("-58.77"))
     assert (gain.realised, loss.realised) == (D("10.00"), D("-58.77"))
@@ -160,7 +188,7 @@ def test_what_is_left_out_is_named_for_each_kind() -> None:
         txn("Buy", "2025-01-02", "1", "10"),
         txn("Sell", "2025-08-01", "1", "12"),
     ]
-    found = yearly.report(
+    found = report(
         [("SGD", ORCHID), ("USD", cobalt), ("TWD", lantern)], {"SGD": D(1)}, MARKETS
     )
     year = found.years[1]
@@ -169,13 +197,13 @@ def test_what_is_left_out_is_named_for_each_kind() -> None:
     # SGD dividends of 2024 are still counted.
     assert found.dividends == D("50.00")
 
-    alone = yearly.report([("USD", cobalt)], {}, MARKETS)
+    alone = report([("USD", cobalt)], {}, MARKETS)
     # Nothing of the kind has a rate: no total, rather than S$ 0.00.
     assert (alone.dividends, alone.realised) == (None, D("0.00"))
 
 
 def test_every_bar_is_on_one_scale_across_years() -> None:
-    found = yearly.report(MIXED, RATES, MARKETS)
+    found = report(MIXED, RATES, MARKETS)
     # The largest figure is the S$ 139.50 loss of 2026.
     assert [(y.dividends_bar, y.realised_bar) for y in found.years] == [
         ("0.00%", "100.00%"),
@@ -189,5 +217,5 @@ def test_a_tiny_figure_still_shows() -> None:
         txn("Div", "2024-05-01", "1", "1000000"),
         txn("Div", "2025-05-01", "1", "1"),
     ]
-    found = yearly.report([("SGD", pairs)], RATES, MARKETS)
+    found = report([("SGD", pairs)], RATES, MARKETS)
     assert found.years[0].dividends_bar == "0.50%"

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 
+from domain.conversion import RateBook
 from domain.history import (
     SMALL_SAMPLE_LIMIT,
     Day,
@@ -43,9 +44,14 @@ def counted(
     rates: dict[str, Decimal] | None = None,
     today: str | None = None,
 ) -> Income:
+    # Each currency at one rate, on file for every week.
+    weeks = [date(2020, 1, 6) + timedelta(weeks=n) for n in range(400)]
+    book = RateBook(
+        {c: [(week, rate) for week in weeks] for c, rate in (rates or {}).items()}
+    )
     return income(
         payments,
-        {"SGD": D(1)} if rates is None else rates,
+        book,
         key,
         None if start is None else date.fromisoformat(start),
         date.fromisoformat(first),
@@ -302,6 +308,27 @@ def test_foreign_dividends_are_converted_and_the_periods_add_up() -> None:
     assert found.total == D("0.02")
     assert sum(p.amount for p in found.periods) == found.total
     assert found.foreign
+
+
+def test_each_dividend_is_converted_at_its_own_day() -> None:
+    book = RateBook(
+        {"USD": [(date(2026, 3, 2), D("1.40")), (date(2026, 5, 4), D("1.30"))]}
+    )
+    found = income(
+        [
+            paid("2026-03-02", "10", "USD"),
+            paid("2026-04-01", "10", "USD"),  # no rate in the week before
+            paid("2026-05-05", "10", "USD"),
+        ],
+        book,
+        "1y",
+        date(2026, 1, 2),
+        date(2026, 1, 2),
+        date(2027, 1, 2),
+        date(2027, 1, 2),
+    )
+    assert [p.amount for p in found.periods] == [D(13), D(13), D(14)]
+    assert (found.total, found.at_latest, found.fallback) == (D(40), 1, ["USD"])
 
 
 def test_a_currency_with_no_rate_is_left_out_and_named() -> None:

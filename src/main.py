@@ -22,7 +22,7 @@ from werkzeug.exceptions import (
     RequestEntityTooLarge,
 )
 
-from demo.seed import demo_quotes, seed
+from demo.seed import demo_closes, demo_quotes, seed
 from domain.snapshot_scope import classify
 from feed.base import Feed
 from feed.fake import FakeFeed
@@ -112,7 +112,8 @@ def _feed(config: Config) -> Feed | None:
         return None
     if config.demo:
         # Demo data never goes to the network.
-        return FakeFeed(demo_quotes(clock.today(config)))
+        day = clock.today(config)
+        return FakeFeed(demo_quotes(day), closes=demo_closes(day))
     return YahooFeed(today=lambda: clock.today(config))
 
 

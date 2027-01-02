@@ -123,6 +123,12 @@ ticker is checked when you add it; imported tickers are checked on the first
 refresh. Changing or removing a ticker removes the prices the feed gave for the
 old one.
 
+A refresh also fetches the exchange rates of past days that a foreign dividend
+or sale needs. Where an entry has no rate of its day or the week before, Yearly
+and History convert it at the latest rate and say how many there are, and Yearly
+marks the year "latest rate used".
+See [foreign amounts](how-it-works.md#foreign-amounts).
+
 ## Set the expected yearly dividend
 
 For an instrument with a ticker, each refresh takes the dividends per unit the

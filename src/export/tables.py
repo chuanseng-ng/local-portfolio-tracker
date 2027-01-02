@@ -272,4 +272,5 @@ EXCLUDED_TABLES = (
     "feed_runs",
     "import_sheet_figures",
     "settings",
+    "fx_history_asked",
 )

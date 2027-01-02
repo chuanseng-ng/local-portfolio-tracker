@@ -28,6 +28,7 @@ TABLES = {
     "snapshot_skips",
     "import_runs",
     "import_sheet_figures",
+    "fx_history_asked",
 }
 
 
@@ -196,6 +197,7 @@ def test_migration_that_breaks_a_foreign_key_is_rolled_back(
         "0012_unlisted.sql",
         "0013_dotted_tickers.sql",
         "0014_snapshot_scope.sql",
+        "0015_rate_history.sql",
     ]
     assert migrated.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
