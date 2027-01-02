@@ -7,7 +7,7 @@ import pytest
 
 from domain.conversion import RateBook
 from domain.history import (
-    SMALL_SAMPLE_LIMIT,
+    SAMPLE_LIMIT,
     Day,
     Dividend,
     Income,
@@ -117,6 +117,13 @@ def test_a_short_series_is_not_sampled() -> None:
     assert sample(rows) == rows
 
 
+def test_up_to_800_rows_are_all_kept() -> None:
+    first = date(2021, 1, 1)
+    rows = [Day(first + timedelta(days=n), D(900), D(n % 7)) for n in range(801)]
+    assert sample(rows[:800]) == rows[:800]
+    assert len(sample(rows)) <= SAMPLE_LIMIT == 800 < len(rows)
+
+
 def long_series(value: str = "1000", cost: str = "900") -> list[Day]:
     first = date(2021, 1, 1)
     return [Day(first + timedelta(days=n), D(cost), D(value)) for n in range(2000)]
@@ -128,7 +135,7 @@ def test_a_long_series_keeps_its_ends_and_its_dip() -> None:
     rows[700] = Day(rows[700].date, D(100), D(5))
     rows[1300] = Day(rows[1300].date, D(100), D(9999))
     found = sample(rows)
-    assert len(found) <= 240
+    assert len(found) <= SAMPLE_LIMIT
     assert found[0] == rows[0]
     assert found[-1] == rows[-1]
     assert rows[700] in found
@@ -140,7 +147,7 @@ def test_a_long_series_keeps_a_cost_spike_and_the_loss_it_makes() -> None:
     rows = long_series()
     rows[700] = Day(rows[700].date, D(5000), D(1000))
     found = sample(rows)
-    assert len(found) <= 240
+    assert len(found) <= SAMPLE_LIMIT
     assert rows[700] in found
     drawn = chart(found)
     assert drawn is not None
@@ -459,12 +466,12 @@ def test_there_is_no_glance_without_two_days(rows: list[Day]) -> None:
     assert glance(rows, date(2027, 1, 2)) is None
 
 
-def test_a_glance_is_sampled() -> None:
+def test_a_glance_draws_every_day_of_its_year() -> None:
     start = date(2026, 1, 2)
     rows = [day(str(start + timedelta(days=n)), str(n)) for n in range(366)]
     found = glance(rows, date(2027, 1, 2))
     assert found
-    assert found.chart == chart(sample(rows, SMALL_SAMPLE_LIMIT))
+    assert found.chart == chart(rows)
 
 
 @pytest.mark.parametrize(

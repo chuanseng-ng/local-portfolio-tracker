@@ -1702,6 +1702,124 @@ a.ledger-row:hover .entry,
     text-decoration: underline;
 }
 
+/* One day of a chart, in a place of its own (js/chart_readout.js). The words
+   at rest, the day and the room for the longest day are laid over one another,
+   so that the place is as big as the biggest of them whichever is shown. */
+.chart-readout {
+    display: grid;
+    margin-bottom: 0.75rem;
+    color: var(--ink);
+    font-size: var(--text-small);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+}
+
+.chart-readout > p,
+.chart-readout-day,
+.chart-readout-room {
+    grid-area: 1 / 1;
+}
+
+.chart-readout-hint {
+    color: var(--ink-soft);
+}
+
+.chart-readout-day,
+.chart-readout-room,
+.chart-readout.reading .chart-readout-hint {
+    visibility: hidden;
+}
+
+.chart-readout.reading .chart-readout-day {
+    visibility: visible;
+}
+
+/* On a phone a line for each figure; on a wider screen they stand in a row. */
+.chart-readout-day p,
+.chart-readout-room p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 0.5rem;
+}
+
+.chart-readout-day .readout-date,
+.chart-readout-room .readout-date {
+    justify-content: flex-start;
+    font-weight: 600;
+}
+
+.readout-date .tag {
+    margin: 0;
+}
+
+.readout-label {
+    color: var(--ink-soft);
+}
+
+@media (min-width: 768px) {
+    .chart-readout-day,
+    .chart-readout-room {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+        column-gap: 1rem;
+    }
+
+    .chart-readout-day p,
+    .chart-readout-room p {
+        display: block;
+    }
+
+    .chart-readout-day .readout-label,
+    .chart-readout-room .readout-label {
+        display: block;
+    }
+}
+
+/* The summary's stands over its link, as one part with it. */
+.sheet > .chart-readout {
+    margin: 0;
+    padding: var(--pad) var(--pad) 0;
+}
+
+.sheet > .chart-readout:not([hidden]) + .summary-chart {
+    border-top: 0;
+    padding-top: 0.75rem;
+}
+
+/* Across the drawing reads it; up and down still scrolls the page. */
+.chart-readable {
+    touch-action: pan-y;
+    cursor: crosshair;
+    user-select: none;
+}
+
+.chart-cursor-line {
+    stroke: var(--ink-soft);
+    stroke-width: 1px;
+}
+
+.chart-cursor path {
+    fill: none;
+    stroke-linecap: round;
+}
+
+/* Solid on the value, hollow on the cost, as one line is solid and one broken. */
+.chart-cursor-value {
+    stroke: var(--ink);
+    stroke-width: 10px;
+}
+
+.chart-cursor-cost {
+    stroke: var(--ink-soft);
+    stroke-width: 10px;
+}
+
+.chart-cursor-hole {
+    stroke: var(--sheet);
+    stroke-width: 5px;
+}
+
 .dividends-total {
     margin-bottom: 0.5rem;
 }

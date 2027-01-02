@@ -72,7 +72,9 @@ write its own entry here.
 
 History draws value against cost over one month, six months, a year or all of it,
 with dividends by week, month or year. The line is built from one row a day,
-written by the daily job or imported from the spreadsheet. Yearly shows dividends and realised gain for each year, by market.
+written by the daily job or imported from the spreadsheet. Point at the chart,
+drag across it or use the arrow keys to read a day's value, cost and gain; the
+summary's chart does the same. Yearly shows dividends and realised gain for each year, by market.
 
 ![History page: a line chart of value above cost over twelve months](docs/images/history.png)
 

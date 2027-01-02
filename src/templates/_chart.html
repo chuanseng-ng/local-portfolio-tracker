@@ -1,6 +1,27 @@
 {#- The value-and-cost drawing of a domain.history Chart: value solid, cost
     dashed, shaded between. "label" names it as a picture; without one it is
     decoration, and what stands beside it must say what it shows. #}
+{% from "_macros.html" import money, gain %}
+
+{#- The fixed place where js/chart_readout.js shows one day of the chart beside
+    or before it, and every day it may show, written here as the page writes
+    money so that the script only copies. Hidden until the script runs. #}
+{% macro chart_readout(chart) -%}
+<div class="chart-readout" data-chart-readout hidden>
+  <p class="chart-readout-hint" id="chart-readout-hint">Point at the chart, drag across it, or use the arrow keys on it to read a day.</p>
+  <div class="chart-readout-day"></div>
+  <div class="visually-hidden chart-readout-live" aria-live="polite"></div>
+  <ol class="chart-days" hidden>
+    {%- for row, made, ratio in chart.plotted %}
+    <li><p class="readout-date">{{ fmt_date(row.date) }}{% if not row.whole %} <span class="readout-tag tag">holdings only</span>{% endif %}</p>
+      <p><span class="readout-label">Value</span> <span class="readout-value">{{ money(row.value, "S$") }}</span></p>
+      <p><span class="readout-label">Cost</span> <span class="readout-cost">{{ money(row.cost, "S$") }}</span></p>
+      <p><span class="readout-label">Gain</span> <span class="readout-gain">{{ gain(made, ratio, "S$", stacked=true) }}</span></p></li>
+    {%- endfor %}
+  </ol>
+</div>
+{%- endmacro %}
+
 {% macro value_cost_plot(chart, label=none, ruled=true) -%}
 <svg class="chart-plot" viewBox="0 0 1000 300" preserveAspectRatio="none" {% if label %}role="img"
                  aria-label="{{ label }}"{% else %}aria-hidden="true" focusable="false"{% endif %}>
