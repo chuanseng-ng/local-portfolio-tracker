@@ -82,7 +82,7 @@ def test_connect_waits_for_another_process_starting_up(tmp_path: Path) -> None:
 
 
 def test_migrate_creates_all_tables(conn: sqlite3.Connection) -> None:
-    assert db.migrate(conn) == 12
+    assert db.migrate(conn) == len(list(db.MIGRATIONS_DIR.glob("*.sql")))
     assert table_names(conn) == TABLES | {"schema_migrations"}
 
 
@@ -120,7 +120,7 @@ def test_a_concurrent_start_does_not_apply_a_migration_twice(
 
     conn.set_trace_callback(overtake)
     assert db.migrate(conn) == 0
-    assert ran == [12]
+    assert ran == [len(list(db.MIGRATIONS_DIR.glob("*.sql")))]
     other.close()
 
 
@@ -194,6 +194,7 @@ def test_migration_that_breaks_a_foreign_key_is_rolled_back(
         "0010_expiry.sql",
         "0011_dividend_feed.sql",
         "0012_unlisted.sql",
+        "0013_dotted_tickers.sql",
         "0014_snapshot_scope.sql",
     ]
     assert migrated.execute("PRAGMA foreign_keys").fetchone()[0] == 1

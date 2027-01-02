@@ -232,7 +232,14 @@ def ticker_of(book: ParsedWorkbook) -> str | None:
 
 @pytest.mark.parametrize(
     ("typed", "read"),
-    [("ABCD:L", "ABCD.L"), ("XY12:SI", "XY12.SI"), (" abcd:l ", "ABCD.L")],
+    [
+        ("ABCD:L", "ABCD.L"),
+        ("XY12:SI", "XY12.SI"),
+        (" abcd:l ", "ABCD.L"),
+        ("XY12:TWO", "XY12.TWO"),
+        ("0005:HK", "0005.HK"),
+        ("ABCD:AX", "ABCD.AX"),
+    ],
 )
 def test_a_colon_before_the_suffix_becomes_a_dot(typed: str, read: str) -> None:
     book = with_ticker(typed)
@@ -251,7 +258,23 @@ def test_a_colon_before_the_suffix_becomes_a_dot(typed: str, read: str) -> None:
 
 @pytest.mark.parametrize(
     "typed",
-    ["LON:ABCD", "LON:ABC", "SGX:D05", "NYSE:IBM", "ABCD:LSEX", "A:B:L", "ABCD.L"],
+    [
+        "LON:ABCD",
+        "LON:ABC",
+        "SGX:D05",
+        "NYSE:IBM",
+        "ABCD:LSEX",
+        "A:B:L",
+        "ABCD.L",
+        "NYSEARCA:VOO",
+        "ARCA:SPY",
+        "TSX:RY",
+        "BIT:ENI",
+        "KLSE:MAY",
+        "OTC:F",
+        "BTC:USD",
+        "ETH:SGD",
+    ],
 )
 def test_other_tickers_are_left_as_they_are(typed: str) -> None:
     book = with_ticker(typed)
