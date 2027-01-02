@@ -33,9 +33,10 @@ see the date, value, cost and gain or loss of the day nearest that place. From
 the keyboard, reach the chart with Tab, move with Left, Right, Home and End, and
 press Escape to clear.
 
-A long range is drawn from at most 240 days on History and 120 on the summary,
-so only those days can be read there; the table under History lists every row,
-and a shorter range reads more of them.
+Every day that has a row can be read, on the summary and in any range of History
+that holds up to 800 rows, which is more than two years. A longer range is drawn
+from at most 800 of them; a line under the chart then says so, the table lists
+every row, and a shorter range reads every day of it.
 
 ## Add a buy
 

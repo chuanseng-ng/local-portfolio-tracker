@@ -114,6 +114,9 @@
           {% elif missing %}
             <p class="footnote">{{ missing }} days in this range have no row. The lines run straight across them.</p>
           {% endif %}
+          {% if chart.plotted|length < rows|length %}
+            <p class="footnote">This range is long, so the chart shows {{ chart.plotted|length }} of its {{ rows|length }} days; the table below has them all.</p>
+          {% endif %}
           {{ scope_note() }}
         </figure>
       {% elif holdings_only %}

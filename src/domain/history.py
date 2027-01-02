@@ -19,9 +19,9 @@ from setup.money import shown_gain
 RANGES: dict[str, int | None] = {"1m": 1, "6m": 6, "1y": 12, "all": None}
 DEFAULT_RANGE = "1y"
 
-# The most rows a chart is drawn from, and the summary's small one.
-SAMPLE_LIMIT = 240
-SMALL_SAMPLE_LIMIT = 120
+# The most rows a chart is drawn from: every day of a range of two years, and so
+# of the summary's year, can be read off it.
+SAMPLE_LIMIT = 800
 # How far what the small one draws may fall short of the year's start, or of
 # today, and still be said to reach it.
 _GLANCE_LEEWAY = dt.timedelta(days=7)
@@ -379,7 +379,7 @@ class Glance:
 def glance(rows: Sequence[Day], today: dt.date) -> Glance | None:
     """``rows`` are oldest first, and may reach back further than the year."""
     found = window(comparable(rows), "1y")
-    drawn = chart(sample(found.rows, SMALL_SAMPLE_LIMIT))
+    drawn = chart(sample(found.rows))
     if drawn is None or found.start is None:
         return None
     return Glance(

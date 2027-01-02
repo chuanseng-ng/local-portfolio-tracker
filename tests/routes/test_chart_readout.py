@@ -82,14 +82,49 @@ def test_without_a_chart_there_is_no_readout(
         assert absent not in html, absent
 
 
-def test_a_sampled_chart_gives_one_day_for_each_point(
+def daily(portfolio: Portfolio, count: int) -> None:
+    last = date(2027, 1, 2)
+    for n in range(count):
+        when = last - timedelta(days=count - 1 - n)
+        row(portfolio, when, str(1000 + n % 37), "1000")
+
+
+LONG = "This range is long"
+
+
+@pytest.mark.parametrize(("count", "query"), [(366, ""), (800, "?range=all")])
+def test_every_row_of_a_range_of_up_to_800_is_drawn_and_read(
+    auth_client: FlaskClient, portfolio: Portfolio, count: int, query: str
+) -> None:
+    daily(portfolio, count)
+    html = page(auth_client, query)
+    assert len(days(html)) == len(points(html, "chart-value")) == count
+    assert len(points(html, "chart-cost")) == count
+    assert LONG not in html
+
+
+def test_a_longer_range_is_sampled_and_says_so(
     auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
-    last = date(2027, 1, 2)
-    for n in range(400):
-        row(portfolio, last - timedelta(days=399 - n), str(1000 + n % 37), "1000")
+    daily(portfolio, 900)
     html = page(auth_client, "?range=all")
-    assert len(days(html)) == len(points(html, "chart-value")) <= 240
+    drawn = len(points(html, "chart-value"))
+    assert len(days(html)) == drawn <= 800
+    assert (
+        f"This range is long, so the chart shows {drawn} of its 900 days; "
+        "the table below has them all." in words(html)
+    )
+    # A shorter range of the same rows is whole, and says nothing of it.
+    assert LONG not in page(auth_client, "?range=1y")
+
+
+def test_the_summary_draws_every_day_of_its_year(
+    auth_client: FlaskClient, two_markets: Portfolio
+) -> None:
+    daily(two_markets, 900)
+    html = summary(auth_client)
+    assert len(days(html)) == len(points(html, "chart-value")) == 366
+    assert LONG not in html
 
 
 def test_the_summary_gives_its_days_outside_the_link(

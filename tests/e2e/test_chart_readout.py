@@ -311,8 +311,8 @@ def test_the_summary_chart_reads_the_same_days(page: Page, history: Site) -> Non
     page.keyboard.press("ArrowLeft")
     shown = readout.locator(".chart-readout-day .readout-date").inner_text()
     assert shown != latest[0]
-    # 120 points for a year: the one before may be more than a day before.
-    assert shown == before[0] or total < 365
+    assert shown == before[0]  # every day of the year is there to be read
+    assert total >= 365
     page.keyboard.press("Home")
     expect(readout.locator(".chart-readout-day .readout-date")).to_have_text(first_date)
     page.keyboard.press("Escape")
@@ -357,6 +357,120 @@ def test_a_mouse_dragged_over_the_summary_chart_does_not_drag_the_link(
     latest = page.locator(".chart-days li .readout-date").last.text_content()
     assert latest
     expect(page.locator(".chart-readout-day .readout-date")).to_have_text(latest)
+
+
+def test_a_click_on_the_link_after_a_mouse_drag_off_it_is_followed(
+    page: Page, history: Site
+) -> None:
+    page.set_viewport_size(DESKTOP)
+    page.goto(history.url + "/")
+    plot = page.locator(".summary-chart .chart-plot")
+    page.mouse.move(*at(plot, 3))
+    page.mouse.down()
+    page.mouse.move(*at(plot, 100), steps=5)
+    page.mouse.move(2, 2, steps=5)
+    page.mouse.up()
+    assert page.url == history.url + "/"
+    page.locator(".summary-chart-caption").click()
+    page.wait_for_url(f"{history.url}/history", timeout=5000)
+
+
+def test_a_tap_on_the_link_after_a_finger_drag_is_followed(
+    phone: Page, site: Site
+) -> None:
+    phone.goto(site.url + "/")
+    plot = phone.locator(".summary-chart .chart-plot")
+    start = at(plot, 3)
+    # Level, or the browser takes the rise for a fling that the tap would stop.
+    drag(phone, start, (start[0] + 150, start[1]))
+    expect(phone.locator(".chart-readout-day")).to_be_visible()
+    assert phone.url == site.url + "/"
+    # A tap straight on the heels of a gesture is taken as part of it.
+    phone.wait_for_timeout(500)
+    phone.locator(".summary-chart-caption").tap()
+    phone.wait_for_url(f"{site.url}/history", timeout=5000)
+
+
+def add_uneven_days(site: Site) -> None:
+    """A latest day of thousands and an earlier one of millions, both invented."""
+    # Gifted units cost next to nothing, so the gain on cost is very long too.
+    rows = [(30, "1234567.89", "1000"), (15, "9100", "8000"), (0, "9000", "8000")]
+    with closing(connect(site.database)) as conn:
+        conn.execute("DELETE FROM snapshots")
+        for ago, value, cost in rows:
+            snapshots.save(
+                conn,
+                today() - dt.timedelta(days=ago),
+                cost=Decimal(cost),
+                value=Decimal(value),
+                cash=Decimal(0),
+                unrealised=Decimal(value) - Decimal(cost),
+                realised=Decimal(0),
+                dividends_collected=Decimal(0),
+                expected_annual_dividends=Decimal(0),
+            )
+        conn.commit()
+
+
+@pytest.mark.parametrize("width", [360, 576, 760, 768, 780, 800, 992, 1280])
+def test_a_longer_day_moves_nothing(page: Page, site: Site, width: int) -> None:
+    add_uneven_days(site)
+    log_in(page, site)
+    page.set_viewport_size({"width": width, "height": 900})
+    for path, chart in (("/history?range=all", ".history-chart"), ("/", "a")):
+        page.goto(site.url + path)
+        plot = page.locator(".chart-plot")
+        plot.scroll_into_view_if_needed()
+        resting = plot.bounding_box()
+        page.mouse.move(*at(plot, 0))
+        expect(page.locator(".chart-readout-day .readout-value")).to_have_text(
+            "S$ 1,234,567.89"
+        )
+        assert plot.bounding_box() == resting, f"{chart} at {width}"
+
+
+def test_the_day_is_said_once(page: Page, history: Site) -> None:
+    page.goto(f"{history.url}/history?range=1m")
+    readout = page.locator("[data-chart-readout]")
+    value = table_row(page, 0)[1][0]
+    plot = page.locator(".history-chart .chart-plot")
+    plot.focus()
+    page.keyboard.press("End")
+    expect(readout.locator("[aria-live]")).to_contain_text(value)
+    assert readout.aria_snapshot().count(value) == 1
+    # Read by the pointer it is not announced, and is still there once.
+    page.mouse.move(*at(plot, 0))
+    first = readout.locator(".chart-readout-day .readout-value .amount-value")
+    assert readout.aria_snapshot().count(first.inner_text()) == 1
+
+
+def test_the_marker_does_not_move_of_itself(page: Page, history: Site) -> None:
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(f"{history.url}/history?range=1m")
+    page.locator(".history-chart .chart-plot").focus()
+    page.keyboard.press("End")
+    moving: list[str] = page.evaluate(
+        """() => Array.from(
+             document.querySelectorAll(".chart-cursor, .chart-cursor *"),
+             (e) => {
+               const s = getComputedStyle(e);
+               const still = s.animationName === "none"
+                 && s.transitionDuration.split(", ").every((t) => t === "0s");
+               return still ? "" : e.getAttribute("class");
+             }).filter(Boolean)"""
+    )
+    assert moving == []
+    # Shown, so what was asked about is what is on the screen.
+    assert page.locator(".chart-cursor").get_attribute("hidden") is None
+
+
+def test_a_very_long_range_says_that_it_is_sampled(page: Page, history: Site) -> None:
+    page.goto(f"{history.url}/history?range=all")
+    note = page.get_by_text("This range is long, so the chart shows")
+    expect(note).to_be_visible()
+    assert page.locator(".chart-days li").count() <= 800
+    page.goto(f"{history.url}/history?range=1y")
+    expect(note).to_have_count(0)
 
 
 def test_without_scripts_the_charts_are_as_they_were(

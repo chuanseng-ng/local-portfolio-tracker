@@ -11,7 +11,6 @@ from tests.routes.conftest import Portfolio
 from tests.routes.test_history_routes import row, words
 
 from domain.cash import CashEntry
-from domain.history import SMALL_SAMPLE_LIMIT
 from repository import cash_entries, other_assets, snapshots
 from repository.other_assets import UnlistedFund
 
@@ -166,14 +165,13 @@ def test_the_row_twelve_months_back_is_drawn(
     assert shown in found
 
 
-def test_no_more_than_120_points_are_drawn(
+def test_every_day_of_a_part_year_is_drawn(
     auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
-    # Fewer days than a cap of twice the size would let through untouched.
     daily(two_markets, 200)
     found = block(summary(auth_client))
     for line in ("chart-value", "chart-cost"):
-        assert len(points(found, line)) <= 120, line
+        assert len(points(found, line)) == 200, line
 
 
 def test_it_shows_with_other_assets_and_neither_cash_nor_holdings(
@@ -215,13 +213,14 @@ def test_only_the_year_to_the_latest_row_is_drawn(
     assert "over the last 12 months" in words(found)
 
 
-def test_a_year_of_days_is_sampled_smaller_than_history(
+def test_a_year_of_days_is_drawn_day_by_day_and_stays_light(
     auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
     daily(two_markets, 400)
     found = block(summary(auth_client))
-    assert 2 < len(points(found, "chart-cost")) <= SMALL_SAMPLE_LIMIT < 240
-    assert len(found) < 8000
+    # 2 January to 2 January: the year to the latest row, and every day of it.
+    assert len(points(found, "chart-cost")) == 366
+    assert len(found) < 30000
 
 
 def test_it_shows_with_cash_and_no_holdings(

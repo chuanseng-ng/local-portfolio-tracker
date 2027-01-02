@@ -24,9 +24,39 @@
     return found.split(" ").map((point) => point.split(","));
   }
 
+  // The longest of each figure among the days, put together. Laid unseen where a
+  // day is shown, it keeps room for any of them, so that nothing moves.
+  function room(days) {
+    const longest = (selector) =>
+      days.reduce((found, day) => {
+        const next = day.querySelector(selector);
+        const longer = next && (!found || next.textContent.length > found.textContent.length);
+        return longer ? next : found;
+      }, null);
+    const line = (selector) => longest(selector).closest("p").cloneNode(true);
+    const gain = line(".readout-gain .amount");
+    const percentage = longest(".readout-gain .figure-pct");
+    if (percentage) {
+      // The longest percentage may be another day's than the longest amount.
+      const own = gain.querySelector(".figure-pct");
+      if (own) own.replaceWith(percentage.cloneNode(true));
+      else gain.querySelector(".figure-change").append(" ", percentage.cloneNode(true));
+    }
+    const element = document.createElement("div");
+    element.className = "chart-readout-room";
+    element.setAttribute("aria-hidden", "true");
+    element.append(
+      longest(".readout-date").cloneNode(true),
+      line(".readout-value"),
+      line(".readout-cost"),
+      gain,
+    );
+    return element;
+  }
+
   function setUp(readout) {
     const plot = readout.parentElement.querySelector(".chart-plot");
-    const days = readout.querySelectorAll(".chart-days > li");
+    const days = Array.from(readout.querySelectorAll(".chart-days > li"));
     const day = readout.querySelector(".chart-readout-day");
     const live = readout.querySelector(".chart-readout-live");
     const value = points(plot, "polyline.chart-value");
@@ -63,7 +93,10 @@
       day.replaceChildren(...copy(n));
       readout.classList.add("reading");
       // Said aloud for the keys only: a moving pointer would never stop talking.
+      // What is said is then not to be found a second time in what is seen.
       live.replaceChildren(...(announce ? copy(n) : []));
+      if (announce) day.setAttribute("aria-hidden", "true");
+      else day.removeAttribute("aria-hidden");
     }
 
     function rest() {
@@ -101,8 +134,13 @@
     });
     // The page has taken the touch to scroll with.
     plot.addEventListener("pointercancel", rest);
+    // A drag ends with the press that made it: any later click is its own.
     document.addEventListener("pointerdown", (event) => {
+      dragged = false;
       if (!plot.contains(event.target)) rest();
+    });
+    document.addEventListener("pointercancel", () => {
+      dragged = false;
     });
 
     if (link) {
@@ -139,8 +177,7 @@
 
     rest();
     plot.classList.add("chart-readable");
-    // Held out of sight, a day keeps the readout's room, so nothing jumps.
-    day.replaceChildren(...copy(days.length - 1));
+    readout.insertBefore(room(days), live);
     readout.hidden = false;
   }
 
