@@ -53,10 +53,16 @@ def held_as(entry: CashEntry) -> tuple[str, Decimal] | None:
     """For a stored amount finer than cents: how it reads, and what saving the
     form as it stands would store.
     """
-    rounded = cents(entry.amount)
-    if rounded == entry.amount or not rounded:
+    # An amount that would round to nothing cannot be saved at all.
+    return finer_than_cents(entry.amount) if cents(entry.amount) else None
+
+
+def finer_than_cents(amount: Decimal) -> tuple[str, Decimal] | None:
+    """How a stored amount with more than two places reads, and to cents."""
+    rounded = cents(amount)
+    if rounded == amount:
         return None
-    text = f"{entry.amount:,f}"
+    text = f"{amount:,f}"
     shown, count = "", 0
     for character in text:
         count += character != ","

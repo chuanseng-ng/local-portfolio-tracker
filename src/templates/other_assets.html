@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, unrealised %}
+{% block title %}Other assets — Portfolio{% endblock %}
+
+{% macro stale_tag(row, item) -%}
+  {%- if row.stale %} <span class="tag">not updated since {{ fmt_date(item.as_of) }}</span>{% endif -%}
+{%- endmacro %}
+
+{% macro update(href, name) -%}
+  <a class="line-link asset-update" href="{{ href }}">Update<span class="visually-hidden"> {{ name }}</span></a>
+{%- endmacro %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Other assets</h1>
+  </div>
+
+  <div class="sheet">
+  {% if not funds and not balances %}
+    <div class="part">
+      <p class="statement">Nothing here yet.</p>
+      <p class="aside">Keep unlisted funds, CPF accounts and SRS here, and the summary counts them.</p>
+      <div class="asset-adds">
+        <a class="btn btn-primary" href="{{ url_for('other_assets.new_fund') }}">Add a fund</a>
+        <a class="btn btn-secondary" href="{{ url_for('other_assets.new_balance') }}">Add a balance</a>
+      </div>
+    </div>
+  {% else %}
+    <div class="part">
+      <p class="statement">Outside the market you have
+        {%- if funds %} <strong>{{ money(worth.unlisted.value, "S$") }}</strong> in unlisted funds
+          {%- if balances %}, and{% endif %}{% endif %}
+        {%- if balances %} <strong>{{ money(worth.retirement, "S$") }}</strong> in CPF and SRS{% endif %}.</p>
+    </div>
+
+    <section class="assets" aria-labelledby="unlisted">
+      <div class="assets-head">
+        <h2 id="unlisted">Unlisted funds</h2>
+        <a class="btn btn-secondary" href="{{ url_for('other_assets.new_fund') }}">Add a fund</a>
+      </div>
+      {% if not funds %}
+        <p class="assets-empty">No unlisted funds yet.</p>
+      {% else %}
+        <ul class="asset-list">
+          {% for row in funds %}
+            {% set fund = row.fund %}
+            <li class="asset-row">
+              <span class="row-name">{{ fund.name }}</span>
+              <span class="row-figure">{{ money(fund.value, row.symbol) }}</span>
+              <span class="asset-figures">
+                <span class="soft">cost {{ money(fund.cost, row.symbol) }}</span>
+                {{ unrealised(fund.value, fund.cost, row.pct, row.symbol) }}
+              </span>
+              <span class="row-detail">
+                {%- if fund.currency != "SGD" and row.in_base %}
+                  <span class="asset-line">{{ money(row.in_base.value, "S$") }} in Singapore dollars</span>
+                {%- endif %}
+                <span class="asset-line">as of {{ fmt_date(fund.as_of) }}
+                  {{- stale_tag(row, fund) }}
+                  {%- if not row.in_base %} <span class="tag">no exchange rate, left out</span>{% endif %}</span>
+                {%- if fund.remarks %}<span class="asset-line note">{{ fund.remarks }}</span>{% endif %}
+              </span>
+              {{ update(url_for("other_assets.edit_fund", item_id=fund.id), fund.name) }}
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="asset-total"><span>Total in unlisted funds</span> <span class="row-figure">{{ money(worth.unlisted.value, "S$") }}</span></p>
+        {% set old_rates = rates|selectattr("old")|list %}
+        {% if worth.left_out or old_rates or rates %}
+          <div class="assets-notes">
+            {% for name in worth.left_out %}
+              <p class="warning">{{ name }} has no exchange rate and is left out.</p>
+            {% endfor %}
+            {% for rate in old_rates %}
+              <p class="warning">The exchange rate for {{ rate.symbol }} is from {{ fmt_date(rate.day) }}.</p>
+            {% endfor %}
+            {% if rates %}
+              <p class="footnote">
+                Foreign amounts are converted to S$ at the latest rate:
+                {% for rate in rates %}{{ rate.symbol }} 1 = S$ {{ fmt_price(rate.rate) }}
+                (rate as of {{ fmt_date(rate.day) }}){{ ", " if not loop.last }}{% endfor %}.
+              </p>
+            {% endif %}
+          </div>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <section class="assets" aria-labelledby="cpf">
+      <div class="assets-head">
+        <h2 id="cpf">CPF and SRS</h2>
+        <a class="btn btn-secondary" href="{{ url_for('other_assets.new_balance') }}">Add a balance</a>
+      </div>
+      {% if not balances %}
+        <p class="assets-empty">No CPF or SRS balances yet.</p>
+      {% else %}
+        <ul class="asset-list">
+          {% for row in balances %}
+            {% set balance = row.balance %}
+            <li class="asset-row">
+              <span class="row-name">{{ balance.account }}</span>
+              <span class="row-figure">{{ money(balance.amount, "S$") }}</span>
+              <span class="row-detail">
+                <span class="asset-line">as of {{ fmt_date(balance.as_of) }}{{ stale_tag(row, balance) }}</span>
+                {%- if balance.remarks %}<span class="asset-line note">{{ balance.remarks }}</span>{% endif %}
+              </span>
+              {{ update(url_for("other_assets.edit_balance", item_id=balance.id), balance.account) }}
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="asset-total"><span>Total in CPF and SRS</span> <span class="row-figure">{{ money(worth.retirement, "S$") }}</span></p>
+      {% endif %}
+    </section>
+  {% endif %}
+  </div>
+{% endblock %}

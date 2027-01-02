@@ -1192,6 +1192,134 @@ a.ledger-row:hover .entry,
     margin-top: 0.25rem;
 }
 
+/* --- pages: other assets --------------------------------------------------- */
+
+.asset-adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.assets-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem var(--pad);
+}
+
+.assets-head h2 {
+    margin: 0;
+}
+
+.assets-empty {
+    padding: 0 var(--pad) var(--pad);
+    color: var(--ink-soft);
+}
+
+.asset-list {
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+    list-style: none;
+}
+
+/* The name and what it is worth; under them, across the whole width, what it
+   cost, then the dates and remarks, with "Update" at the foot. */
+.asset-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    padding: 0.75rem var(--pad) 0.25rem;
+}
+
+.asset-row + .asset-row {
+    border-top: 1px solid var(--rule);
+}
+
+.asset-row .row-name {
+    grid-column: 1;
+}
+
+.asset-row .row-figure {
+    grid-column: 2;
+}
+
+.asset-figures {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    gap: 0 1rem;
+    font-stretch: var(--narrow);
+    font-variant-numeric: tabular-nums;
+}
+
+.asset-figures .figure-change {
+    margin-left: auto;
+    text-align: right;
+}
+
+.asset-row .row-detail {
+    display: block;
+    grid-column: 1;
+    align-self: center;
+}
+
+.asset-line {
+    display: block;
+}
+
+/* A tag that wraps starts under the words it follows. */
+.asset-line .tag {
+    margin: 0 0.25rem 0 0;
+}
+
+.asset-update {
+    grid-column: 2;
+    align-self: end;
+    justify-self: end;
+    justify-content: flex-end;
+    min-width: 44px;
+}
+
+.asset-total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding: 0.625rem var(--pad);
+    border-top: 1px solid var(--ink-soft);
+    font-weight: 650;
+}
+
+.asset-total .row-figure {
+    margin-left: auto;
+    font-weight: 650;
+}
+
+.assets-notes {
+    padding: 0 var(--pad) var(--pad);
+    overflow-wrap: anywhere;
+}
+
+.assets-notes .footnote {
+    margin-top: 0.5rem;
+}
+
+.assets + .assets {
+    border-top: 1px solid var(--rule);
+}
+
+/* "Other" alone asks for the account's name, with or without script. */
+.balance-form:not(:has(#account option[value="Other"]:checked)) .other-name {
+    display: none;
+}
+
 /* --- pages: summary -------------------------------------------------------- */
 
 .bar-key {

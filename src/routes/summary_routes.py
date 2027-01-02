@@ -15,7 +15,7 @@ from domain.summary import Bucket, bucket_for_market, totals
 from importer.service import database_is_empty
 from repository import cash_entries, markets, snapshots
 from repository.markets import Market
-from routes.portfolio import MARKET_LABELS, refresh_panel, today
+from routes.portfolio import MARKET_LABELS, Rate, refresh_panel, today
 from setup.auth import login_required
 from setup.db import get_db
 
@@ -38,16 +38,6 @@ class Row:
     @property
     def unpriced_only(self) -> bool:
         return bool(self.bucket and self.bucket.unpriced_count and not self.priced)
-
-
-@dataclass(frozen=True)
-class Rate:
-    """An exchange rate used on the page."""
-
-    symbol: str
-    rate: Decimal
-    day: date
-    old: bool  # old enough to warn about, as prices are
 
 
 def _ratio(part: Decimal, whole: Decimal) -> Decimal | None:

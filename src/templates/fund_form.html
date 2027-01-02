@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money %}
+{% set title = "Delete fund" if deleting else "Edit fund" if editing else "Add a fund" %}
+{% block title %}{{ title }} — Portfolio{% endblock %}
+
+{% set first_invalid = ["name", "currency", "cost", "value", "as_of", "remarks"]
+    |select("in", errors)|first|default("") %}
+
+{% macro error(name) %}
+  {%- if errors[name] %}<div class="invalid-feedback d-block" id="{{ name }}-error" role="alert">{{ errors[name] }}</div>{% endif -%}
+{% endmacro %}
+
+{% macro state(name) -%}
+  {%- if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+  {%- if first_invalid == name %} autofocus{% endif %}
+{%- endmacro %}
+
+{% macro invalid(name) %}{% if errors[name] %} is-invalid{% endif %}{% endmacro %}
+
+{% macro amount_field(name, words) %}
+  <div>
+    <label class="form-label" for="{{ name }}">{{ words }}</label>
+    <input type="text" class="form-control amount-input{{ invalid(name) }}" id="{{ name }}" name="{{ name }}"
+           value="{{ form.get(name, '') }}" inputmode="decimal" autocomplete="off"{{ state(name) }}>
+    {{ error(name) }}
+    {% if held[name] %}
+      <div class="form-text">The spreadsheet held <span class="amount"><span class="amount-value">{{ symbol }} {{ held[name][0] }}</span></span>; saving stores {{ money(held[name][1], symbol) }}.</div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% block content %}
+  <a class="back-link" href="{{ url_for('other_assets.index') }}">Back to other assets</a>
+
+  <div class="sheet sheet-form">
+    <div class="part part-head">
+      <h1>{{ title }}</h1>
+    </div>
+    <div class="part">
+      {% if errors.form %}
+        <div class="flash flash-error" role="alert">{{ errors.form }}</div>
+      {% endif %}
+
+      {% if deleting %}
+        <p class="cash-line">
+          <span>{{ editing.name }}, as of {{ fmt_date(editing.as_of) }}</span>
+          <span class="row-figure">{{ money(editing.value, symbol) }}</span>
+        </p>
+        <p>Delete this fund? You can undo it straight afterwards.</p>
+        <form class="form-save" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="submission_id" value="{{ submission_id }}">
+          <input type="hidden" name="version" value="{{ version }}">
+          <button type="submit" class="btn btn-danger">Delete fund</button>
+        </form>
+      {% else %}
+        <form class="note-fields" method="post" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="submission_id" value="{{ submission_id }}">
+          {% if editing %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+
+          <div>
+            <label class="form-label" for="name">Name</label>
+            <input type="text" class="form-control{{ invalid('name') }}" id="name" name="name"
+                   value="{{ form.get('name', '') }}" maxlength="{{ max_name }}" autocomplete="off"{{ state("name") }}>
+            {{ error("name") }}
+          </div>
+
+          <div>
+            <label class="form-label" for="currency">Currency</label>
+            <select class="form-select{{ invalid('currency') }}" id="currency" name="currency"{{ state("currency") }}>
+              {% for code, sign in symbols.items() %}
+                <option value="{{ code }}" {% if form.get("currency") == code %}selected{% endif %}>{{ sign }}</option>
+              {% endfor %}
+            </select>
+            {{ error("currency") }}
+          </div>
+
+          {{ amount_field("cost", "Cost") }}
+          {{ amount_field("value", "Current value") }}
+
+          <div>
+            <label class="form-label" for="as_of">As of</label>
+            <input type="date" class="form-control{{ invalid('as_of') }}" id="as_of" name="as_of"
+                   value="{{ form.get('as_of', '') }}" max="{{ latest_date }}"{{ state("as_of") }}>
+            {{ error("as_of") }}
+          </div>
+
+          <div>
+            <label class="form-label" for="remarks">Remarks <span class="soft">(optional)</span></label>
+            <input type="text" class="form-control{{ invalid('remarks') }}" id="remarks" name="remarks"
+                   value="{{ form.get('remarks', '') }}" maxlength="{{ max_remarks }}"{{ state("remarks") }}>
+            {{ error("remarks") }}
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-save">Save fund</button>
+        </form>
+        {% if editing %}
+          <a class="line-link" href="{{ url_for('other_assets.confirm_delete_fund', item_id=editing.id) }}">Delete this fund</a>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
