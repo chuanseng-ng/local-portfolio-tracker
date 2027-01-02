@@ -112,4 +112,6 @@ def pages(site: Site) -> list[str]:
         "/transactions/new",
         f"/transactions/new?instrument={orchid}",
         "/transactions/1/edit",
+        "/cash",
+        "/cash/new",
     ]

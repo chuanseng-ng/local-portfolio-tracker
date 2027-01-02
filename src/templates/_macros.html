@@ -143,6 +143,11 @@
   {%- if total is not none %}{{ money(total, symbol, "" if txn.type == "Buy" else "+") }}{% endif -%}
 {%- endmacro %}
 
+{#- The money of a cash entry, signed: "+" in, "−" out. -#}
+{% macro cash_amount(entry) -%}
+  {{ money(entry.amount, "S$", "+" if entry.flow == "Inflow" else "−") }}
+{%- endmacro %}
+
 {#- A sheet that has nothing on it yet. -#}
 {% macro empty_sheet(text, action="Add your first buy", also=none, after=none) %}
   <div class="sheet">
@@ -178,10 +183,24 @@
       </li>
     {% endif %}
   {% endfor %}
+  {#- The top bar has room for "Cash"; the phone's keeps five items, so there it
+      is the first in "More". #}
+  {% set on_cash = path == "/cash" or path.startswith("/cash/") %}
+  {% set in_more = menu == "dropup" %}
+  {% if not in_more %}
+    <li class="nav-item">
+      <a class="nav-link{% if on_cash %} active{% endif %}" href="{{ url_for('cash.index') }}"
+         {% if on_cash %}aria-current="page"{% endif %}>Cash</a>
+    </li>
+  {% endif %}
   <li class="nav-item {{ menu }}">
-    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown"
+    <button class="nav-link dropdown-toggle{% if in_more and on_cash %} active{% endif %}" type="button" data-bs-toggle="dropdown"
             data-bs-display="static" aria-expanded="false">More</button>
     <ul class="dropdown-menu dropdown-menu-end">
+      {% if in_more %}
+        <li><a class="dropdown-item{% if on_cash %} active{% endif %}" href="{{ url_for('cash.index') }}"
+               {% if on_cash %}aria-current="page"{% endif %}>Cash</a></li>
+      {% endif %}
       <li><a class="dropdown-item" href="{{ url_for('imports.show') }}">Import from spreadsheet</a></li>
       <li>
         <form method="post" action="{{ url_for('auth.logout') }}">

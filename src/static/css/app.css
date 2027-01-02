@@ -1052,7 +1052,7 @@ main.page {
     text-decoration: none;
 }
 
-.ledger-row:hover .entry,
+a.ledger-row:hover .entry,
 .market-row:hover .margin,
 .holding-row:hover .row-name {
     text-decoration: underline;
@@ -1155,6 +1155,41 @@ main.page {
     display: flex;
     flex-wrap: wrap;
     column-gap: 1rem;
+}
+
+/* --- pages: cash ----------------------------------------------------------- */
+
+/* The total after an entry stands under its amount, whatever else is there. */
+.row-balance {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+/* A trade's line holds its own link, and is not one itself. The link keeps its
+   height to be tapped without pushing the line apart. */
+#cash-list .row-detail {
+    align-items: center;
+}
+
+#cash-list .row-detail .line-link {
+    margin-block: -0.625rem;
+}
+
+.cash-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.75rem;
+    margin-bottom: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.cash-line .row-figure {
+    margin-left: auto;
+}
+
+.cash-sentence {
+    margin-top: 0.25rem;
 }
 
 /* --- pages: summary -------------------------------------------------------- */
@@ -1430,6 +1465,10 @@ main.page {
 .type-picker {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.type-picker-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .type-picker .btn {

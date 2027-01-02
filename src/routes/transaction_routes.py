@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import secrets
 import sqlite3
@@ -25,16 +24,11 @@ from flask.typing import ResponseReturnValue
 from werkzeug.wrappers import Response
 
 from domain.ledger import LedgerError, Txn, compute_position
-from repository import instruments, markets, submissions, transactions, undo_entries
+from repository import instruments, markets, transactions, undo_entries
 from repository.transactions import TxnRow
+from routes import cash_form, saving
 from routes.instrument_form import CATEGORIES
-from routes.portfolio import (
-    MARKET_LABELS,
-    SUBMISSION_ID,
-    UNSENDABLE,
-    today,
-    trade_total,
-)
+from routes.portfolio import MARKET_LABELS, UNSENDABLE, today, trade_total
 from routes.transaction_form import (
     MAX_NAME,
     MAX_REMARKS,
@@ -58,7 +52,6 @@ from setup.money import fmt_units
 bp = Blueprint("transaction", __name__)
 
 PAGE_SIZE = 50
-_UNDO_KEY = "undo"
 _MAX_QUERY = 100
 
 
@@ -191,12 +184,6 @@ def _form_page(
 # --- saving once ------------------------------------------------------------
 
 
-def _submission_id() -> str | None:
-    """The one-time id of the form that was sent."""
-    sent = request.form.get("submission_id", "")
-    return sent if SUBMISSION_ID.fullmatch(sent) else None
-
-
 def _without_id(row: TxnRow | None) -> tuple[str, int]:
     """The form again, with an id to send it with; nothing is written.
 
@@ -211,36 +198,6 @@ def _without_id(row: TxnRow | None) -> tuple[str, int]:
     return _form_page(form, change, row), 400
 
 
-def _digest() -> str:
-    """Of the values sent, to tell a repeat from a changed form."""
-    sent = sorted(item for item in request.form.items() if item[0] != "csrf_token")
-    return hashlib.sha256(json.dumps(sent).encode()).hexdigest()
-
-
-def _repeated(conn: sqlite3.Connection) -> Response | None:
-    """The answer to a form that has been saved already, if this one has."""
-    sent = _submission_id()
-    url = submissions.result_of(conn, sent) if sent else None
-    if url is None:
-        return None
-    kept = undo_entries.latest(conn)
-    conn.rollback()
-    token, data = (kept[0], json.loads(kept[1])) if kept else ("", None)
-    if data and data["submission_id"] == sent:
-        if data["digest"] != _digest():
-            flash(
-                "That form was already saved, so this change was not. "
-                "Open it again to make it.",
-                "error",
-            )
-        # The first answer, and its cookie, may never have arrived.
-        session[_UNDO_KEY] = token
-        flash(data["message"], "undo")
-    else:
-        flash("That form was already saved; nothing more was changed.")
-    return redirect(url)
-
-
 def _commit(
     conn: sqlite3.Connection,
     message: str,
@@ -253,9 +210,6 @@ def _commit(
     new_instrument: bool = False,
 ) -> Response:
     """Commit a change, together with the way back from it and the form's id."""
-    sent = _submission_id()
-    assert sent  # noqa: S101 - every caller has refused a form without one
-    token = secrets.token_urlsafe(16)
     entry = {
         "action": action,
         "id": txn_id,
@@ -263,17 +217,8 @@ def _commit(
         "before": snapshot(before) if before else None,
         "after": snapshot(after) if after else None,
         "new_instrument": new_instrument,
-        "message": message,
-        "submission_id": sent,
-        "digest": _digest(),
     }
-    undo_entries.keep(conn, token, json.dumps(entry))
-    url = url_for("transaction.index")
-    submissions.record(conn, sent, url)
-    conn.commit()
-    session[_UNDO_KEY] = token
-    flash(message, "undo")
-    return redirect(url)
+    return saving.finish(conn, url_for("transaction.index"), message, entry)
 
 
 def _refuse_stale() -> Response:
@@ -361,11 +306,17 @@ def undo() -> ResponseReturnValue:
         conn.rollback()
         flash("Nothing to undo.", "error")
         return redirect(url_for("transaction.index"))
-    problem = _take_back(conn, json.loads(payload))  # writes only if it can
+    data = json.loads(payload)
+    if data["action"] == cash_form.DELETED:
+        cash_form.restore(conn, data)
+        problem, back = None, url_for("cash.index")
+    else:
+        problem = _take_back(conn, data)  # writes only if it can
+        back = url_for("transaction.index")
     conn.commit()
-    session.pop(_UNDO_KEY, None)
+    session.pop(saving.UNDO_KEY, None)
     flash(problem, "error") if problem else flash("Undone.")
-    return redirect(url_for("transaction.index"))
+    return redirect(back)
 
 
 # --- adding, editing, deleting ----------------------------------------------
@@ -385,12 +336,12 @@ def new() -> ResponseReturnValue:
 @bp.post("/transactions/new")
 @login_required
 def create() -> ResponseReturnValue:
-    if _submission_id() is None:
+    if saving.submission_id() is None:
         return _without_id(None)
     conn = get_db()
     # Nothing else may write between the check and the save.
     conn.execute("BEGIN IMMEDIATE")
-    if answer := _repeated(conn):
+    if answer := saving.repeated(conn):
         return answer
     change = evaluate(conn, request.form)
     if change.errors or change.txn is None:
@@ -432,11 +383,11 @@ def edit(txn_id: int) -> ResponseReturnValue:
 @login_required
 def save(txn_id: int) -> ResponseReturnValue:
     conn = get_db()
-    if _submission_id() is None:
+    if saving.submission_id() is None:
         row = find_row(conn, str(txn_id))
         return _without_id(row) if row else _refuse_stale()
     conn.execute("BEGIN IMMEDIATE")
-    if answer := _repeated(conn):
+    if answer := saving.repeated(conn):
         return answer
     row = find_row(conn, str(txn_id))
     if not _is_as_seen(row):
@@ -462,11 +413,11 @@ def save(txn_id: int) -> ResponseReturnValue:
 @login_required
 def delete(txn_id: int) -> ResponseReturnValue:
     conn = get_db()
-    if _submission_id() is None:
+    if saving.submission_id() is None:
         row = find_row(conn, str(txn_id))
         return _without_id(row) if row else _refuse_stale()
     conn.execute("BEGIN IMMEDIATE")
-    if answer := _repeated(conn):
+    if answer := saving.repeated(conn):
         return answer
     row = find_row(conn, str(txn_id))
     if not _is_as_seen(row):
