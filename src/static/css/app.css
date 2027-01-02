@@ -7,6 +7,11 @@
  * In order: tokens, base, Bootstrap's variables, layout, components, pages.
  */
 
+/* Pages link this sheet only. A browser applies none of it until the import has
+   arrived too, so Bootstrap's rules are never in force without those below:
+   alone, they ask for embedded pictures that the content policy refuses. */
+@import "../vendor/bootstrap/bootstrap.min.css";
+
 @font-face {
     font-family: "Archivo";
     font-style: normal;

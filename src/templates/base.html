@@ -16,7 +16,7 @@
   {#- Not deferred: sets the theme before the first paint. #}
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script src="{{ url_for('static', filename='js/hide_amounts.js') }}"></script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  {#- Bootstrap is imported by this sheet, so that it never applies alone. #}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body{% if signed_in %} class="signed-in"{% endif %}>
