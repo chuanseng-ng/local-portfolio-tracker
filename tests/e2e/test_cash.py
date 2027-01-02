@@ -21,6 +21,7 @@ def _watch(page: Page) -> list[str]:
 
 
 def test_add_an_entry_on_a_phone(page: Page, site: Site) -> None:
+    site.holdings_only()
     page.set_viewport_size(NARROW)
     log_in(page, site)
     errors = _watch(page)

@@ -11,6 +11,24 @@
   {%- endif %}
 {% endmacro %}
 
+{#- Said of the range's rows that counted holdings only. Where none in it counts
+    more ("rows" begins with one), they are what is drawn. #}
+{% macro scope_note() %}
+  {%- set count = holdings_only|length %}
+  {%- if count %}
+    <p class="footnote scope-note">
+    {%- if not rows[0].whole %}
+      {%- if count == 1 %}The only day in this range counted holdings only. It is marked below.
+      {%- else %}All {{ count }} days in this range counted holdings only. They are marked below.{% endif %}
+    {%- else %}
+      {%- if count == 1 %}1 day, {{ fmt_date(holdings_only[0]) }}, counted holdings only. It is marked below
+      {%- else %}{{ count }} days, up to {{ fmt_date(holdings_only[-1]) }}, counted holdings only. They are marked below{% endif %}
+      {%- if chart %}, and left off the chart and out of the change above.
+      {%- else %}.{% endif %}
+    {%- endif %}</p>
+  {%- endif %}
+{% endmacro %}
+
 {% block content %}
   <div class="page-head">
     <h1>History</h1>
@@ -43,7 +61,9 @@
     <div class="sheet">
       <div class="part">
         {{ statement("On " ~ fmt_date(last.date) ~ " you had", last.value, last.cost, last_gain_ratio, "S$") }}
-        {% if rows|length == 1 %}
+        {% if rows|length == 1 and listed > 1 %}
+          <p class="statement-change">That is the only day in this range that counts other holdings and cash, so there is no change to show yet.</p>
+        {% elif rows|length == 1 %}
           <p class="statement-change">That is the only day recorded in this range, so there is no change to show yet.</p>
         {% else %}
           {%- set way = trend(value_change) %}
@@ -92,12 +112,17 @@
           {% elif missing %}
             <p class="footnote">{{ missing }} days in this range have no row. The lines run straight across them.</p>
           {% endif %}
+          {{ scope_note() }}
         </figure>
+      {% elif holdings_only %}
+        <div class="part">{{ scope_note() }}</div>
       {% endif %}
 
       <section class="part" aria-labelledby="dividends-title">
         <h2 id="dividends-title">Dividends</h2>
-        <p class="dividends-total">{{ money(income.total, "S$") }} in this range.</p>
+        {# Counted past the latest row, the dividends cover longer than the range. #}
+        {% set past_rows = income.end > last.date %}
+        <p class="dividends-total">{{ money(income.total, "S$") }} in {{ "dividends" if past_rows else "this range" }}.</p>
         {% if left_out_symbols %}
           <div class="warnings">
             {% for symbol in left_out_symbols %}
@@ -121,8 +146,14 @@
         {% if income.foreign %}
           <p class="footnote">Foreign dividends are converted at the latest exchange rate, not the rate on the day paid.</p>
         {% endif %}
+        {% if past_rows %}
+          <p class="footnote">Dividends are counted from {{ fmt_date(income.begin) }} to {{ fmt_date(income.end) }};
+            {%- if table_end == last.date %} the chart and table end on {{ fmt_date(last.date) }}.
+            {%- elif chart %} the chart ends on {{ fmt_date(last.date) }} and the table on {{ fmt_date(table_end) }}.
+            {%- else %} the table ends on {{ fmt_date(table_end) }}.{% endif %}</p>
+        {% endif %}
         {% if income.later %}
-          <p class="footnote">Dividends dated after {{ fmt_date(last.date) }} are not counted yet.</p>
+          <p class="footnote">Dividends dated after {{ fmt_date(income.end) }} are not counted yet.</p>
         {% endif %}
       </section>
 
@@ -141,7 +172,7 @@
             {% for row, made, ratio in table %}
               {% set day, year = fmt_date(row.date).rsplit(" ", 1) %}
               <tr class="day-row" role="row">
-                <th scope="row" role="rowheader" class="day-date"><span class="date-day">{{ day }}</span> <span class="date-year">{{ year }}</span></th>
+                <th scope="row" role="rowheader" class="day-date"><span class="date-day">{{ day }}</span> <span class="date-year">{{ year }}</span>{% if not row.whole %} <span class="tag">holdings only</span>{% endif %}</th>
                 <td role="cell" class="num day-value">{{ money(row.value, "S$") }}</td>
                 <td role="cell" class="num day-cost"><span class="phone-label">Cost </span>{{ money(row.cost, "S$") }}</td>
                 <td role="cell" class="num day-gain">{{ gain(made, ratio, "S$", stacked=true) }}</td>
@@ -160,7 +191,8 @@
             {% else %}<span></span>{% endif %}
           </nav>
         {% endif %}
-        <p class="footnote days-note">Each row counts holdings, other holdings and cash. CPF and SRS are not in it. Days the app recorded before it kept other holdings and cash counted holdings only, so the lines can step up where that changed.</p>
+        <p class="footnote days-note">Each row{% if holdings_only %} without that mark{% endif %} counts holdings, other holdings and cash
+          {%- if unsure %}, except perhaps that of {{ fmt_date(unsure) }}, the day of the import: the app cannot tell whether it or the spreadsheet wrote that row, and one it wrote itself before the upgrade counts holdings only{% endif %}. CPF and SRS are not in {{ "any row" if holdings_only or unsure else "it" }}.</p>
       </section>
     </div>
   {% endif %}

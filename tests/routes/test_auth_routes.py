@@ -263,13 +263,13 @@ def test_a_missing_page_is_in_the_same_language(auth_client: FlaskClient) -> Non
     assert "css/app.css" in response.text
 
 
-def test_a_refused_computer_is_told_why_and_given_nothing_else(
+def test_a_refused_visitor_is_told_it_is_unavailable_and_given_nothing_else(
     client: FlaskClient,
 ) -> None:
     response = client.get("/login", environ_base={"REMOTE_ADDR": "10.0.0.5"})
     assert response.status_code == 403
-    assert "This computer cannot connect" in response.text
-    assert "PORTFOLIO_ALLOW_REMOTE" in response.text
+    assert "This page is not available from this device" in response.text
+    assert "PORTFOLIO_ALLOW_REMOTE" not in response.text
     assert "csrf" not in response.text
     assert "Set-Cookie" not in response.headers
 

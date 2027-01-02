@@ -300,6 +300,17 @@ main.page {
     padding-block: 0.75rem 1.5rem;
 }
 
+/* A page that holds one column narrower than the others (a form, the contract
+   note) is only as wide as that column, so the column, the link back above it
+   and any message are in the middle together. */
+main.page:has(> .sheet-form) {
+    max-width: calc(40rem + 2 * var(--gutter));
+}
+
+main.page:has(> .txn-form) {
+    max-width: calc(58rem + 2 * var(--gutter));
+}
+
 .masthead {
     border-bottom: 1px solid var(--rule);
 }
@@ -1813,6 +1824,13 @@ a.ledger-row:hover .entry,
 
     .phone-label {
         display: inline;
+    }
+
+    /* The date's margin is too narrow for a tag on one line. */
+    .day-date .tag {
+        margin: 0.25rem 0 0;
+        padding: 0 0.125rem;
+        white-space: normal;
     }
 
     .dividend-list li {

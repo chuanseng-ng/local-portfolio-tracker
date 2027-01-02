@@ -39,6 +39,8 @@ class Day:
     date: dt.date
     cost: Decimal
     value: Decimal
+    # False: it counted listed holdings only, without other holdings or cash.
+    whole: bool = True
 
 
 @dataclass(frozen=True)
@@ -71,8 +73,15 @@ class Window:
     start: dt.date | None  # where the range begins, whether or not rows do
 
 
+def comparable(rows: Sequence[Day]) -> list[Day]:
+    """The rows that can be drawn and compared with one another: those that
+    count everything, or, where none does, all of them."""
+    return [row for row in rows if row.whole] or list(rows)
+
+
 def window(rows: Sequence[Day], key: str) -> Window:
-    """The range ends at the latest row, not today. ``rows`` are oldest first."""
+    """The range's rows end at the latest row, not today, and it reaches back
+    from there. ``rows`` are oldest first."""
     start = start_of(key, rows[-1].date) if rows else None
     if start is None:
         return Window(list(rows), None)
@@ -157,7 +166,9 @@ class Income:
     total: Decimal  # to cents, and what the periods add up to
     left_out: list[str]  # currencies with a dividend here and no rate
     foreign: bool  # some of what is counted was converted
-    later: bool  # there are dividends dated after the last row
+    later: bool  # there are dividends dated after ``end``
+    begin: dt.date  # the first day counted; with no start, the earliest known
+    end: dt.date  # the last day counted
 
 
 def income(
@@ -167,20 +178,23 @@ def income(
     start: dt.date | None,
     first: dt.date,
     last: dt.date,
+    today: dt.date,
 ) -> Income:
     """The dividends dated from ``start`` (None: from the beginning) to
-    ``last``, the latest row's day; ``first`` is the earliest row's in range.
+    ``today``; ``first`` and ``last`` are the days of the earliest and latest
+    rows in range. A row dated after ``today`` takes the end with it.
 
     They are converted as the summary converts its "dividends collected": each
     currency's sum at its one latest rate, rounded only to be shown.
     """
+    end = max(last, today)
     within = sorted(
-        (p for p in payments if (start is None or p.date >= start) and p.date <= last),
+        (p for p in payments if (start is None or p.date >= start) and p.date <= end),
         key=lambda p: p.date,
     )
     counted = [p for p in within if p.currency in rates]
     earliest = min([first, *(p.date for p in counted)])
-    period_of = _period_of(earliest, last, key)
+    period_of = _period_of(earliest, end, key)
     paid: dict[str, Decimal] = {}  # by currency, as paid
     sums: dict[tuple[dt.date, str], Decimal] = {}
     total = Decimal(0)  # in S$, unrounded
@@ -207,7 +221,9 @@ def income(
         total=shown_gain(total, Decimal(0)),
         left_out=sorted({p.currency for p in within} - rates.keys()),
         foreign=any(c != BASE_CURRENCY for c in paid),
-        later=any(p.date > last for p in payments),
+        later=any(p.date > end for p in payments),
+        begin=earliest if start is None else start,
+        end=end,
     )
 
 
@@ -355,7 +371,7 @@ class Glance:
 
 def glance(rows: Sequence[Day], today: dt.date) -> Glance | None:
     """``rows`` are oldest first, and may reach back further than the year."""
-    found = window(rows, "1y")
+    found = window(comparable(rows), "1y")
     drawn = chart(sample(found.rows, SMALL_SAMPLE_LIMIT))
     if drawn is None or found.start is None:
         return None

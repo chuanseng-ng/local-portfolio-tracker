@@ -16,6 +16,7 @@ Every setting is described in [configuration.md](configuration.md).
 - [Prices from the internet](#prices-from-the-internet)
 - [Importing the spreadsheet](#importing-the-spreadsheet)
 - [Export](#export)
+- [Troubleshooting](#troubleshooting)
 
 ## Docker
 
@@ -166,11 +167,29 @@ Things to know:
 - **No release yet.** Until the first release, the database layout may change
   without an upgrade step: after updating such a version, an older database may
   not work.
-- **A step in the history.** Daily history rows written by the app before it kept
-  other holdings, CPF and SRS counted your holdings only. From that version they
-  also count other holdings and cash, so the history shows a step on the upgrade
-  day. Rows imported from the spreadsheet already counted all three. Stored rows
-  are not changed.
+- **History rows marked "holdings only".** Daily rows written by the app before
+  it kept other holdings, CPF and SRS counted your holdings only; later rows also
+  count other holdings and cash. At the first start after the upgrade the app
+  marks the earlier rows, if there is any cash entry or other holding. History
+  lists them with the tag "holdings only" and leaves them off its chart, its
+  change figure and the summary's chart, so that the line does not step up on the
+  upgrade day (where every row is marked, they are drawn). Their figures are not
+  changed. Rows imported from the spreadsheet already counted all three and are
+  not marked.
+  - Which rows they are is worked out from when the database was upgraded, in
+    `PORTFOLIO_TIMEZONE` and against `PORTFOLIO_DAILY_JOB_TIME`. The upgrade day's
+    row, if it has one, can be marked although it counted all three: if the app
+    was stopped and first started again after the job time, or if the old version
+    skipped the day for want of an exchange rate and the new one wrote it later.
+  - A row of the day of an import made before the upgrade is marked only where its
+    figures show it: all of them nothing, or a cost below its cash. A row of
+    nothing from before that day, after rows that held something, is marked too.
+    Otherwise the app cannot tell whether the spreadsheet or the app wrote the
+    import day's row, so it is not marked, and History says that it may count
+    holdings only.
+  - If the times of the upgrade or of the import cannot be read from the database,
+    nothing is marked and the log says so; earlier rows may then count holdings
+    only.
 - **Unlisted instruments.** The upgrade that added the "Not listed on an exchange"
   mark set it on every instrument that had no ticker; untick it where that is
   wrong.
@@ -180,8 +199,17 @@ Things to know:
   the development environment. See
   [how they are worked out](how-it-works.md#expected-yearly-dividends).
 - **Tickers.** Imported tickers are unchecked until the first price refresh. A
-  ticker written with a colon before its suffix is changed to a dot on import, and
-  listed as a change.
+  ticker written with a colon before its exchange suffix (`ABCD:L`) is changed to
+  a dot on import, and listed as a change. Tickers imported earlier in that form
+  are corrected on upgrade, with nothing to wipe or import again; the next refresh
+  prices them. The colon is changed only when what follows it is one of these
+  suffixes: `AS AX BK BO BR CO DE F HE HK IR JK KL KQ KS L LS MC MI MX NS NZ OL PA
+  SA SI SS ST SW SZ T TO TW TWO V VI`, and what precedes it is not the name of an
+  exchange. Every other ticker with a colon is left as it is, such as `LSE:ABCD`,
+  `NYSEARCA:ABCD` or `BTC:USD`. To correct one, open the instrument, choose "Edit
+  details", type the ticker the price feed uses (`ABCD.L` for London, `ABCD.SI`
+  for Singapore, no suffix for the US, a hyphen for a crypto or currency pair such
+  as `BTC-USD`) and save.
 
 ## The daily job and backups
 
@@ -291,8 +319,9 @@ spreadsheet rounds long figures.
   counts, formulas and copy of the old spreadsheet's figures (the import report
   shows them, and `restore.json` holds them), settings (the app stores none), and
   the login name, password and keys, which are not in the database.
-- One export or restore is made at a time. A second one waits up to a minute,
-  then says that another is still running.
+- One export or restore is made at a time. A second one waits a few seconds,
+  then says that another is still running; try it again in a moment. With
+  scripts on, the export page's buttons rest for about 10 seconds after a press.
 
 ### Restoring from an export
 
@@ -301,8 +330,9 @@ More, then Export, then "Restore from an export"; the steps are in the
 
 - Only `restore.json` is read. It is loaded first into a scratch database in
   memory, at the version of the app that made it, upgraded by the app's own
-  migrations and checked. A file from a newer version of the app is refused:
-  upgrade first.
+  migrations and checked, down to figures the app would never write, such as a
+  negative price or an exchange rate of nothing. A file from a newer version of
+  the app is refused: upgrade first.
 - A `.zip` downloaded before restoring was added has no `restore.json` and
   cannot be restored.
 - The copy taken first is `backups/before-restore-YYYYMMDD-HHMMSS.sqlite3` in
@@ -311,6 +341,22 @@ More, then Export, then "Restore from an export"; the steps are in the
 - Everything is replaced in one transaction and then compared row by row with
   the file. On any failure the database stays as it was.
 - The `.zip` may be at most 10 MB, with at most 64 MB of `restore.json` inside.
-- It waits for no price refresh: while one runs, it asks you to try again.
+- It waits for no price refresh: while one runs, it asks you to try again. A
+  daily job that comes due during a restore waits for it, up to two minutes.
+- The history is what the export holds. If it has no row for today, there is
+  none until the daily job next runs or the app is restarted.
+- The id of a deleted transaction is not used again afterwards.
 - Configuration (login, time zone, port) is not in an export; set it up as
   usual.
+
+## Troubleshooting
+
+**"This page is not available from this device"** (a 403). The app is answering
+only the computer it runs on. To open it from elsewhere, set
+`PORTFOLIO_ALLOW_REMOTE=true` and restart the app, or recreate the container. A
+container needs this even for the computer it runs on, because a request through
+a published port comes from outside the container.
+
+Each refused request writes one warning to the app's log (`docker logs
+<container name>`): "Refused a request from another device." followed by the
+setting to change.

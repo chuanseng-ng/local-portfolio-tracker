@@ -13,9 +13,17 @@ from flask.typing import ResponseReturnValue
 from flask_wtf import CSRFProtect
 from flask_wtf.csrf import CSRFError
 from waitress import serve
-from werkzeug.exceptions import Forbidden, NotFound, RequestEntityTooLarge
+from werkzeug.exceptions import (
+    BadRequest,
+    Forbidden,
+    InternalServerError,
+    MethodNotAllowed,
+    NotFound,
+    RequestEntityTooLarge,
+)
 
 from demo.seed import demo_quotes, seed
+from domain.snapshot_scope import classify
 from feed.base import Feed
 from feed.fake import FakeFeed
 from feed.yahoo import YahooFeed
@@ -38,6 +46,7 @@ from routes import (
     uploads,
     yearly_routes,
 )
+from routes.errors import error_page
 from routes.portfolio import plain
 from setup import clock
 from setup.auth import (
@@ -85,14 +94,15 @@ def _not_found(_error: NotFound) -> ResponseReturnValue:
     return render_template("not_found.html"), 404
 
 
-def _forbidden(error: Forbidden) -> ResponseReturnValue:
-    return render_template("forbidden.html", reason=error.description), 403
+def _forbidden(_error: Forbidden) -> ResponseReturnValue:
+    return render_template("forbidden.html"), 403
 
 
 def _prepare_database(config: Config) -> None:
     config.data_dir.mkdir(parents=True, exist_ok=True)
     with closing(connect(config.data_dir / DB_FILENAME)) as conn:
         migrate(conn)
+        classify(conn, config.timezone, config.daily_job_time)
         if config.demo:
             # Only fills a database that has no instruments.
             seed(conn, today=clock.today(config))
@@ -141,6 +151,8 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
     app.register_error_handler(CSRFError, _csrf_failed)
     app.register_error_handler(NotFound, _not_found)
     app.register_error_handler(Forbidden, _forbidden)
+    for unworded in (BadRequest, MethodNotAllowed, InternalServerError):
+        app.register_error_handler(unworded, error_page)
     app.before_request(require_login)
 
     for helper in (

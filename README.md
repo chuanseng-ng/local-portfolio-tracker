@@ -243,9 +243,11 @@ make demo
 
 The third line asks for a password twice. Then open <http://127.0.0.1:7171>. The
 data is kept in `data/demo`, apart from your own, and demo mode never calls
-Yahoo. Demo data fills instruments, transactions, prices and rates; there are no
-cash entries, other assets or past history. For your own records use `make run` (data in
-`data/`).
+Yahoo. Demo data fills instruments, transactions, prices and rates, some cash
+entries, other holdings, an SRS balance and about 13 months of daily history, so
+that every page has something to show. It is added only to a database that holds
+nothing yet: to get what is new in a demo made earlier, delete `data/demo`. For
+your own records use `make run` (data in `data/`).
 
 ## Settings
 
@@ -333,7 +335,11 @@ builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
 - Restoring from an export replaces everything; it never merges. The workbook,
   and a .zip made before restoring was added, cannot be restored.
 - History is not recalculated. Correcting an old transaction does not change the
-  rows already written.
+  rows already written. Rows written before the app counted other holdings and
+  cash are marked "holdings only" and left off the charts, not rebuilt.
+- A yearly dividend per unit taken from the spreadsheet has no date, so a split
+  you record later does not adjust it; the holding's page says so. Type the
+  figure per new unit after the split.
 - The project has no release yet, so an upgrade is not promised to carry an older
   database over. Back up first.
 - The server accepts a whole request before it knows who sent it; see

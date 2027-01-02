@@ -127,27 +127,20 @@ _MONEY_DP = 10  # far below a cent: only a float's noise is lost
 _UNITS_TOLERANCE = Decimal("0.000001")  # units no further apart are the same
 _PAIR = re.compile(r"[A-Z]{3}-SGD")
 # A ticker with a colon where the price feed has a dot: ABCD:L.
-_COLON_TICKER = re.compile(r"([A-Z0-9]+):([A-Z]{1,3})")
+_COLON_TICKER = re.compile(r"([A-Z0-9]+):([A-Z]+)")
+# The exchange suffixes the price feed writes after a dot. Only before one of
+# these is a colon a dot: anything else may be an exchange or a pair, and stays.
+# Migration 0013 carries a copy of this list and of the next.
+_SUFFIXES = frozenset(
+    "AS AX BK BO BR CO DE F HE HK IR JK KL KQ KS L LS MC MI MX NS NZ OL PA SA SI "  # noqa: SIM905
+    "SS ST SW SZ T TO TW TWO V VI".split()
+)
 # Exchanges written before the colon: what follows them is not a suffix.
 _EXCHANGES = frozenset(
-    {
-        "AMEX",
-        "AMS",
-        "ASX",
-        "BATS",
-        "EPA",
-        "ETR",
-        "FRA",
-        "HKG",
-        "LON",
-        "LSE",
-        "NASDAQ",
-        "NSE",
-        "NYSE",
-        "SGX",
-        "TPE",
-        "TSE",
-    }
+    "AMEX AMS ARCA ASX BATS BIT BKK BME BOM CPH CRYPTO CURRENCY CVE EBR ELI EPA "  # noqa: SIM905
+    "ETR FOREX FRA HEL HKG IDX INDEXDJX INDEXNASDAQ INDEXSP ISE JSE KLSE KRX LON "
+    "LSE MUTF NASDAQ NSE NYSE NYSEARCA NZE OTC OTCMKTS SGX SHA SHE STO SWX TPE "
+    "TSE TSX TSXV VIE".split()
 )
 MAX_PROBLEMS = 200
 
@@ -170,7 +163,7 @@ def _key(name: str) -> str:
 def _dotted(ticker: str | None) -> str | None:
     """``ABCD:L`` as ``ABCD.L``; any other ticker as it is."""
     found = _COLON_TICKER.fullmatch(ticker or "")
-    if found is None or found[1] in _EXCHANGES:
+    if found is None or found[1] in _EXCHANGES or found[2] not in _SUFFIXES:
         return ticker
     return f"{found[1]}.{found[2]}"
 

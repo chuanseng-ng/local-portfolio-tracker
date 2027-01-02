@@ -54,7 +54,8 @@ does not change units or cost.
 
 Choose Split and enter the ratio as "new units" for every so many "old units": a
 two-for-one split is 2 for every 1. Units change, cost does not. A price dated
-before the split is divided by the ratio until a newer one arrives.
+before the split is divided by the ratio until a newer one arrives, and so is a
+yearly dividend per unit that you typed before it.
 
 ## Correct or undo a transaction
 
@@ -131,6 +132,11 @@ was. You can type your own figure under "Edit details"; it is used until the fee
 has a payment dated after the day you typed it. To go on using yours without
 changing it, tick "Use my figure instead of the price feed's" when you save; it
 holds until the feed has a payment dated after that day.
+
+After a split, the box still holds the figure as you typed it, and the page says
+what it counts for now. Ticking "Use my figure instead of the price feed's" and
+leaving the box unchanged saves that adjusted figure. If the number in the box is
+already per new unit, tick "This figure is already per unit after the split".
 [Things that can go wrong](how-it-works.md#expected-yearly-dividends).
 
 ## Import the spreadsheet
@@ -175,9 +181,11 @@ the report:
 - **Crypto** is left out unless you untick the box before checking: a Stock
   Summary row whose `Category` (the sector) is Crypto, its transactions, and the
   Cash Register rows that name it. You can also add crypto instruments by hand.
-- A ticker written with a colon before its suffix (`ABCD:L`) is imported with a
-  dot (`ABCD.L`), the form the price feed uses. A prefix form such as `LON:ABCD`
-  is left as it is.
+- A ticker written with a colon before an exchange suffix the price feed uses
+  (`ABCD:L`, `ABCD:SI`) is imported with a dot (`ABCD.L`). Any other ticker with a
+  colon is left as it is: a prefix form such as `LON:ABCD` (correct it to
+  `ABCD.L`), or a pair such as `BTC:USD` (to `BTC-USD`). Correct it under "Edit
+  details" on the instrument's page.
 - A sell of more units than were held sells what was held.
 - A `Cumulative Units` figure that does not follow from the one above it (a
   running total typed over) is not used: the Buy, Sell and Split rows are.

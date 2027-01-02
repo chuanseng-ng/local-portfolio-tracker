@@ -133,12 +133,29 @@ For example, payments of 0.20 and 0.30 make 0.50 a unit; on 180 units that is
   has no date, so the feed's payments replace it.
 - A payment the feed has missed makes the total low. The holding's page shows how
   many payments were counted.
+- A dividend paid in another currency than the holding's market is converted at
+  the latest rate. Refresh prices and the daily job fetch that rate for what you
+  hold, even if you hold nothing else in that currency. They ask for it after all
+  the prices, so a rate that does not answer leaves no price unfetched. If it
+  cannot be fetched and none from the last 7 days is stored, the feed's new figure
+  is not taken: the one already in use, or yours, stays. Refresh prices names the
+  missing rate. Adding or editing an instrument does not fetch it; the next
+  refresh does.
 - A payment whose date shifts by a few days between years can drop out of the 12
   months, or be counted twice, for a short while.
 - Shares quoted in pence are not read unless the feed names the dividend's
   currency; type the figure yourself.
 - A feed figure is dropped once its latest payment is more than a year old. A
   split recorded after the feed was last checked divides it, as for prices.
+- A figure you typed before a split's date is divided by the split ratio (by each
+  ratio in turn, if there are several); one typed on the split's day or later is
+  used as typed. What you typed is kept, so editing or undoing the split needs
+  nothing put back, and the holding's page says when it has been adjusted. A
+  figure from the spreadsheet has no date and is not adjusted; the page says so
+  once a split is recorded.
+- Choosing your figure over the feed's dates it today. If you leave a
+  split-adjusted figure unchanged when you do, the adjusted one is what is saved,
+  to 6 decimal places.
 - An unlisted instrument only ever uses the figure you type.
 
 ## The daily job and the history
@@ -163,6 +180,10 @@ sequenceDiagram
 - A history row holds cost and value of holdings, other holdings and cash
   together, with cash, unrealised and realised gain, dividends collected and
   expected yearly dividends.
+- Rows the app wrote before it counted other holdings and cash are marked
+  "holdings only". History lists them but leaves them off its chart and change
+  figure, as does the summary's chart, unless there are no other rows to draw.
+  See [upgrading](deployment.md#upgrading).
 - Rows are not recalculated when you later correct something.
 
 ## Two ways to restore
@@ -180,4 +201,9 @@ configuration.
 
 The Yearly page is different: it is worked out from the transactions each time,
 under the same average-cost rule, and its totals over all years are the summary's.
-History's dividend bars are your dividend transactions by their dates.
+History's dividend bars are your dividend transactions by their dates. They run up
+to today, even where the latest history row is older; the chart and table end at
+that row, and the page then gives both ends of the dividend period, which is
+longer than the range picked. Where the latest rows are marked "holdings only",
+the chart ends before them and the table runs on, and the page gives both days.
+Dividends dated after today are not counted.

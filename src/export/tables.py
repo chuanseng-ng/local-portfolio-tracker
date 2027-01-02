@@ -32,6 +32,10 @@ class Table:
 
 _YES_NO: Mapping[Value, str] = {0: "No", 1: "Yes"}
 _KIND_LABELS: Mapping[Value, str] = {key: label for key, label in KINDS.items()}
+_SCOPE_LABELS: Mapping[Value, str] = {
+    "all": "Holdings, other holdings and cash",
+    "holdings": "Holdings only",
+}
 _CHANGE_LABELS: Mapping[Value, str] = {
     "left_out": "Left out",
     "sell_reduced": "Sell reduced",
@@ -68,7 +72,9 @@ TABLES = (
             Column("manual_price", "Your price", "amount"),
             Column("manual_price_date", "Your price dated", "date"),
             Column(
-                "annual_dividend_per_unit", "Your yearly dividend per unit", "amount"
+                "annual_dividend_per_unit",
+                "Your yearly dividend per unit, as typed",
+                "amount",
             ),
             Column("dividend_date", "Your dividend typed on", "date"),
             Column("archived", "Archived", labels=_YES_NO),
@@ -180,6 +186,7 @@ TABLES = (
             Column(
                 "expected_annual_dividends", "Expected yearly dividends (S$)", "amount"
             ),
+            Column("scope", "Counts", labels=_SCOPE_LABELS),
         ),
         "SELECT * FROM snapshots ORDER BY date",
     ),

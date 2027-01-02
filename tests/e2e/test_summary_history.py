@@ -74,5 +74,6 @@ def test_hiding_amounts_leaves_no_figure_on_it(page: Page, summary: Site) -> Non
 
 
 def test_without_history_there_is_no_chart(page: Page, site: Site) -> None:
+    site.holdings_only()
     log_in(page, site)
     expect(page.locator(".summary-chart")).to_have_count(0)

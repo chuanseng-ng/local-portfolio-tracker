@@ -21,8 +21,14 @@ from setup.db import DB_FILENAME, connect
 
 @pytest.fixture
 def seeded(config: Config) -> Flask:
+    """The demo's listed holdings alone: each test adds what else it wants."""
     app = create_app(replace(config, demo=True))
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    with closing(connect(config.data_dir / DB_FILENAME)) as conn:
+        conn.executescript(
+            "DELETE FROM cash_entries; DELETE FROM manual_holdings;"
+            "DELETE FROM retirement_balances; DELETE FROM snapshots;"
+        )
     return app
 
 
@@ -57,6 +63,7 @@ def test_it_holds_the_summarys_totals(seeded: Flask, config: Config) -> None:
     take(config, today())
     [row] = stored(config)
     assert row["date"] == today().isoformat()
+    assert row.pop("scope") == "all"
     assert {key: Decimal(value) for key, value in row.items() if key != "date"} == {
         # Cost and value are stored to cents, as the summary shows them.
         "cost": cents(total.cost),
@@ -162,6 +169,7 @@ def test_a_fund_without_a_rate_skips_the_day(app: Flask, config: Config) -> None
 def test_an_empty_portfolio_is_a_row_of_noughts(app: Flask, config: Config) -> None:
     take(config, today())
     [row] = stored(config)
+    assert row.pop("scope") == "all"
     assert {Decimal(value) for key, value in row.items() if key != "date"} == {
         Decimal(0)
     }

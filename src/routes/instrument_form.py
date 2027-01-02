@@ -12,9 +12,10 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from domain.conversion import convert, missing_rate, rate_pair
+from domain.pricing import adjust_price_for_splits
 from domain.refresh import store_dividend
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol
 from repository import (
@@ -24,6 +25,7 @@ from repository import (
     markets,
     prices,
     submissions,
+    transactions,
 )
 from repository.instruments import Instrument
 from repository.markets import Market
@@ -49,6 +51,13 @@ UNKNOWN_TICKER = (
     "No instrument was found for {}. Check the symbol and its exchange suffix, "
     "such as .SI for Singapore."
 )
+# A colon the upgrade left as it was: LSE:ABCD, or a pair such as BTC:USD.
+COLON_TICKER = (
+    "No instrument was found for {}. The price feed takes no colon. Type the symbol "
+    "first, then a dot and its exchange's suffix, such as ABCD.L for London or "
+    "ABCD.SI for Singapore. A US symbol has no suffix. A crypto or currency pair "
+    "takes a hyphen instead, such as BTC-USD."
+)
 
 
 @dataclass(frozen=True)
@@ -62,6 +71,7 @@ class Details:
     annual_dividend_per_unit: Decimal | None
     unlisted: bool = False
     use_own_dividend: bool = False  # over the price feed's
+    dividend_per_new_unit: bool = False  # the figure needs no split adjustment
 
 
 @dataclass(frozen=True)
@@ -210,6 +220,7 @@ def _read(
         numbers["annual_dividend_per_unit"],
         unlisted,
         use_own,
+        bool(form.get("dividend_per_new_unit")),
     ), errors
 
 
@@ -242,7 +253,8 @@ def _look_up(
     try:
         quote = feed.quote(ticker) if feed else None
     except UnknownSymbol:
-        return Refused({"ticker": UNKNOWN_TICKER.format(ticker)})
+        message = COLON_TICKER if ":" in ticker else UNKNOWN_TICKER
+        return Refused({"ticker": message.format(ticker)})
     except BadQuote:
         unusable = True
     except FeedUnavailable:
@@ -314,12 +326,36 @@ def _write(
         sector=details.sector,
         ticker=ticker,
         manual_price=details.manual_price,
-        annual_dividend_per_unit=details.annual_dividend_per_unit,
+        annual_dividend_per_unit=_dividend_to_save(conn, details, instrument_id),
         today=today,
         unlisted=details.unlisted,
-        use_own_dividend=details.use_own_dividend,
+        use_own_dividend=details.use_own_dividend or details.dividend_per_new_unit,
     )
     return instrument_id, ticker
+
+
+def _dividend_to_save(
+    conn: sqlite3.Connection, details: Details, instrument_id: int
+) -> Decimal | None:
+    """The yearly dividend to store.
+
+    The box on the form holds the figure as it was typed. Choosing it over the
+    feed's dates it today, and a figure dated today is not split-adjusted; so
+    one left as it was is stored as what it counts for now, to the places that
+    can be typed. One the owner changed, or says is already per new unit, is
+    stored as it stands.
+    """
+    typed = details.annual_dividend_per_unit
+    if not details.use_own_dividend or details.dividend_per_new_unit or typed is None:
+        return typed
+    old = instruments.get(conn, instrument_id)
+    if old is None or typed != old.annual_dividend_per_unit:
+        return typed
+    history = transactions.list_for_instrument(conn, instrument_id)
+    adjusted, changed = adjust_price_for_splits(typed, old.dividend_date, history)
+    if not changed:
+        return typed
+    return adjusted.quantize(Decimal(1).scaleb(-_PRICE_DP), rounding=ROUND_HALF_UP)
 
 
 def _record_quote(

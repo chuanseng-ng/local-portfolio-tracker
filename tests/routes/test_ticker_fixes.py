@@ -243,3 +243,31 @@ def test_a_quote_that_cannot_be_used_is_not_called_an_outage(
     )
     assert "could not be reached" not in text
     assert "Save without checking" in page
+
+
+# --- a ticker written with a colon -------------------------------------------
+
+NO_COLON = (
+    "No instrument was found for LSE:ABCD. The price feed takes no colon. Type the "
+    "symbol first, then a dot and its exchange's suffix, such as ABCD.L for London "
+    "or ABCD.SI for Singapore. A US symbol has no suffix. A crypto or currency pair "
+    "takes a hyphen instead, such as BTC-USD."
+)
+
+
+def test_saving_a_prefixed_ticker_says_how_to_correct_it(
+    app: Flask, auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    held = held_with_ticker(portfolio, "LSE:ABCD")
+    portfolio.conn.execute("UPDATE instruments SET ticker_checked = 0")
+    portfolio.conn.commit()
+    use_feed(app, quoted("ABCD.L"))
+    assert NOT_CHECKED in auth_client.get(f"/instruments/{held}").text
+
+    page = save(auth_client, held, ticker="LSE:ABCD")
+
+    assert NO_COLON in text_of(page)
+    assert only(portfolio).ticker == "LSE:ABCD"
+
+    save(auth_client, held, ticker="ABCD.L", confirmed_ticker="ABCD.L", **shown("SGD"))
+    assert (only(portfolio).ticker, only(portfolio).ticker_checked) == ("ABCD.L", True)

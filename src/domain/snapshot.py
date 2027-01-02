@@ -13,7 +13,14 @@ from repository import cash_entries, markets, other_assets, snapshots
 
 
 def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
-    """Write and commit the row for ``day``.
+    """``write_snapshot``, committed."""
+    missing = write_snapshot(conn, day)
+    conn.commit()
+    return missing
+
+
+def write_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
+    """Write the row for ``day``. The caller commits.
 
     As on the summary, a holding without a price is left out. A market or an
     other holding without an exchange rate cannot be: a row of history without
@@ -45,7 +52,6 @@ def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
     missing += sorted(held - rates.keys() - set(missing))
     if missing:
         snapshots.record_skip(conn, day, tuple(missing))
-        conn.commit()
         return tuple(missing)
     total = totals(buckets)
     worth = net_worth(
@@ -68,5 +74,4 @@ def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
         dividends_collected=total.dividends,
         expected_annual_dividends=total.expected_annual_dividends,
     )
-    conn.commit()
     return ()

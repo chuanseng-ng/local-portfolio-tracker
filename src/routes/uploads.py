@@ -15,6 +15,7 @@ from flask import Request, request
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from routes.errors import error_page
 from setup.auth import require_login
 
 # The rest of the form, around a file of the largest size.
@@ -59,8 +60,8 @@ def admit_upload() -> ResponseReturnValue | None:
 
 
 def too_large(error: RequestEntityTooLarge) -> ResponseReturnValue:
-    """A sentence on the upload's own page; other routes answer as they did."""
+    """A sentence on the upload's own page; other routes get the app's error page."""
     upload = _UPLOADS.get(request.endpoint or "")
     if upload is None:
-        return error
+        return error_page(error)
     return upload[1](), 413
