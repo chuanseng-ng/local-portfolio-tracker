@@ -7,6 +7,8 @@ import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
 
+from domain.history import Day
+
 
 def save(
     conn: sqlite3.Connection,
@@ -63,6 +65,28 @@ def latest_skip(conn: sqlite3.Connection) -> Skip | None:
     if row is None:
         return None
     return Skip(dt.date.fromisoformat(row["date"]), tuple(row["currencies"].split(",")))
+
+
+def skips(conn: sqlite3.Connection) -> list[Skip]:
+    """Every day skipped since a row was last written, oldest first."""
+    rows = conn.execute("SELECT date, currencies FROM snapshot_skips ORDER BY date")
+    return [
+        Skip(dt.date.fromisoformat(r["date"]), tuple(r["currencies"].split(",")))
+        for r in rows
+    ]
+
+
+def days(conn: sqlite3.Connection) -> list[Day]:
+    """Every row of history, oldest first."""
+    rows = conn.execute("SELECT date, cost, value FROM snapshots ORDER BY date")
+    return [
+        Day(
+            dt.date.fromisoformat(r["date"]),
+            Decimal(r["cost"]),
+            Decimal(r["value"]),
+        )
+        for r in rows
+    ]
 
 
 def exists(conn: sqlite3.Connection, day: dt.date) -> bool:

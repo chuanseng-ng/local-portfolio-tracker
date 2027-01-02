@@ -1549,6 +1549,256 @@ a.ledger-row:hover .entry,
     }
 }
 
+/* --- pages: history -------------------------------------------------------- */
+
+.statement-change {
+    max-width: 34rem;
+    margin-top: 0.5rem;
+    font-size: var(--text-large);
+}
+
+.statement-change strong {
+    white-space: nowrap;
+}
+
+.statement-change + .soft {
+    margin-top: 0.25rem;
+}
+
+.history-chart {
+    margin: 0;
+}
+
+.chart-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin-bottom: 0.75rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.key-line {
+    width: 1.5rem;
+    height: 0.9rem;
+}
+
+/* The amounts stand beside the plot and the dates under it, as writing, so
+   that neither is stretched with the drawing. */
+.chart-grid {
+    --plot: 220px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.5rem;
+    font-size: var(--text-small);
+    font-stretch: var(--narrow);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    color: var(--ink-soft);
+}
+
+/* Each amount's middle is on its ruled line. */
+.chart-scale {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-end;
+    height: calc(var(--plot) + 1.25em);
+    margin-top: -0.625em;
+}
+
+.chart-plot {
+    display: block;
+    width: 100%;
+    height: var(--plot);
+    overflow: visible;
+}
+
+.chart-dates {
+    display: flex;
+    grid-column: 2;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+}
+
+@media (min-width: 768px) {
+    .chart-grid {
+        --plot: 300px;
+    }
+}
+
+/* The drawing is stretched to its box; the strokes are not. */
+.chart-plot * {
+    vector-effect: non-scaling-stroke;
+}
+
+.chart-rule {
+    stroke: var(--rule);
+    stroke-width: 1px;
+}
+
+.chart-value,
+.chart-cost {
+    fill: none;
+    stroke-linejoin: round;
+}
+
+.chart-value {
+    stroke: var(--ink);
+    stroke-width: 2px;
+}
+
+.chart-cost {
+    stroke: var(--ink-soft);
+    stroke-width: 1.5px;
+    stroke-dasharray: 6 4;
+}
+
+.chart-gain {
+    fill: var(--green-ink);
+    fill-opacity: 0.22;
+}
+
+/* Hatched, as a loss is on the bars, so that it is not told by colour alone. */
+.chart-loss {
+    stroke: none;
+}
+
+.dividends-total {
+    margin-bottom: 0.5rem;
+}
+
+.dividend-list {
+    max-width: 40rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dividend-list li {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr) minmax(6rem, auto);
+    align-items: center;
+    column-gap: 0.75rem;
+    padding: 0.375rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.dividend-list li:last-child {
+    border-bottom: 0;
+}
+
+.dividend-bar {
+    width: 100%;
+    height: 14px;
+}
+
+.days-title {
+    padding: var(--pad) var(--pad) 0;
+}
+
+.days-note {
+    margin: 0;
+    padding: 0.5rem var(--pad) var(--pad);
+}
+
+.page-count {
+    align-self: center;
+}
+
+/* On a phone the pages' two buttons and their count share one row. */
+#days .tools > * {
+    flex: 0 0 auto;
+}
+
+.phone-label {
+    display: none;
+}
+
+/* On a phone a day is two lines: the date in the margin, the value with the
+   gain beside it, and the cost under the value. */
+@media (max-width: 575.98px) {
+    .day-table,
+    .day-table tbody {
+        display: block;
+    }
+
+    .day-table {
+        --margin: 4.25rem;
+    }
+
+    .day-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .day-table .day-row {
+        display: grid;
+        grid-template-columns: var(--margin) minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+        align-items: baseline;
+        border-bottom: 1px solid var(--rule);
+    }
+
+    .day-table .day-row > * {
+        width: auto;
+        border: 0;
+    }
+
+    .day-table > tbody > tr > .day-date {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        align-self: stretch;
+        padding-left: var(--pad);
+        border-right: 1px solid var(--rule);
+        color: var(--ink-soft);
+        font-size: var(--text-small);
+        font-weight: 400;
+    }
+
+    .day-table > tbody > tr > .day-value {
+        grid-column: 2;
+        grid-row: 1;
+        padding: 0.5rem 0.5rem 0 0.75rem;
+        font-size: var(--text-large);
+        text-align: left;
+    }
+
+    /* Across both columns, so that a large gain beside the value does not
+       squeeze it; only the percentage is on its line, at the far side. */
+    .day-table > tbody > tr > .day-cost {
+        grid-column: 2 / -1;
+        grid-row: 2;
+        justify-self: start;
+        padding: 0 0.5rem 0.5rem 0.75rem;
+        color: var(--ink-soft);
+        font-size: var(--text-small);
+        text-align: left;
+    }
+
+    .day-table > tbody > tr > .day-gain {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+    }
+
+    .phone-label {
+        display: inline;
+    }
+
+    .dividend-list li {
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 0.125rem;
+    }
+
+    .dividend-list .dividend-bar {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+}
+
 /* --- pages: holdings ------------------------------------------------------- */
 
 .market-tabs {

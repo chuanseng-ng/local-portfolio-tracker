@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from domain.history import Dividend
 from domain.ledger import Txn
 
 
@@ -79,6 +80,25 @@ def _values(txn: Txn, remarks: str | None) -> tuple[str | None, ...]:
         _text(old),
         remarks,
     )
+
+
+def dividends(conn: sqlite3.Connection) -> list[Dividend]:
+    """Every dividend entry, whatever became of its instrument."""
+    rows = conn.execute(
+        "SELECT t.date, t.units, t.price, m.currency FROM transactions t "
+        "JOIN instruments i ON i.id = t.instrument_id "
+        "JOIN markets m ON m.code = i.market_code "
+        "WHERE t.type = 'Div' ORDER BY t.date, t.id"
+    )
+    return [
+        Dividend(
+            date.fromisoformat(r["date"]),
+            r["currency"],
+            # As the ledger adds a dividend to a position.
+            Decimal(r["units"]) * Decimal(r["price"]),
+        )
+        for r in rows
+    ]
 
 
 def list_for_instrument(conn: sqlite3.Connection, instrument_id: int) -> list[Txn]:
