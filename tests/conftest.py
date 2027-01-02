@@ -1,7 +1,7 @@
 """Shared fixtures. All credentials here are invented."""
 
 import socket
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -20,6 +20,23 @@ from setup.config import DEFAULT_TIMEZONE, Config
 def today() -> date:
     """The app's today, which need not be the machine's."""
     return clock.today_in(ZoneInfo(DEFAULT_TIMEZONE))
+
+
+# The app's clock stands here for the whole run, noon on 2 January 2027 in
+# Singapore, so that no result depends on when the run is. The tests' dated
+# figures are around that day. A test that needs the clock to move sets its own.
+NOW = datetime(2027, 1, 2, 4, tzinfo=UTC)
+
+_STOPPED_CLOCK = pytest.MonkeyPatch()
+
+
+# A hook, not a fixture: test modules read ``today()`` as they are collected.
+def pytest_configure() -> None:
+    _STOPPED_CLOCK.setattr(clock, "utc_now", lambda: NOW)
+
+
+def pytest_unconfigure() -> None:
+    _STOPPED_CLOCK.undo()
 
 
 _LOOPBACK = ("127.0.0.1", "::1", "localhost")
