@@ -3,14 +3,16 @@
 {% from "_macros.html" import price %}
 
 {% macro instrument_fields(form, errors, check, markets, labels, categories, max_lengths,
-                           fixed_market=none, symbol="") %}
+                           fixed_market=none, symbol="", stored_ticker=none) %}
   {#- The first field, down the form, that a refused save is about. #}
   {% set first_invalid = ["name", "market", "category", "sector", "ticker",
       "manual_price", "annual_dividend_per_unit"]|select("in", errors)|first|default("") %}
   {% set money_label = " (" ~ symbol ~ ")" if symbol else "" %}
 
-  {% macro field(name, label, hint="", mode="text", amount=false, width="col-sm-6") %}
-    <div class="{{ width }}">
+  {#- `other_hint` is the one to show instead with "Not listed" ticked. #}
+  {% set ticked = form.get("unlisted") == "1" %}
+  {% macro field(name, label, hint="", mode="text", amount=false, width="col-sm-6", other_hint="") %}
+    <div class="{{ width }}{% if name == 'ticker' %} listed-only{% endif %}">
       <label class="form-label" for="{{ name }}">{{ label }}</label>
       <input class="form-control{% if amount %} amount-input{% endif %}{% if errors[name] %} is-invalid{% endif %}"
              id="{{ name }}" name="{{ name }}"
@@ -18,10 +20,11 @@
              {% if name == "ticker" %}autocapitalize="characters" spellcheck="false"{% endif %}
              {% if name in max_lengths %}maxlength="{{ max_lengths[name] }}"{% endif %}
              {% if errors[name] %}aria-invalid="true" aria-describedby="{{ name }}-error"
-             {% elif hint %}aria-describedby="{{ name }}-hint"{% endif %}
+             {% elif hint %}aria-describedby="{{ name }}-{{ 'unlisted-' if other_hint and ticked }}hint"{% endif %}
              {% if first_invalid == name %}autofocus{% endif %}>
       {% if errors[name] %}<div class="invalid-feedback" id="{{ name }}-error" role="alert">{{ errors[name] }}</div>
-      {% elif hint %}<div class="form-text" id="{{ name }}-hint">{{ hint }}</div>{% endif %}
+      {% elif hint %}<div class="form-text{% if other_hint %} listed-only{% endif %}" id="{{ name }}-hint">{{ hint }}</div>
+        {%- if other_hint %}<div class="form-text unlisted-only" id="{{ name }}-unlisted-hint">{{ other_hint }}</div>{% endif %}{% endif %}
     </div>
   {% endmacro %}
 
@@ -57,9 +60,22 @@
     {% for category in categories %}{% set _ = options.append((category, category)) %}{% endfor %}
     {{ select("category", "Category", options, form.get("category")) }}
     {{ field("sector", "Sector") }}
+    <div class="col-12">
+      <label class="check-line">
+        <input type="checkbox" id="unlisted" name="unlisted" value="1" aria-describedby="unlisted-hint"
+               {% if form.get("unlisted") == "1" %}checked{% endif %}>
+        Not listed on an exchange</label>
+      <div class="form-text" id="unlisted-hint">
+        For private shares, bonds, savings bonds and anything else without a ticker. You type its price yourself.
+        {%- if stored_ticker %}
+          <div class="warning unlisted-only">The ticker {{ stored_ticker }} and its feed prices will no longer be used.</div>
+        {%- endif %}
+      </div>
+    </div>
     {{ field("ticker", "Ticker", "Optional. It is looked up before it is saved.") }}
     {{ field("manual_price", "Manual price" ~ money_label,
-             "Used until the price feed has a newer price. Leave blank to rely on the feed.", "decimal", true) }}
+             "Used until the price feed has a newer price. Leave blank to rely on the feed.", "decimal", true,
+             other_hint="The price of one unit. Only you change it.") }}
     {{ field("annual_dividend_per_unit", "Yearly dividend per unit" ~ money_label,
              "Used for expected dividends and yield.", "decimal", true) }}
   </div>
@@ -71,7 +87,10 @@
   {% if not check %}
     <button type="submit" class="btn btn-primary">{{ save_label }}</button>
   {% else %}
-    <div class="ticker-check" role="group" aria-labelledby="ticker-check-found" tabindex="-1" autofocus>
+    {#- With the box ticked the ticker counts for nothing, nor does its check:
+        this saves past it, and past the panel's required tick. #}
+    <button type="submit" class="btn btn-primary unlisted-only" formnovalidate>{{ save_label }}</button>
+    <div class="ticker-check listed-only" role="group" aria-labelledby="ticker-check-found" tabindex="-1" autofocus>
       {% set quote = check.quote %}
       {% if quote %}
         <p class="ticker-found" id="ticker-check-found">{{ check.ticker }}: {{ quote.name }}, {{ quote.currency }}, last

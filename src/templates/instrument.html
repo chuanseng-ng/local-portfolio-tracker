@@ -13,7 +13,8 @@
     <div class="part">
       <h1>{{ instrument.name }}</h1>
       <p class="aside">{{ [instrument.ticker, instrument.category, instrument.sector]|select|join(", ") }}.
-        All amounts in {{ symbol }}.</p>
+        All amounts in {{ symbol }}.
+        {%- if instrument.unlisted %} <span class="tag">unlisted</span>{% endif %}</p>
       {% if instrument.ticker and not instrument.ticker_checked %}
         <p class="warning">This ticker has not been checked yet. Save details to check it.</p>
       {% endif %}
@@ -42,7 +43,7 @@
               <dd>{{ price(v.last_price, symbol) }}</dd>
             </div>
           </dl>
-          {% if holding.used %}{{ price_in_use(holding.used, holding.unused, symbol) }}{% endif %}
+          {% if holding.used %}{{ price_in_use(holding.used, holding.unused, symbol, instrument.unlisted) }}{% endif %}
           {% if instrument.ticker_currency and instrument.ticker_currency != market.currency %}
             <p class="soft mt-2">Prices for this ticker arrive in {{ instrument.ticker_currency }} and are converted at the latest rate.</p>
           {% endif %}
@@ -63,13 +64,13 @@
 
         <details class="disclosure" {% if errors or check %}open{% endif %}>
           <summary>Edit details</summary>
-          <form class="disclosure-body" method="post"
+          <form class="disclosure-body instrument-form" method="post"
                 action="{{ url_for('instrument.edit', instrument_id=instrument.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="submission_id" value="{{ submission_id }}">
             {% if errors.form %}<div class="flash flash-error" role="alert">{{ errors.form }}</div>{% endif %}
             {{ instrument_fields(form, errors, check, [], labels, categories, max_lengths,
-                                 fixed_market=market, symbol=symbol) }}
+                                 fixed_market=market, symbol=symbol, stored_ticker=instrument.ticker) }}
             <div class="form-save">{{ instrument_save(check, "Save details") }}</div>
           </form>
         </details>
@@ -106,4 +107,8 @@
       </section>
     </div>
   </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/instrument_form.js') }}"></script>
 {% endblock %}

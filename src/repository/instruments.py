@@ -25,6 +25,7 @@ class Instrument:
     ticker_checked: bool  # the feed has answered for it, or the owner said so
     last_fetch_failed_on: dt.date | None  # None while the last fetch worked
     ticker_currency: str | None  # accepted for this ticker, if any has been
+    unlisted: bool = False  # not on an exchange: no ticker, never fetched
 
 
 def _decimal(text: str | None) -> Decimal | None:
@@ -58,11 +59,12 @@ def _instrument(row: sqlite3.Row) -> Instrument:
             else None
         ),
         ticker_currency=row["ticker_currency"],
+        unlisted=bool(row["unlisted"]),
     )
 
 
 def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
-    """Those to fetch a price for: not archived, with a ticker.
+    """Those to fetch a price for: listed, not archived, with a ticker.
 
     The one longest without a price comes first, so that a run that is cut short
     does not leave the same ones out each time: never priced, then the oldest
@@ -70,7 +72,7 @@ def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
     """
     rows = conn.execute(
         "SELECT * FROM instruments "
-        "WHERE archived = 0 AND trim(ifnull(ticker, '')) <> '' "
+        "WHERE archived = 0 AND unlisted = 0 AND trim(ifnull(ticker, '')) <> '' "
         # NULL, for none, sorts first.
         "ORDER BY (SELECT max(date) FROM prices WHERE source = 'feed' "
         "AND instrument_id = instruments.id), name COLLATE NOCASE, id"
@@ -156,8 +158,11 @@ def update_details(
     manual_price: Decimal | None,
     annual_dividend_per_unit: Decimal | None,
     today: dt.date,
+    unlisted: bool = False,
 ) -> None:
     """Save the edit form.
+
+    An unlisted instrument keeps no ticker and no feed price.
 
     A manual price is dated ``today`` when it is new. Saving the same figure
     again keeps its date, so that changing some other detail does not pass an
@@ -169,6 +174,9 @@ def update_details(
     if old is None:
         raise LookupError(f"No instrument {id}")
     price_date = old.manual_price_date
+    if unlisted:
+        ticker = None
+        prices.delete_feed_prices(conn, id)
     if manual_price != old.manual_price:
         price_date = None if manual_price is None else today
     if ticker != old.ticker:
@@ -182,8 +190,8 @@ def update_details(
             prices.delete_feed_prices(conn, id)
     conn.execute(
         "UPDATE instruments SET category = ?, sector = ?, ticker = ?, "
-        "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ? "
-        "WHERE id = ?",
+        "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ?, "
+        "unlisted = ? WHERE id = ?",
         (
             category,
             sector,
@@ -191,6 +199,7 @@ def update_details(
             _text(manual_price),
             None if price_date is None else price_date.isoformat(),
             _text(annual_dividend_per_unit),
+            unlisted,
             id,
         ),
     )

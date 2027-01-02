@@ -55,7 +55,9 @@ def load_holding(
         return Price(source, amount, day, adjusted)
 
     manual = instrument.manual_price
-    feed = prices.latest_feed_price(conn, instrument.id)
+    feed = (
+        None if instrument.unlisted else prices.latest_feed_price(conn, instrument.id)
+    )
     used, unused = choose_price(
         None
         if manual is None

@@ -120,8 +120,8 @@ replace the container with one that has the same port, folder and environment.
 Until the first release, the database layout may change without an upgrade
 step: after updating such a version, an older database may not work.
 
-Daily history rows written by the app before it kept unlisted funds, CPF and SRS
-counted listed holdings only. From that version they also count unlisted funds
+Daily history rows written by the app before it kept other holdings, CPF and SRS
+counted listed holdings only. From that version they also count other holdings
 and cash, so the history shows a step on the upgrade day. Rows imported from the
 spreadsheet already counted all three. Stored rows are not changed.
 
@@ -164,6 +164,11 @@ holding says so. With no rate from the last 7 days, no price is stored.
 Changing or removing an instrument's ticker removes the prices the feed gave for
 it, so it shows "no price" until the new ticker supplies one. Manual prices stay.
 
+An instrument marked "Not listed on an exchange" has no ticker and is never
+asked of the feed: its price is the one you type. The upgrade that added the
+mark set it on every instrument that had no ticker; untick it where that is
+wrong.
+
 ## The daily job and backups
 
 Each day at `PORTFOLIO_DAILY_JOB_TIME` (default `00:05`) the app fetches prices,
@@ -173,11 +178,11 @@ day when it next starts that day, without fetching a second time. Days it was of
 stay missing. With the feed off it still records and backs up. The job follows
 the clock as it is, so putting the clock right does not stall it.
 
-A day's cost and value are those of your listed holdings, unlisted funds and
+A day's cost and value are those of your listed holdings, other holdings and
 cash together, as the spreadsheet's history rows have them. CPF and SRS are not
 part of them.
 
-If a market you hold, or the currency of an unlisted fund, has no exchange rate
+If a market you hold, or the currency of an other holding, has no exchange rate
 at all, the day's totals are not recorded, since they would leave that part out.
 The summary says so until a later day is recorded, and the day is tried again
 like any day not recorded; the backup is still made.

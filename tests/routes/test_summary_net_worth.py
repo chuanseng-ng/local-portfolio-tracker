@@ -50,7 +50,7 @@ def test_everything_by_hand(auth_client: FlaskClient, two_markets: Portfolio) ->
     assert "Everything together" in visible_text(page)
     assert block(page) == [
         "Listed holdings S$ 1,525.00",
-        "Unlisted funds S$ 21,130.00",
+        "Other holdings S$ 21,130.00",
         "Cash S$ 500.25",
         "Total S$ 23,155.25",
         "CPF and SRS S$ 180,000.00",
@@ -101,7 +101,7 @@ def test_funds_alone_with_no_holdings(
 ) -> None:
     add_fund(portfolio, value="10")
     assert block(summary(auth_client)) == [
-        "Unlisted funds S$ 10.00",
+        "Other holdings S$ 10.00",
         "Total S$ 10.00",
     ]
 
@@ -140,10 +140,10 @@ def test_a_left_out_fund_is_said(
     add_fund(two_markets, value="5")
     add_fund(two_markets, "Maple Note", value="999", currency="TWD")
     page = summary(auth_client)
-    assert "1 unlisted fund has no exchange rate and is left out." in visible_text(page)
-    assert block(page)[1] == "Unlisted funds S$ 5.00"
+    assert "1 other holding has no exchange rate and is left out." in visible_text(page)
+    assert block(page)[1] == "Other holdings S$ 5.00"
     add_fund(two_markets, "Lantern Income Plan", value="999", currency="TWD")
-    assert "2 unlisted funds have no exchange rate and are left out." in visible_text(
+    assert "2 other holdings have no exchange rate and are left out." in visible_text(
         summary(auth_client)
     )
 
@@ -159,7 +159,7 @@ def test_stale_figures_are_said_with_the_oldest_date(
     fund_day = long_date(today() - timedelta(days=200))
     cpf_day = long_date(today() - timedelta(days=300))
     assert (
-        "2 unlisted funds have not been updated lately. "
+        "2 other holdings have not been updated lately. "
         f"The oldest figure is from {fund_day}." in seen
     )
     assert (

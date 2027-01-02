@@ -90,18 +90,37 @@ imported trades have none of their own.
 
 ## Other assets and the summary
 
-Other assets is in More. It holds unlisted funds (a name, currency, cost,
-current value, date and remarks) and CPF and SRS balances. Rows that came from
-the spreadsheet are there already. Entries can be added, changed and deleted,
-and a deletion undone. A figure more than 90 days old is tagged as not updated
-lately, and still counts. Changing an amount moves the date to today unless you
-set the date yourself. A fund in a currency with no exchange rate on file is
-left out of the totals on screen, and said so, and no day of history is recorded
-until there is a rate. Refreshing prices fetches the rates of funds too.
+Other assets is in More. It holds other holdings (a name, type, currency, cost,
+current value, date and remarks) and CPF and SRS balances. A holding's type is
+Fund, Private shares, Property, Fixed deposit, Insurance policy, Crypto or
+Other, and the page groups them by it. Rows that came from the spreadsheet are
+there already, as funds. Entries can be added, changed and deleted, and a
+deletion undone. A figure more than 90 days old is tagged as not updated lately,
+and still counts. Changing an amount moves the date to today unless you set the
+date yourself. A holding in a currency with no exchange rate on file is left out
+of the totals on screen, and said so, and no day of history is recorded until
+there is a rate. Refreshing prices fetches the rates of these holdings too.
 
-The summary opens with your listed holdings alone. Once there is cash, a fund or
-a balance, "Everything together" adds them up in S$: listed holdings, unlisted
-funds and cash make the total, and CPF and SRS make a second total with it.
+The summary opens with your listed holdings alone. Once there is cash, an other
+holding or a balance, "Everything together" adds them up in S$: listed holdings,
+other holdings and cash make the total, and CPF and SRS make a second total with
+it. With holdings of more than one type, each type has its own line.
+
+### Something that is not listed
+
+There are two ways to record it.
+
+- **As a holding with transactions and a typed price.** On the instrument form,
+  tick "Not listed on an exchange" and type the price of one unit. You record
+  buys, sells and dividends as for a share, so you get units, average cost,
+  realised gain and dividends. It is never asked of the price feed: update the
+  price yourself. Suits private shares and bonds that you hold in units. It is
+  in the currency of one of the markets.
+- **As an other-holdings entry.** Just what it cost and what it is worth, on
+  Other assets. No transactions and no dividends. Suits property, a fixed
+  deposit or an insurance policy.
+
+Use one or the other for a thing, not both, or it is counted twice.
 
 ## Documentation
 
@@ -121,15 +140,16 @@ funds and cash make the total, and CPF and SRS make a second total with it.
   undo of the latest change, and the effect shown before saving
 - Average cost, realised and unrealised gain, dividends
 - A cash ledger with a running balance, kept by hand and by trades
-- Unlisted funds, CPF and SRS, and totals that include them and the cash
-- Adding and editing instruments, with a check of the ticker
+- Other holdings by type, CPF and SRS, and totals that include them and the cash
+- Adding and editing instruments, with a check of the ticker, or marked as not
+  listed and priced by hand
 - Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
   demand; a manual price per instrument. Of the manual price and the feed's, the
   one dated later is used, and the manual one on the same day
-- A daily record of the totals (listed holdings, unlisted funds and cash) and
-  the cash balance (skipped, and said so, while a market or an unlisted fund has
-  no exchange rate), and daily backups. Rows the app wrote before it kept
-  unlisted funds counted listed holdings only, so the history shows a step on the
+- A daily record of the totals (listed holdings, other holdings and cash) and
+  the cash balance (skipped, and said so, while a market or an other holding has
+  no exchange rate), and daily backups. Rows the app wrote before it kept other
+  holdings counted listed holdings only, so the history shows a step on the
   upgrade day; rows imported from the spreadsheet counted funds and cash already
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report

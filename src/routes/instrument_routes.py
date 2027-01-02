@@ -59,6 +59,7 @@ def _stored_form(instrument: Instrument) -> dict[str, str]:
         "ticker": instrument.ticker or "",
         "manual_price": text(instrument.manual_price),
         "annual_dividend_per_unit": text(instrument.annual_dividend_per_unit),
+        "unlisted": "1" if instrument.unlisted else "",
     }
 
 
@@ -73,6 +74,10 @@ def _page(
     assert market  # noqa: S101 - the database holds it to one of them
     # A negative limit means no limit to SQLite.
     history = transactions.list_filtered(conn, instrument_id=instrument.id, limit=-1)
+    # With the box ticked the script sends no ticker. A refused form still holds
+    # the saved one, so that unticking does not drop it unsaid.
+    if form.get("unlisted") and not form.get("ticker"):
+        form = dict(form) | {"ticker": instrument.ticker or ""}
     return render_template(
         "instrument.html",
         instrument=instrument,

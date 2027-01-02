@@ -166,7 +166,7 @@ def test_one_stale_figure_of_each_kind(
     seen = visible_text(summary(auth_client))
     fund_day = long_date(today() - timedelta(days=100))
     cpf_day = long_date(today() - timedelta(days=91))
-    assert f"1 unlisted fund has not been updated since {fund_day}." in seen
+    assert f"1 other holding has not been updated since {fund_day}." in seen
     assert f"1 CPF or SRS balance has not been updated since {cpf_day}." in seen
 
 
@@ -182,7 +182,7 @@ def test_several_stale_figures_of_each_kind(
     fund_day = long_date(today() - timedelta(days=200))
     cpf_day = long_date(today() - timedelta(days=300))
     assert (
-        "2 unlisted funds have not been updated lately. "
+        "2 other holdings have not been updated lately. "
         f"The oldest figure is from {fund_day}." in seen
     )
     assert (
@@ -274,7 +274,7 @@ def test_undo_does_not_make_a_second_fund_of_a_name(
     token = delete(auth_client, "funds", add_fund(portfolio, "Harbour <b>Fund"))
     add_fund(portfolio, "harbour <b>fund", value="7")
     page = undo(auth_client, token)
-    assert "Not restored: a fund named Harbour &lt;b&gt;Fund already exists." in page
+    assert "Not restored: a holding named Harbour &lt;b&gt;Fund already exists." in page
     assert "Harbour <b>Fund" not in page
     assert [f.value for f in funds(portfolio)] == [D(7)]
 
@@ -309,17 +309,17 @@ def test_only_left_out_funds_are_counted_in_words(
 ) -> None:
     add_fund(portfolio, currency="USD")
     assert statement(auth_client.get("/other-assets").text) == (
-        "Outside the market you have 1 unlisted fund, "
+        "Outside the market you have 1 other holding, "
         "left out because it has no exchange rate."
     )
     add_fund(portfolio, "Maple Note", currency="USD")
     assert statement(auth_client.get("/other-assets").text) == (
-        "Outside the market you have 2 unlisted funds, "
+        "Outside the market you have 2 other holdings, "
         "left out because they have no exchange rate."
     )
     add_balance(portfolio, amount="10")
     assert statement(auth_client.get("/other-assets").text) == (
-        "Outside the market you have 2 unlisted funds, "
+        "Outside the market you have 2 other holdings, "
         "left out because they have no exchange rate, and S$ 10.00 in CPF and SRS."
     )
 

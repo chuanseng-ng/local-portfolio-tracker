@@ -1,4 +1,4 @@
-"""Checking a typed unlisted fund or CPF balance, and putting one back."""
+"""Checking a typed other holding or CPF balance, and putting one back."""
 
 from __future__ import annotations
 
@@ -13,7 +13,12 @@ from typing import Any
 
 from domain.cash import cents
 from repository import other_assets
-from repository.other_assets import ACCOUNTS, RetirementBalance, UnlistedFund
+from repository.other_assets import (
+    ACCOUNTS,
+    KINDS,
+    RetirementBalance,
+    UnlistedFund,
+)
 from routes.cash_form import finer_than_cents
 from routes.portfolio import plain, today
 from routes.transaction_form import parse_date
@@ -26,7 +31,7 @@ OTHER = "Other"
 MAX_NAME = 100
 MAX_REMARKS = 200
 _NO_NAME = "Enter a name."
-_NAME_TAKEN = "A fund with this name already exists."
+_NAME_TAKEN = "A holding with this name already exists."
 _ACCOUNT_TAKEN = "This account already has a balance. Update it instead."
 _NOT_A_NUMBER = "Enter the amount as a number, such as 1000.50."
 _NEGATIVE = "Enter an amount of 0 or more."
@@ -92,7 +97,7 @@ def evaluate_fund(
     symbols: Mapping[str, str],
     editing: UnlistedFund | None = None,
 ) -> tuple[UnlistedFund | None, dict[str, str]]:
-    """The fund a submitted form asks for, or what is wrong with it.
+    """The other holding a submitted form asks for, or what is wrong with it.
 
     ``symbols`` are those of the currencies a fund may be in.
     """
@@ -109,6 +114,9 @@ def evaluate_fund(
         old is None or name.casefold() != old.casefold()
     ) and other_assets.fund_name_taken(conn, name, editing.id if editing else None):
         errors["name"] = _NAME_TAKEN
+    kind = form.get("kind", "")
+    if kind not in KINDS:
+        errors["kind"] = "Choose a type."
     currency = form.get("currency", "")
     if currency not in symbols:
         errors["currency"] = "Choose a currency."
@@ -122,7 +130,7 @@ def evaluate_fund(
     if editing:
         new_amount = (cost, value) != (cents(editing.cost), cents(editing.value))
         day = _dated(form, day, new_amount=new_amount)
-    return UnlistedFund(None, name, currency, cost, value, remarks, day), errors
+    return UnlistedFund(None, name, currency, cost, value, remarks, day, kind), errors
 
 
 def _listed_as(name: str) -> str | None:
@@ -201,6 +209,7 @@ def fund_fields(fund: UnlistedFund) -> dict[str, str]:
     """
     return {
         "name": fund.name,
+        "kind": fund.kind,
         "currency": fund.currency,
         "cost": _field(fund.cost),
         "value": _field(fund.value),
@@ -270,7 +279,7 @@ def put_fund_back(
         }
     )
     if _named(conn, fund) > twins:
-        return f"Not restored: a fund named {fund.name} already exists."
+        return f"Not restored: a holding named {fund.name} already exists."
     if fund.id is not None and other_assets.get_fund(conn, fund.id):
         fund = replace(fund, id=None)
     other_assets.add_fund(conn, fund)

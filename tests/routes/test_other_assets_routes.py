@@ -25,6 +25,7 @@ NOT_A_NUMBER = "Enter the amount as a number, such as 1000.50."
 def fund_form(**fields: str) -> dict[str, str]:
     return {
         "name": "Harbour Growth Fund",
+        "kind": "fund",
         "currency": "SGD",
         "cost": "1,000",
         "value": "1200.50",
@@ -124,7 +125,7 @@ def test_the_page_opens_with_a_sentence(
     add_balance(portfolio, amount="100000")
     add_balance(portfolio, "SRS", "80000")
     assert statement(auth_client.get("/other-assets").text) == (
-        "Outside the market you have S$ 21,000.00 in unlisted funds, "
+        "Outside the market you have S$ 21,000.00 in other holdings, "
         "and S$ 180,000.00 in CPF and SRS."
     )
 
@@ -135,7 +136,7 @@ def test_half_a_sentence_with_only_funds(
     add_fund(portfolio, value="21000")
     page = auth_client.get("/other-assets").text
     assert statement(page) == (
-        "Outside the market you have S$ 21,000.00 in unlisted funds."
+        "Outside the market you have S$ 21,000.00 in other holdings."
     )
     assert "No CPF or SRS balances yet." in visible_text(page)
     assert 'href="/other-assets/balances/new"' in page
@@ -149,7 +150,7 @@ def test_half_a_sentence_with_only_balances(
     assert statement(page) == (
         "Outside the market you have S$ 180,000.00 in CPF and SRS."
     )
-    assert "No unlisted funds yet." in visible_text(page)
+    assert "No other holdings yet." in visible_text(page)
 
 
 def test_an_imported_style_fund(auth_client: FlaskClient, portfolio: Portfolio) -> None:
@@ -163,7 +164,7 @@ def test_an_imported_style_fund(auth_client: FlaskClient, portfolio: Portfolio) 
         "▲ +S$ 3,000.00 (+16.67%)",
         f"as of {long_date(today())}",
         "held at bank",
-        "Total in unlisted funds S$ 21,000.00",
+        "Total in other holdings S$ 21,000.00",
     ):
         assert part in seen, part
     assert f'href="/other-assets/funds/{number}/edit"' in page
@@ -214,11 +215,11 @@ def test_a_foreign_fund_shows_its_currency_and_the_converted_figure(
         "cost US$ 900.00",
         "▲ +US$ 100.00 (+11.11%)",
         "S$ 1,350.00 in Singapore dollars",
-        "Total in unlisted funds S$ 1,350.00",
+        "Total in other holdings S$ 1,350.00",
         f"US$ 1 = S$ 1.35 (rate as of {long_date(today())})",
     ):
         assert part in seen, part
-    assert "in unlisted funds." in seen
+    assert "in other holdings." in seen
 
 
 def test_an_old_rate_is_warned_about(
@@ -239,7 +240,7 @@ def test_a_fund_without_a_rate_is_tagged_and_left_out(
     seen = visible_text(page)
     assert re.search(r'class="tag">no exchange rate, left out<', page)
     assert "Maple Note has no exchange rate and is left out." in seen
-    assert "Total in unlisted funds S$ 100.00" in seen
+    assert "Total in other holdings S$ 100.00" in seen
     assert "US$ 999.00" in seen
 
 
@@ -313,7 +314,7 @@ def test_add_a_fund(auth_client: FlaskClient, portfolio: Portfolio) -> None:
         D("1200.50"),
     )
     assert (fund.remarks, fund.as_of) == ("at bank", today())
-    assert "Fund saved." in text_of(auth_client)
+    assert "Holding saved." in text_of(auth_client)
     # Sent twice, it is saved once.
     assert auth_client.post("/other-assets/funds/new", data=sent).status_code == 302
     assert len(funds(portfolio)) == 1
@@ -350,7 +351,7 @@ def test_add_an_account_of_another_name(
     ("changes", "sentence"),
     [
         ({"name": "  "}, "Enter a name."),
-        ({"name": "harbour growth fund"}, "A fund with this name already exists."),
+        ({"name": "harbour growth fund"}, "A holding with this name already exists."),
         ({"name": "N" * 101}, "At most 100 characters"),
         ({"currency": "EUR"}, "Choose a currency."),
         ({"cost": "lots"}, NOT_A_NUMBER),
@@ -437,7 +438,7 @@ def test_update_a_fund(auth_client: FlaskClient, portfolio: Portfolio) -> None:
     assert response.status_code == 302
     [fund] = funds(portfolio)
     assert (fund.id, fund.value, fund.as_of) == (number, D("1300.00"), today())
-    assert "Fund updated." in text_of(auth_client)
+    assert "Holding updated." in text_of(auth_client)
 
 
 def test_update_a_balance(auth_client: FlaskClient, portfolio: Portfolio) -> None:
@@ -533,7 +534,7 @@ def test_delete_and_undo(
     assert response.status_code == 302
     assert read(portfolio) == []
     after = auth_client.get("/other-assets").text
-    noun = "Fund" if kind == "funds" else "Balance"
+    noun = "Holding" if kind == "funds" else "Balance"
     assert f"{noun} deleted." in visible_text(after)
     # Sent twice, it is done once and the way back is offered again.
     assert auth_client.post(path, data=sent).status_code == 302
@@ -553,7 +554,7 @@ def test_removing_the_last_one_leaves_the_page_reading_right(
     auth_client.post(path, data=stamp(auth_client, path))
     seen = text_of(auth_client)
     assert "Outside the market you have S$ 10.00 in CPF and SRS." in seen
-    assert "No unlisted funds yet." in seen
+    assert "No other holdings yet." in seen
 
 
 def test_a_page_gone_stale_changes_nothing(
@@ -566,7 +567,7 @@ def test_a_page_gone_stale_changes_nothing(
     response = auth_client.post(path, data=fund_form(value="2") | first)
     assert response.status_code == 302
     assert funds(portfolio)[0].value == 1
-    assert "This fund was changed or removed" in text_of(auth_client)
+    assert "This holding was changed or removed" in text_of(auth_client)
 
 
 def test_what_is_not_there_is_not_found(auth_client: FlaskClient) -> None:

@@ -16,12 +16,12 @@ def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
     """Write and commit the row for ``day``.
 
     As on the summary, a holding without a price is left out. A market or an
-    unlisted fund without an exchange rate cannot be: a row of history without
+    other holding without an exchange rate cannot be: a row of history without
     it would understate the day for good, so none is written, the skip is noted,
     and the currencies there is no rate for are returned. Cash is the ledger's
     balance.
 
-    Cost and value are those of the listed holdings, the unlisted funds and the
+    Cost and value are those of the listed holdings, the other holdings and the
     cash together, as the spreadsheet's history rows have them; CPF and SRS are
     no part of them.
     """

@@ -37,11 +37,13 @@ FIELDS = (
     "market",
     "category",
     "sector",
+    "unlisted",
     "ticker",
     "manual_price",
     "annual_dividend_per_unit",
 )
 _PRICE_DP = 6
+NO_PRICE_NO_TICKER = "Enter a price, since this has no ticker."
 UNKNOWN_TICKER = (
     "No instrument was found for {}. Check the symbol and its exchange suffix, "
     "such as .SI for Singapore."
@@ -57,6 +59,7 @@ class Details:
     ticker: str | None
     manual_price: Decimal | None
     annual_dividend_per_unit: Decimal | None
+    unlisted: bool = False
 
 
 @dataclass(frozen=True)
@@ -156,7 +159,9 @@ def _read(
     if len(sector) > MAX_LENGTHS["sector"]:
         errors["sector"] = f"At most {MAX_LENGTHS['sector']} characters"
 
-    ticker = _typed_ticker(form.get("ticker", ""))
+    unlisted = form.get("unlisted") == "1"
+    # Whatever was sent with the box ticked: without script the field still is.
+    ticker = "" if unlisted else _typed_ticker(form.get("ticker", ""))
     if len(ticker) > MAX_LENGTHS["ticker"]:
         errors["ticker"] = f"At most {MAX_LENGTHS['ticker']} characters"
     # Which rules out "." and "..", that a URL would read as a folder.
@@ -177,6 +182,8 @@ def _read(
                 )
             except ValueError as error:
                 errors[key] = str(error)
+        elif unlisted and key == "manual_price":
+            errors[key] = NO_PRICE_NO_TICKER
 
     if errors or market is None:
         return None, errors
@@ -188,6 +195,7 @@ def _read(
         ticker or None,
         numbers["manual_price"],
         numbers["annual_dividend_per_unit"],
+        unlisted,
     ), errors
 
 
@@ -294,6 +302,7 @@ def _write(
         manual_price=details.manual_price,
         annual_dividend_per_unit=details.annual_dividend_per_unit,
         today=today,
+        unlisted=details.unlisted,
     )
     return instrument_id, ticker
 
