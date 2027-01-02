@@ -212,9 +212,28 @@ def test_a_second_export_gives_up_waiting_and_says_why(
     carry_on.set()
     thread.join(30)
     assert response.status_code == 503
-    assert "Another export is still running" in response.text
+    assert "Another export is still running. Try again in a moment." in response.text
+    assert response.headers["Retry-After"] == "5"
     assert "Content-Disposition" not in response.headers
     assert statuses == [200]
+
+
+def test_the_wait_for_another_export_is_short() -> None:
+    # It holds one of the server's few threads all that time.
+    assert service.WAIT_SECONDS == 3
+
+
+def test_an_export_waits_for_one_that_ends_in_time(
+    auth_client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service, "WAIT_SECONDS", 30)
+    assert service._ONE_AT_A_TIME.acquire(timeout=1)
+    ending = threading.Timer(0.05, service._ONE_AT_A_TIME.release)
+    ending.start()
+    response = auth_client.post(PATHS[2])
+    ending.join()
+    assert response.status_code == 200
+    assert "Retry-After" not in response.headers
 
 
 def test_an_export_that_fails_does_not_block_the_next(
