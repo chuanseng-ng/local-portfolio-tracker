@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from domain import rate_history, refresh
+from domain.conversion import DayRate, rate_book
 from domain.ledger import Txn
 from domain.refresh import refresh_prices
 from feed.base import BadQuote, DayClose, FeedUnavailable, Quote, UnknownSymbol
@@ -70,15 +71,117 @@ def asked(feed: FakeFeed) -> list[int]:
     return [end.year for _, _, end in feed.closes_calls]
 
 
-def test_wanted_is_only_the_years_with_a_sale_or_dividend_no_rate_serves(
+def test_wanted_is_the_years_with_a_day_that_has_no_rate_of_its_own(
     conn: sqlite3.Connection,
 ) -> None:
     add(conn, ("Div", IN_2024), ("Sell", IN_2026), ("Div", dt.date(2025, 2, 3)))
     add(conn, ("Div", dt.date(2023, 2, 3)), market="SGD")
-    # Serves 2025's dividend, four days later.
+    add(conn, ("Div", dt.date(2022, 2, 3)), ticker="OWN")
+    # Serves 2025's dividend, four days later: it could still move.
     prices.set_rate(conn, "USD-SGD", dt.date(2025, 1, 30), D("1.33"))
+    # 2022's has the rate of its own day.
+    prices.set_rate(conn, "USD-SGD", dt.date(2022, 2, 3), D("1.36"))
     conn.commit()
-    assert rate_history.wanted(conn, TODAY) == [("USD", 2026), ("USD", 2024)]
+    assert rate_history.wanted(conn, TODAY) == [
+        ("USD", 2026),
+        ("USD", 2025),
+        ("USD", 2024),
+    ]
+
+
+def test_a_second_dividend_does_not_move_the_first(
+    conn: sqlite3.Connection,
+) -> None:
+    saturday = dt.date(2024, 5, 11)
+    before, friday = dt.date(2024, 5, 7), dt.date(2024, 5, 10)
+    first = add(conn, ("Div", saturday))
+    # Serves the Saturday from four days before.
+    prices.set_rate(conn, "USD-SGD", before, D("1.31"))
+    conn.commit()
+    feed = FakeFeed({}, closes={"USDSGD=X": {friday: D("1.36")}})
+    run(conn, feed)
+    assert asked(feed) == [2024]
+    settled = rate_book(conn, ["USD"]).on("USD", saturday)
+    assert settled == DayRate(D("1.36"), friday, True)
+
+    txn = Txn(None, dt.date(2024, 9, 2), "Div", D(1), D(1), D(0), None)
+    transactions.insert(conn, first, txn, None)
+    conn.commit()
+    run(conn, feed, TODAY + dt.timedelta(days=30))
+    assert rate_book(conn, ["USD"]).on("USD", saturday) == settled
+
+
+def test_a_served_day_is_not_asked_about_again_once_answered(
+    conn: sqlite3.Connection,
+) -> None:
+    add(conn, ("Div", dt.date(2024, 5, 11)))
+    feed = FakeFeed({}, closes={"USDSGD=X": {IN_2024: D("1.36")}})
+    run(conn, feed)
+    run(conn, feed, TODAY + dt.timedelta(days=400))
+    assert asked(feed) == [2024]
+
+
+def test_a_day_after_the_last_answer_is_asked_about_at_once(
+    conn: sqlite3.Connection,
+) -> None:
+    first = add(conn, ("Div", dt.date(2026, 3, 14)))
+    feed = FakeFeed({}, closes=CLOSES)
+    run(conn, feed, dt.date(2026, 3, 16))
+    txn = Txn(None, dt.date(2026, 3, 17), "Div", D(1), D(1), D(0), None)
+    transactions.insert(conn, first, txn, None)
+    conn.commit()
+    run(conn, feed, dt.date(2026, 3, 18))
+    assert [end for _, _, end in feed.closes_calls] == [
+        dt.date(2026, 3, 15),
+        dt.date(2026, 3, 17),
+    ]
+    run(conn, feed, dt.date(2026, 3, 19))
+    assert len(feed.closes_calls) == 2
+
+
+class Stuck(FakeFeed):
+    """Gives no answer about the US dollar."""
+
+    def closes(
+        self, symbol: str, currency: str, start: dt.date, end: dt.date
+    ) -> tuple[DayClose, ...]:
+        if symbol != "USDSGD=X":
+            return super().closes(symbol, currency, start, end)
+        self.closes_calls.append((symbol, start, end))
+        raise FeedUnavailable("HTTP 500")
+
+
+def test_a_stuck_currency_does_not_starve_another(conn: sqlite3.Connection) -> None:
+    add(conn, *[("Div", dt.date(year, 5, 10)) for year in (2024, 2025, 2026)])
+    add(conn, ("Div", dt.date(2020, 5, 10)), market="TWD")
+    feed = Stuck({}, closes={"TWDSGD=X": {dt.date(2020, 5, 8): D("0.04")}})
+    run(conn, feed)
+    assert asked(feed) == [2026, 2025, 2024]
+    run(conn, feed)
+    assert asked(feed)[3] == 2020
+    assert prices.rates(conn, "TWD-SGD") == [(dt.date(2020, 5, 8), D("0.04"))]
+
+
+def test_years_that_went_unanswered_take_their_turns(
+    conn: sqlite3.Connection,
+) -> None:
+    add(conn, *[("Div", dt.date(year, 5, 10)) for year in range(2022, 2027)])
+    feed = Stuck({})
+    for _ in range(3):
+        run(conn, feed)
+    # Never-tried first, then the one left longest.
+    assert asked(feed) == [2026, 2025, 2024, 2023, 2022, 2026, 2025, 2024, 2023]
+
+
+def test_looking_is_whether_a_missing_rate_would_be_asked_for(
+    conn: sqlite3.Connection,
+) -> None:
+    add(conn, ("Div", IN_2024))
+    assert rate_history.looking(conn, TODAY, ["USD"])
+    assert not rate_history.looking(conn, TODAY, ["GBP"])
+    run(conn, FakeFeed({}, closes={"USDSGD=X": {}}))
+    assert not rate_history.looking(conn, TODAY + dt.timedelta(days=6), ["USD"])
+    assert rate_history.looking(conn, TODAY + dt.timedelta(days=7), ["USD"])
 
 
 def test_an_entry_dated_after_today_is_not_asked_about(

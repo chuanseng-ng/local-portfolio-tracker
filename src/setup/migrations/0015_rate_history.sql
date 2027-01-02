@@ -3,8 +3,12 @@
 CREATE TABLE fx_history_asked (
     pair     TEXT NOT NULL,
     year     INTEGER NOT NULL,
-    asked_on TEXT NOT NULL CHECK (
+    -- When it last answered; NULL while it never has.
+    asked_on TEXT CHECK (
         asked_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
     ),
+    -- Set while the last request went unanswered, and higher for a later one,
+    -- so that such years take turns.
+    failed   INTEGER,
     PRIMARY KEY (pair, year)
 );

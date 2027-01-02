@@ -124,8 +124,9 @@ refresh. Changing or removing a ticker removes the prices the feed gave for the
 old one.
 
 A refresh also fetches the exchange rates of past days that a foreign dividend
-or sale needs. Until it has them, Yearly and History convert those entries at
-the latest rate and say how many, and Yearly marks the year "latest rate used".
+or sale needs. Where an entry has no rate of its day or the week before, Yearly
+and History convert it at the latest rate and say how many there are, and Yearly
+marks the year "latest rate used".
 See [foreign amounts](how-it-works.md#foreign-amounts).
 
 ## Set the expected yearly dividend

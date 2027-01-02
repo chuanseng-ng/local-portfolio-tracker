@@ -136,13 +136,17 @@ class _Asker:
         self._answered = True
         return found
 
+    def asks_past(self) -> bool:
+        gave_up = max(self._in_a_row, self._past_in_a_row) >= _GIVE_UP_AFTER
+        return not gave_up and _seconds() < self._end
+
     def closes(
         self, symbol: str, currency: str, start: dt.date, end: dt.date
     ) -> tuple[DayClose, ...] | None:
         """Past prices, () when the answer has none to believe, or None when
-        there was no answer. Counted apart, as a dividend's rates are."""
-        gave_up = max(self._in_a_row, self._past_in_a_row) >= _GIVE_UP_AFTER
-        if gave_up or _seconds() >= self._end:
+        there was no answer or none was asked for. Counted apart, as a
+        dividend's rates are."""
+        if not self.asks_past():
             return None
         found: tuple[DayClose, ...] = ()
         try:

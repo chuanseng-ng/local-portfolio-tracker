@@ -23,7 +23,10 @@ YEARLY_NOTE = (
     "gain in its own currency, converted: what the currency itself gained or "
     "lost is not in it."
 )
-HISTORY_NOTE = "Foreign dividends are converted at the exchange rate of the day paid."
+HISTORY_NOTE = (
+    "Foreign dividends are converted at the exchange rate of the day paid, or the "
+    "last one on file in the week before."
+)
 LOOKS = " Refreshing prices looks for the missing rates."
 
 
@@ -155,6 +158,36 @@ def test_with_the_feed_off_nothing_is_said_of_refreshing(
         text = words(get(auth_client, url))
         assert one_missing(US) in text
         assert "Refreshing prices looks" not in text
+
+
+def test_once_the_years_are_asked_the_pages_say_the_feed_had_no_rate(
+    auth_client: FlaskClient, two_rates: Portfolio
+) -> None:
+    add_fallback(two_rates, "2024-05-06", "2024-08-06")
+    row(two_rates, "2027-01-02", "1", "1")
+    prices.set_year_asked(two_rates.conn, "USD-SGD", 2024, dt.date(2027, 1, 2))
+    two_rates.conn.commit()
+    said = many_missing(2, US)
+    none = (
+        " The price feed had no rate for those days, and the app looks again "
+        "after a week."
+    )
+    for url in ("/yearly", "/history?range=all"):
+        text = words(get(auth_client, url))
+        assert said + none in text
+        assert "Refreshing prices looks" not in text
+
+
+def test_one_entry_the_feed_had_nothing_for(
+    auth_client: FlaskClient, two_rates: Portfolio
+) -> None:
+    add_fallback(two_rates, "2024-05-06")
+    prices.set_year_asked(two_rates.conn, "USD-SGD", 2024, dt.date(2027, 1, 2))
+    two_rates.conn.commit()
+    assert (
+        one_missing(US) + " The price feed had no rate for that day, and the app "
+        "looks again after a week." in words(get(auth_client, "/yearly"))
+    )
 
 
 def test_summary_yearly_and_history_agree_with_mixed_rates_and_a_fallback(

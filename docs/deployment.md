@@ -199,14 +199,18 @@ Things to know:
   the development environment. See
   [how they are worked out](how-it-works.md#expected-yearly-dividends).
 - **Dated exchange rates.** Realised gains and dividends are now converted at
-  each day's exchange rate, so past S$ figures change once, at the first price
-  refresh after the upgrade (days the app already has a rate for change at
-  once). For that, a refresh now asks the feed for a year of a currency pair at a
-  time, after the prices and within the same 60 seconds, so the first refresh can
-  take longer than usual; what it has no time for is asked for by the next. That
-  request has not been checked against the real feed: if it gets nothing usable,
-  those entries stay at the latest rate, and the Yearly and History pages say how
-  many. Value and cost do not change.
+  each day's exchange rate, so past S$ figures change. Those for dates the app
+  already has a rate for change at the upgrade; the others change again as past
+  rates arrive over the next refreshes. Once a year's rates are on file, its
+  figures stay put. An entry dated today can still move until that day's final
+  rate is stored. For the past rates, a refresh now asks the feed for a year of a
+  currency pair at a time, after the prices and within the same 60 seconds, so
+  the first refreshes can take longer than usual; what one has no time for is
+  asked for by the next. That request has not been checked against the real
+  feed: if it gets nothing usable, those entries stay at the latest rate, and the
+  Yearly and History pages say how many. Value and cost do not change. In the
+  [export](#export), the history's realised and dividends columns are on the new
+  basis from the first row written after the upgrade; earlier rows are unchanged.
 - **Tickers.** Imported tickers are unchecked until the first price refresh. A
   ticker written with a colon before its exchange suffix (`ABCD:L`) is changed to
   a dot on import, and listed as a change. Tickers imported earlier in that form
@@ -306,6 +310,10 @@ or left out. It is a copy to keep, made when you ask; the app does not keep it.
 The app cannot read it back: to restore the app, use a
 [database backup](#the-daily-job-and-backups).
 
+- In the daily history, the realised gain and dividends collected of a row are
+  those worked out when it was written. Rows written from the upgrade to dated
+  exchange rates on convert each at its own day's rate; earlier rows are
+  unchanged.
 - The file holds real figures, whatever "Hide" is set to, and nothing protects
   it once it is downloaded. Keep it as you would a bank statement.
 - To open the data in a spreadsheet, use the workbook. Every amount, quantity,

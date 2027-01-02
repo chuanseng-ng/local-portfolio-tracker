@@ -116,12 +116,20 @@ shown as a gain of its own. A realised gain is the gain in its own currency,
 converted at the rate of the sale's day: what the currency itself gained or lost
 while you held the units is not in it.
 
-**Where a day has no rate.** A refresh asks the price feed for the rates of the
-years that have a dividend or sale without one, newest first, after the prices
-and within the same time limit. A rate already stored is never replaced, and a
-year the feed has answered about is not asked for again for 7 days. Until there
-is a rate, the entry is converted at the latest one, and Yearly and History say
-how many are. A currency with no rate at all is left out of the totals.
+**Past rates.** A refresh asks the price feed for the rates of each year that has
+a dividend or sale whose own day has none on file, until the feed has answered
+about that day. It asks newest first, after the prices and within the same time
+limit; a year that got no answer waits behind those not yet tried. So a figure
+moves when its year's rates arrive, and then stays. An entry dated today can
+still move until that day's final rate is stored. Filling in past rates never
+replaces a rate already stored; only today's rate is updated by each refresh. A
+past rate more than three times the middle one of the same answer, or less than a
+third of it, is not stored.
+
+**Where a day has no rate.** With none for the day or the 7 days before it, the
+entry is converted at the latest one, and Yearly and History say how many are.
+The app asks for those days again after 7 days. A currency with no rate at all is
+left out of the totals.
 
 The cash ledger is apart from all this: it keeps the rate each entry was made
 with.

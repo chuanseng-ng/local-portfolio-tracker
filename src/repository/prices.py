@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import sqlite3
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
@@ -98,19 +99,44 @@ def add_rate_if_missing(
     return cursor.rowcount == 1
 
 
-def years_asked(conn: sqlite3.Connection) -> dict[tuple[str, int], dt.date]:
-    """When the past rates of each pair and year were last asked for."""
-    rows = conn.execute("SELECT pair, year, asked_on FROM fx_history_asked")
-    return {(r["pair"], r["year"]): dt.date.fromisoformat(r["asked_on"]) for r in rows}
+@dataclass(frozen=True)
+class YearAsked:
+    """What came of asking for the past rates of a pair and year."""
+
+    asked_on: dt.date | None  # when last answered
+    failed: int  # 0, or the turn of the unanswered request that came last
+
+
+def years_asked(conn: sqlite3.Connection) -> dict[tuple[str, int], YearAsked]:
+    rows = conn.execute("SELECT pair, year, asked_on, failed FROM fx_history_asked")
+    return {
+        (r["pair"], r["year"]): YearAsked(
+            dt.date.fromisoformat(r["asked_on"]) if r["asked_on"] else None,
+            r["failed"] or 0,
+        )
+        for r in rows
+    }
 
 
 def set_year_asked(
     conn: sqlite3.Connection, pair: str, year: int, date: dt.date
 ) -> None:
+    """Record that the feed answered."""
     conn.execute(
         "INSERT INTO fx_history_asked (pair, year, asked_on) VALUES (?, ?, ?) "
-        "ON CONFLICT (pair, year) DO UPDATE SET asked_on = excluded.asked_on",
+        "ON CONFLICT (pair, year) DO UPDATE SET asked_on = excluded.asked_on, "
+        "failed = NULL",
         (pair, year, date.isoformat()),
+    )
+
+
+def set_year_failed(conn: sqlite3.Connection, pair: str, year: int) -> None:
+    """Record that a request went unanswered; an earlier answer is kept."""
+    conn.execute(
+        "INSERT INTO fx_history_asked (pair, year, failed) VALUES (?, ?, "
+        "(SELECT COALESCE(MAX(failed), 0) + 1 FROM fx_history_asked)) "
+        "ON CONFLICT (pair, year) DO UPDATE SET failed = excluded.failed",
+        (pair, year),
     )
 
 

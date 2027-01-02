@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import queue
 import re
 import threading
@@ -18,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 from http.client import HTTPException
+from statistics import median
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import quote as url_quote
@@ -33,6 +35,8 @@ from feed.base import (
     UnknownSymbol,
 )
 
+log = logging.getLogger(__name__)
+
 _CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
 # Two years, so that the dividends of the last twelve months are all there.
 _URL = _CHART + "?range=2y&interval=1d&events=div"
@@ -44,7 +48,11 @@ _PAST_URL = _CHART + "?period1={}&period2={}&interval=1d"
 _CLOSE_PLACES = Decimal("0.000001")
 # Statuses that a second request would only meet again.
 _NOT_FOUND = 404
+_TIMED_OUT = 408
 _TOO_MANY = 429
+_SERVER_FAULT = 500  # this and above
+# A past close this many times the median, or that fraction of it, is a fault.
+_FAR = 3
 # No number of a real answer is as long as this.
 _MAX_NUMBER = 100
 _USER_AGENT = "Mozilla/5.0"
@@ -69,6 +77,10 @@ _BEHIND = dt.timedelta(days=30)
 
 class _Refused(FeedUnavailable):
     """An answer came, and a plainer request might get a better one."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status  # of the HTTP answer, when that is what refused
 
 
 class _UnitUnknown(Exception):
@@ -120,8 +132,16 @@ class YahooFeed:
         address = _PAST_URL.format(
             "{}", _seconds_at(start - day), _seconds_at(end + 2 * day)
         )
-        body = self._fetch(symbol, address)
-        found = _parse_closes(symbol, currency, body)
+        try:
+            body = self._fetch(symbol, address)
+        except _Refused as error:
+            # "Not for this request" is all there is to hear; a fault of the
+            # feed's own, or a request it timed out, may pass.
+            status = error.status
+            if status and status < _SERVER_FAULT and status != _TIMED_OUT:
+                raise BadQuote(str(error)) from error
+            raise
+        found = _without_outliers(symbol, _parse_closes(symbol, currency, body))
         return tuple(
             DayClose(date, found[date])
             for date in sorted(found)
@@ -151,9 +171,10 @@ class YahooFeed:
             error.close()
             if error.code == _NOT_FOUND:
                 raise UnknownSymbol(symbol) from error
-            refused = error.code >= 400 and error.code != _TOO_MANY
-            kind = _Refused if refused else FeedUnavailable
-            raise kind(f"HTTP {error.code}") from error
+            message = f"HTTP {error.code}"
+            if error.code >= 400 and error.code != _TOO_MANY:
+                raise _Refused(message, error.code) from error
+            raise FeedUnavailable(message) from error
         # URLError and TimeoutError are kinds of OSError.
         except (OSError, HTTPException) as error:
             raise FeedUnavailable(type(error).__name__) from error
@@ -278,6 +299,28 @@ def _parse_closes(symbol: str, currency: str, body: bytes) -> dict[dt.date, Deci
         raise BadQuote(str(error)) from error
     except _UNREADABLE as error:
         raise BadQuote("unexpected answer") from error
+
+
+def _without_outliers(
+    symbol: str, closes: dict[dt.date, Decimal]
+) -> dict[dt.date, Decimal]:
+    """Those within a factor of the answer's median. A rate kept is never
+    replaced, so one that cannot be right must not get in."""
+    if not closes:
+        return closes
+    middle = median(closes.values())
+    kept = {
+        day: price
+        for day, price in closes.items()
+        if middle <= price * _FAR and price <= middle * _FAR
+    }
+    if len(kept) < len(closes):
+        log.warning(
+            "%s: left out %d past close(s) far from the rest",
+            symbol,
+            len(closes) - len(kept),
+        )
+    return kept
 
 
 def _close(found: object) -> Decimal | None:

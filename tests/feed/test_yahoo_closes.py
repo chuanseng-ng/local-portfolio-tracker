@@ -123,6 +123,44 @@ def test_an_unknown_symbol_and_no_answer_are_told_apart() -> None:
         YahooFeed(Opener(b"")).closes("..", "SGD", START, END)
 
 
+def http(code: int) -> HTTPError:
+    return HTTPError("https://example.invalid/", code, "no", None, None)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 422])
+def test_a_refusal_of_past_rates_is_an_answer(code: int) -> None:
+    with pytest.raises(BadQuote):
+        ask(http(code))
+
+
+@pytest.mark.parametrize("code", [408, 429, 500, 502, 503])
+def test_a_limit_or_a_fault_of_the_feed_is_no_answer(code: int) -> None:
+    with pytest.raises(FeedUnavailable) as caught:
+        ask(http(code))
+    assert not isinstance(caught.value, BadQuote)
+
+
+def days(*closes: float) -> bytes:
+    times = [at(2025, 3, 27 + n, 12) for n in range(len(closes))]
+    return answer(times, list(closes))
+
+
+def test_a_close_far_from_the_rest_is_left_out_and_logged_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    found = ask(days(1.30, 135.0, 1.31, 1e12, 1.32))
+    assert [close.price for close in found] == [D("1.3"), D("1.31"), D("1.32")]
+    assert [close.date.day for close in found] == [27, 29, 31]
+    assert len(caplog.records) == 1
+    assert "USDSGD=X" in caplog.text
+
+
+def test_a_close_within_three_times_the_median_is_kept() -> None:
+    found = ask(days(0.99, 2.97, 0.33, 0.99, 0.99))
+    assert len(found) == 5
+    assert len(ask(days(0.99, 2.98, 0.32, 0.99, 0.99))) == 3
+
+
 def test_the_fake_answers_the_days_in_the_range_oldest_first() -> None:
     feed = FakeFeed(
         {},

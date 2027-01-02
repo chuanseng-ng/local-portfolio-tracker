@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Blueprint, current_app, render_template, request
 from flask.typing import ResponseReturnValue
 
-from domain import history
+from domain import history, rate_history
 from domain.conversion import rate_book
 from domain.holdings import rates_to_base
 from domain.snapshot_scope import unsure_day
@@ -104,7 +104,9 @@ def index() -> ResponseReturnValue:
         chart=history.chart(history.sample(rows)),
         income=income,
         stood_in=stood_in,
-        looks=current_app.extensions["feed"] is not None,
+        looks=None
+        if current_app.extensions["feed"] is None
+        else rate_history.looking(conn, today(), income.fallback),
         left_out_symbols=[symbols[currency] for currency in income.left_out],
         table=[(r, history.gain(r), history.gain_ratio(r)) for r in newest_first],
         page=page,

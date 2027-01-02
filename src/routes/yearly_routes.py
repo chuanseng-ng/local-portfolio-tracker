@@ -5,7 +5,7 @@ from __future__ import annotations
 from flask import Blueprint, current_app, render_template
 from flask.typing import ResponseReturnValue
 
-from domain import yearly
+from domain import rate_history, yearly
 from domain.conversion import BASE_CURRENCY, rate_book
 from domain.holdings import OLD_AFTER, rates_to_base
 from domain.ledger import Txn
@@ -62,6 +62,10 @@ def index() -> ResponseReturnValue:
             for line in year.lines
         ),
         rates=list(used.values()),
-        looks=current_app.extensions["feed"] is not None,
+        looks=None
+        if current_app.extensions["feed"] is None
+        else rate_history.looking(
+            conn, day_now, [currencies[code] for code in report.fallback]
+        ),
         offer_import=not report.years and database_is_empty(conn),
     )

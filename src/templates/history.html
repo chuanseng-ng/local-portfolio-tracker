@@ -144,7 +144,7 @@
           </ul>
         {% endif %}
         {% if income.foreign %}
-          <p class="footnote">Foreign dividends are converted at the exchange rate of the day paid.
+          <p class="footnote">Foreign dividends are converted at the exchange rate of the day paid, or the last one on file in the week before.
             {%- if income.at_latest %} {{ at_latest_rate(income.at_latest, stood_in, looks) }}{% endif %}</p>
         {% endif %}
         {% if past_rows %}
