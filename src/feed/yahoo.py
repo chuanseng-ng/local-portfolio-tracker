@@ -15,6 +15,7 @@ import threading
 import time
 import unicodedata
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
 from http.client import HTTPException
 from typing import Any
@@ -23,15 +24,25 @@ from urllib.parse import quote as url_quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
-from feed.base import BadQuote, FeedUnavailable, Quote, UnknownSymbol
+from feed.base import BadQuote, FeedUnavailable, Payment, Quote, UnknownSymbol
 
-_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{}?range=5d&interval=1d"
+_CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
+# Two years, so that the dividends of the last twelve months are all there.
+_URL = _CHART + "?range=2y&interval=1d&events=div"
+# The price alone, for when the request above is refused.
+_PRICE_URL = _CHART + "?range=5d&interval=1d"
+# Statuses that a second request would only meet again.
+_NOT_FOUND = 404
+_TOO_MANY = 429
+# No number of a real answer is as long as this.
+_MAX_NUMBER = 100
 _USER_AGENT = "Mozilla/5.0"
 _SYMBOL = re.compile(r"[A-Za-z0-9.=^-]{1,20}")
 _CURRENCY = re.compile(r"[A-Z]{3}")
 # London quotes many shares in pence, a hundredth of a pound.
 _PENCE = ("GBp", "GBX")
-# Five days of one symbol is a few kilobytes.
+_PENCE_PER_POUND = 100
+# Two years of days of one symbol is some tens of kilobytes.
 _MAX_BYTES = 1_000_000
 _CHUNK_BYTES = 65_536
 # A price outside these powers of ten, or with more digits, is a fault.
@@ -43,6 +54,14 @@ _MAX_NAME = 200
 # of the owner; a month back is longer than any market stays shut.
 _AHEAD = dt.timedelta(days=1)
 _BEHIND = dt.timedelta(days=30)
+
+
+class _Refused(FeedUnavailable):
+    """An answer came, and a plainer request might get a better one."""
+
+
+class _UnitUnknown(Exception):
+    """A pence quote's payment that names no currency."""
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -73,22 +92,38 @@ class YahooFeed:
     def quote(self, symbol: str) -> Quote:
         if not usable_symbol(symbol):
             raise UnknownSymbol(symbol)
-        quote = _parse(symbol, self._fetch(symbol))
+        quote = self._ask(symbol)
         today = self._today() if self._today else _utc_today()
         if not -_BEHIND <= quote.date - today <= _AHEAD:
             raise BadQuote(f"dated {quote.date.isoformat()}")
         return quote
 
-    def _fetch(self, symbol: str) -> bytes:
-        url = _URL.format(url_quote(symbol, safe=""))
+    def _ask(self, symbol: str) -> Quote:
+        """The quote with its dividends, or without them if only that is had.
+
+        A refused or unreadable answer is asked for once more as the price
+        alone. Not one that never came, nor one that limits or does not know the
+        symbol: asking again would not help.
+        """
+        try:
+            return _parse(symbol, self._fetch(symbol, _URL))
+        except _Refused:
+            quote = _parse(symbol, self._fetch(symbol, _PRICE_URL))
+            # Its silence about dividends does not say that none were paid.
+            return replace(quote, dividends=None, dividends_unit_unknown=False)
+
+    def _fetch(self, symbol: str, address: str) -> bytes:
+        url = address.format(url_quote(symbol, safe=""))
         request = Request(url, headers={"User-Agent": _USER_AGENT})  # noqa: S310
         try:
             return self._within_time(request)
         except HTTPError as error:
             error.close()
-            if error.code == 404:
+            if error.code == _NOT_FOUND:
                 raise UnknownSymbol(symbol) from error
-            raise FeedUnavailable(f"HTTP {error.code}") from error
+            refused = error.code >= 400 and error.code != _TOO_MANY
+            kind = _Refused if refused else FeedUnavailable
+            raise kind(f"HTTP {error.code}") from error
         # URLError and TimeoutError are kinds of OSError.
         except (OSError, HTTPException) as error:
             raise FeedUnavailable(type(error).__name__) from error
@@ -131,19 +166,36 @@ class YahooFeed:
         return bytes(body)
 
 
+def _integer(text: str) -> int | None:
+    return int(text) if len(text) <= _MAX_NUMBER else None
+
+
+def _decimal(text: str) -> Decimal | None:
+    try:
+        return Decimal(text) if len(text) <= _MAX_NUMBER else None
+    except ArithmeticError:  # an exponent beyond what can be held
+        return None
+
+
 def _parse(symbol: str, body: bytes) -> Quote:
     try:
-        # parse_constant: "NaN" and "Infinity" must not arrive as floats.
-        answer = json.loads(body, parse_float=Decimal, parse_constant=Decimal)
+        # A number beyond reason becomes None, so that it spoils only what it is
+        # part of. parse_constant: "NaN" and "Infinity" must not be floats.
+        answer = json.loads(
+            body, parse_int=_integer, parse_float=_decimal, parse_constant=Decimal
+        )
         chart = answer["chart"]
         error = chart.get("error")
         if error is not None:
             # Only "Not Found" says anything about the symbol: being limited or
             # refused comes back this way too.
-            if str(error.get("code")).lower() == "not found":
+            code = str(error.get("code")).lower()
+            if code == "not found":
                 raise UnknownSymbol(symbol)
-            raise FeedUnavailable("the feed reported an error")
-        return _quote(symbol, chart["result"][0]["meta"])
+            kind = FeedUnavailable if code == "too many requests" else _Refused
+            raise kind("the feed reported an error")
+        result = chart["result"][0]
+        return _quote(symbol, result["meta"], result.get("events"))
     # Not JSON, not this shape, or a number or time zone beyond reason.
     except (
         ArithmeticError,
@@ -154,14 +206,16 @@ def _parse(symbol: str, body: bytes) -> Quote:
         TypeError,
         ValueError,
     ) as error:
-        raise FeedUnavailable("unexpected answer") from error
+        raise _Refused("unexpected answer") from error
 
 
-def _quote(symbol: str, meta: dict[str, Any]) -> Quote:
+def _quote(symbol: str, meta: dict[str, Any], events: object) -> Quote:
     price = _price(meta.get("regularMarketPrice"))
     currency = meta.get("currency")
-    if currency in _PENCE:
-        currency, price = "GBP", price / 100
+    pence = currency in _PENCE
+    if pence:
+        currency = "GBP"
+        price = price / _PENCE_PER_POUND
     if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
         raise FeedUnavailable("unknown currency")
     at = meta.get("regularMarketTime")
@@ -172,7 +226,68 @@ def _quote(symbol: str, meta: dict[str, Any]) -> Quote:
     names = (meta.get("longName"), meta.get("shortName"))
     cleaned = (_clean_name(n) for n in names if isinstance(n, str))
     name = next((n for n in cleaned if n), symbol)
-    return Quote(symbol, name, currency, price, date)
+    try:
+        dividends = _dividends(events, zone, currency, pence)
+    except _UnitUnknown:
+        return Quote(symbol, name, currency, price, date, None, True)
+    return Quote(symbol, name, currency, price, date, dividends)
+
+
+def _dividends(
+    events: object, zone: ZoneInfo, quoted: str, pence: bool
+) -> tuple[Payment, ...] | None:
+    """The payments listed, oldest first; none where the answer lists none.
+
+    None when what is there cannot be read: the price is still good, and a sum
+    of the entries that can be read would be too low. ``_UnitUnknown`` when the
+    quote is in ``pence`` and a payment does not say what it is in.
+    """
+    if events is None:
+        return ()
+    try:
+        if not isinstance(events, dict):
+            return None
+        found = []
+        for entry in events.get("dividends", {}).values():
+            amount, at = entry["amount"], entry["date"]
+            if isinstance(amount, bool) or not isinstance(amount, int | Decimal):
+                return None
+            amount = Decimal(amount)
+            if not amount.is_finite() or amount < 0 or not _within_reason(amount):
+                return None
+            if isinstance(at, bool) or not isinstance(at, int):
+                return None
+            if not amount:
+                continue
+            currency = entry.get("currency")
+            if currency is None:
+                if pence:
+                    raise _UnitUnknown
+                currency = quoted
+            elif currency in _PENCE:
+                currency, amount = "GBP", amount / _PENCE_PER_POUND
+            elif not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
+                return None
+            date = dt.datetime.fromtimestamp(at, zone).date()
+            other = None if currency == quoted else currency
+            found.append(Payment(date, amount, other))
+    # Not this shape, or a time beyond reason.
+    except (
+        ArithmeticError,
+        AttributeError,
+        LookupError,
+        OSError,
+        TypeError,
+        ValueError,
+    ):
+        return None
+    return tuple(sorted(found, key=lambda payment: payment.date))
+
+
+def _within_reason(number: Decimal) -> bool:
+    return (
+        number.adjusted() in _EXPONENTS and len(number.as_tuple().digits) <= _MAX_DIGITS
+    )
 
 
 def _clean_name(name: str) -> str:
@@ -187,6 +302,6 @@ def _price(found: object) -> Decimal:
     price = Decimal(found)
     if not price.is_finite() or price <= 0:
         raise BadQuote("no price")
-    if price.adjusted() not in _EXPONENTS or len(price.as_tuple().digits) > _MAX_DIGITS:
+    if not _within_reason(price):
         raise BadQuote("price beyond reason")
     return price

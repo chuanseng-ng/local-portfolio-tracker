@@ -11,9 +11,10 @@ import math
 import sqlite3
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from domain.conversion import BASE_CURRENCY, convert, rate_pair
+from domain.pricing import last_twelve_months, trailing_dividend
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
 from repository import feed_state, instruments, markets, other_assets, prices
 from repository.feed_state import Kind
@@ -186,12 +187,16 @@ def _run(
             if quote is None or price is None:
                 feed_state.mark_failed(conn, instrument.id, ticker, today)
                 failed.append(instrument.name)
-            elif _older(conn, instrument.id, quote):
-                # Nothing newer to be had: price, stale flag and all stay.
-                older += 1
-            elif feed_state.mark_fetched(conn, instrument.id, ticker, quote.currency):
-                prices.set_feed_price(conn, instrument.id, quote.date, price)
-                stored = True
+            else:
+                if _older(conn, instrument.id, quote):
+                    # Nothing newer to be had: price, stale flag and all stay.
+                    older += 1
+                elif feed_state.mark_fetched(
+                    conn, instrument.id, ticker, quote.currency
+                ):
+                    prices.set_feed_price(conn, instrument.id, quote.date, price)
+                    stored = True
+                store_dividend(conn, instrument.id, ticker, quote, market, today)
             conn.commit()
             updated += stored  # counted once it is committed
     finally:
@@ -207,6 +212,33 @@ def _run(
         feed.unreachable,
         older,
     )
+
+
+def store_dividend(
+    conn: sqlite3.Connection,
+    instrument_id: int,
+    ticker: str,
+    quote: Quote,
+    market_currency: str,
+    today: dt.date,
+) -> None:
+    """Keep the last year's dividends in the market's currency, when the quote
+    tells of them and there is a rate to convert each with."""
+    if quote.dividends is None:
+        if quote.dividends_unit_unknown:
+            instruments.set_dividend_unit_unknown(conn, instrument_id, ticker)
+        return
+    paid = []
+    for payment in last_twelve_months(quote.dividends, today):
+        currency = payment.currency or quote.currency
+        if currency != market_currency:
+            amount = convert(conn, payment.amount, currency, market_currency, today)
+            if amount is None:
+                return
+            payment = replace(payment, amount=amount)
+        paid.append(payment)
+    found = trailing_dividend(paid, today)
+    instruments.set_feed_dividend(conn, instrument_id, ticker, found, today)
 
 
 def _older(conn: sqlite3.Connection, instrument_id: int, quote: Quote) -> bool:

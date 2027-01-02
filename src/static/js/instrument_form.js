@@ -7,6 +7,7 @@
   const ticker = document.getElementById("ticker");
   if (!box || !ticker) return;
   const price = document.getElementById("manual_price");
+  const dividend = document.getElementById("annual_dividend_per_unit");
 
   // The sentences of the warning, of which the one that fits is shown.
   const sentences = document.querySelectorAll("[data-takes-over]");
@@ -27,12 +28,13 @@
     const required = box.checked && !("priceOptional" in box.dataset);
     price.setAttribute("aria-required", String(required));
     say();
-    // The hint that is shown is the one that describes the price; an error
+    // The hint that is shown is the one that describes its field; an error
     // message, if there is one, stays.
-    if (!document.getElementById("manual_price-error")) {
-      const hint = box.checked ? "manual_price-unlisted-hint" : "manual_price-hint";
-      price.setAttribute("aria-describedby", hint);
-    }
+    [price, dividend].forEach((field) => {
+      if (document.getElementById(field.id + "-error")) return;
+      const hint = field.id + (box.checked ? "-unlisted-hint" : "-hint");
+      field.setAttribute("aria-describedby", hint);
+    });
   }
 
   box.addEventListener("change", apply);

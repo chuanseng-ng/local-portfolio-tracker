@@ -60,7 +60,8 @@ def _write(
             sector=item.sector,
             ticker=item.ticker,
         )
-        # Which dates the manual price; the ticker stays unchecked.
+        # Which dates the manual price; the ticker stays unchecked. The sheet
+        # does not say when its dividend figure was typed.
         instruments.update_details(
             conn,
             instrument_id,
@@ -72,6 +73,7 @@ def _write(
             today=parsed.as_of,
             # The spreadsheet has no such column: no ticker means not listed.
             unlisted=item.ticker is None,
+            dividend_typed=False,
         )
         ids[item.market_code, item.name] = instrument_id
 

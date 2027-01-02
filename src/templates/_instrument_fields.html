@@ -4,7 +4,8 @@
 
 {% macro instrument_fields(form, errors, check, markets, labels, categories, max_lengths,
                            fixed_market=none, symbol="", stored_ticker=none,
-                           stored_price="", kept_price=none, price_optional=false) %}
+                           stored_price="", kept_price=none, price_optional=false,
+                           offer_own=false) %}
   {#- The first field, down the form, that a refused save is about. #}
   {% set first_invalid = ["name", "market", "category", "sector", "ticker",
       "manual_price", "annual_dividend_per_unit"]|select("in", errors)|first|default("") %}
@@ -90,7 +91,17 @@
              "Used until the price feed has a newer price. Leave blank to rely on the feed.", "decimal", true,
              other_hint="The price of one unit. Only you change it.") }}
     {{ field("annual_dividend_per_unit", "Yearly dividend per unit" ~ money_label,
-             "Used for expected dividends and yield.", "decimal", true) }}
+             "Leave blank to use the price feed's payments over the last 12 months. A figure you type is used until the feed shows a newer payment.", "decimal", true,
+             other_hint="The figure you expect for one unit. The price feed is not asked for it.") }}
+    {% if offer_own %}
+      <div class="col-12 listed-only">
+        <label class="check-line">
+          <input type="checkbox" name="use_my_dividend" value="1" aria-describedby="use-my-dividend-hint"
+                 {% if form.get("use_my_dividend") %}checked{% endif %}>
+          Use my figure instead of the price feed's</label>
+        <div class="form-text" id="use-my-dividend-hint">Until the feed shows a newer payment.</div>
+      </div>
+    {% endif %}
   </div>
 {% endmacro %}
 

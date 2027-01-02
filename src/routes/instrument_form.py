@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from domain.conversion import convert, missing_rate, rate_pair
+from domain.refresh import store_dividend
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol
 from repository import (
     cash_entries,
@@ -60,6 +61,7 @@ class Details:
     manual_price: Decimal | None
     annual_dividend_per_unit: Decimal | None
     unlisted: bool = False
+    use_own_dividend: bool = False  # over the price feed's
 
 
 @dataclass(frozen=True)
@@ -191,6 +193,10 @@ def _read(
                 errors[key] = str(error)
         elif needs_price and key == "manual_price":
             errors[key] = NO_PRICE_NO_TICKER
+    # There is no figure of the feed's to set aside for an unlisted one.
+    use_own = not unlisted and bool(form.get("use_my_dividend"))
+    if use_own and not form.get("annual_dividend_per_unit", "").strip():
+        errors["annual_dividend_per_unit"] = "Enter your yearly dividend figure."
 
     if errors or market is None:
         return None, errors
@@ -203,6 +209,7 @@ def _read(
         numbers["manual_price"],
         numbers["annual_dividend_per_unit"],
         unlisted,
+        use_own,
     ), errors
 
 
@@ -310,6 +317,7 @@ def _write(
         annual_dividend_per_unit=details.annual_dividend_per_unit,
         today=today,
         unlisted=details.unlisted,
+        use_own_dividend=details.use_own_dividend,
     )
     return instrument_id, ticker
 
@@ -322,9 +330,10 @@ def _record_quote(
     quote: Quote,
     today: date,
 ) -> None:
-    """Keep what the owner has just confirmed: the currency, and the price in
-    the market's, if there is a rate to convert it with."""
+    """Keep what the owner has just confirmed: the currency, and the price and
+    dividends in the market's, if there is a rate to convert them with."""
     feed_state.mark_fetched(conn, instrument_id, ticker, quote.currency)
+    store_dividend(conn, instrument_id, ticker, quote, details.market.currency, today)
     price: Decimal | None = quote.price
     if quote.currency != details.market.currency:
         price = convert(

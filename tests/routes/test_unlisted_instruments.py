@@ -15,6 +15,7 @@ from tests.routes.conftest import Portfolio, sent
 from tests.routes.test_instrument_form import (
     NEW,
     add,
+    confirmed,
     every,
     quoted,
     text_of,
@@ -484,3 +485,118 @@ def test_a_refresh_never_asks_for_one(app: Flask, portfolio: Portfolio) -> None:
     assert (result.updated, result.failed) == (1, ())
     assert feed_prices(portfolio, unlisted) == 0
     assert feed_prices(portfolio, listed) >= 1
+
+
+# --- yearly dividends ---------------------------------------------------------
+
+OWN_BOX = "Use my figure instead of the price feed's"
+OWN_HINT = "The figure you expect for one unit. The price feed is not asked for it."
+
+
+def with_feed_dividend(portfolio: Portfolio, number: int) -> None:
+    """The feed's answer: S$ 0.50 over two payments, the latest yesterday."""
+    portfolio.conn.execute(
+        "UPDATE instruments SET feed_dividend = '0.5', feed_dividend_date = ?, "
+        "feed_dividend_count = 2, feed_dividend_checked = ? WHERE id = ?",
+        (
+            (today() - timedelta(days=1)).isoformat(),
+            today().isoformat(),
+            number,
+        ),
+    )
+    portfolio.conn.commit()
+
+
+def feed_dividend_columns(portfolio: Portfolio, number: int) -> tuple[object, ...]:
+    row = portfolio.conn.execute(
+        "SELECT feed_dividend, feed_dividend_date, feed_dividend_count, "
+        "feed_dividend_checked, feed_dividend_unit_unknown "
+        "FROM instruments WHERE id = ?",
+        (number,),
+    ).fetchone()
+    return tuple(row)
+
+
+@pytest.mark.parametrize("typed", [None, "0.2"])
+def test_its_yearly_dividend_is_only_ever_the_typed_one(
+    auth_client: FlaskClient, portfolio: Portfolio, typed: str | None
+) -> None:
+    number = held_unlisted(portfolio)
+    portfolio.conn.execute(
+        "UPDATE instruments SET annual_dividend_per_unit = ?", (typed,)
+    )
+    with_feed_dividend(portfolio, number)
+    found = instruments.get(portfolio.conn, number)
+    assert found
+    holding = load_holding(portfolio.conn, found, today())
+    assert holding.dividend.per_unit == (None if typed is None else Decimal(typed))
+    assert holding.dividend.feed is None
+    page = auth_client.get(f"/instruments/{number}").text
+    assert "dividend-in-use" not in page
+    assert "use_my_dividend" not in page
+
+
+def test_nothing_is_said_of_a_unit_the_feed_did_not_name(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    number = held_unlisted(portfolio)
+    portfolio.conn.execute("UPDATE instruments SET feed_dividend_unit_unknown = 1")
+    portfolio.conn.commit()
+    assert "dividend-in-use" not in auth_client.get(f"/instruments/{number}").text
+
+
+def test_ticking_clears_the_feeds_dividend_figures(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    number = with_ticker(portfolio)
+    with_feed_dividend(portfolio, number)
+    page = auth_client.get(f"/instruments/{number}").text
+    # Offered while listed, and put away by the box.
+    assert re.search(
+        r'<div class="col-12 listed-only">\s*<label class="check-line">\s*'
+        r'<input type="checkbox" name="use_my_dividend"',
+        page,
+    )
+    page = edit(auth_client, number, unlisted="1", annual_dividend_per_unit="0.2")
+    assert "Details saved." in page
+    assert feed_dividend_columns(portfolio, number) == (None, None, None, None, 0)
+    assert "dividend-in-use" not in page
+    assert OWN_BOX not in text_of(page)
+    assert only(portfolio).annual_dividend_per_unit == Decimal("0.2")
+
+
+def test_the_box_for_the_feeds_figure_counts_for_nothing_once_unlisted(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    number = with_ticker(portfolio)
+    with_feed_dividend(portfolio, number)
+    page = edit(auth_client, number, unlisted="1", use_my_dividend="1")
+    assert "Details saved." in page
+
+
+def test_adding_one_never_asks_for_dividends(
+    app: Flask, auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    feed = use_feed(app, quoted())
+    add(auth_client, unlisted="1", manual_price="1", **confirmed())
+    saved = only(portfolio)
+    assert feed.calls == []
+    assert saved.feed_dividend is None
+    assert saved.annual_dividend_per_unit == Decimal("0.6")
+
+
+@pytest.mark.parametrize(
+    ("ticked", "describes"),
+    [
+        ("1", "annual_dividend_per_unit-unlisted-hint"),
+        ("", "annual_dividend_per_unit-hint"),
+    ],
+)
+def test_the_dividend_is_described_by_the_hint_that_is_shown(
+    auth_client: FlaskClient, ticked: str, describes: str
+) -> None:
+    page = add(auth_client, name="", ticker="", unlisted=ticked, manual_price="1")
+    found = re.search(r'<input[^>]*id="annual_dividend_per_unit"[^>]*>', page, re.S)
+    assert found
+    assert f'aria-describedby="{describes}"' in found[0]
+    assert OWN_HINT in text_of(page)
