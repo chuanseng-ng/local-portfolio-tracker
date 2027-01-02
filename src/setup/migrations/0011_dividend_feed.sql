@@ -22,6 +22,10 @@ ALTER TABLE instruments ADD COLUMN
     );
 
 ALTER TABLE instruments ADD COLUMN
+    -- 1 while the feed's pence-quoted dividends name no unit, so are not read.
+    feed_dividend_unit_unknown INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE instruments ADD COLUMN
     -- When the owner typed annual_dividend_per_unit; NULL if not known.
     dividend_date TEXT CHECK (
         dividend_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'

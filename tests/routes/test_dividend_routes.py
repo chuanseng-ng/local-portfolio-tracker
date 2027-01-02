@@ -17,8 +17,8 @@ from feed.base import Payment, Quote
 from repository import instruments
 
 HINT = (
-    "Filled from the price feed when it has payments in the last 12 months. "
-    "A figure you type is used until the feed has a newer payment."
+    "Leave blank to use the price feed's payments over the last 12 months. "
+    "A figure you type is used until the feed shows a newer payment."
 )
 
 

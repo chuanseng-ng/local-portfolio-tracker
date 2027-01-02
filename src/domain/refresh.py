@@ -14,7 +14,7 @@ import time
 from dataclasses import dataclass, replace
 
 from domain.conversion import BASE_CURRENCY, convert, rate_pair
-from domain.pricing import trailing_dividend
+from domain.pricing import last_twelve_months, trailing_dividend
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
 from repository import feed_state, instruments, markets, other_assets, prices
 from repository.feed_state import Kind
@@ -223,17 +223,21 @@ def store_dividend(
     today: dt.date,
 ) -> None:
     """Keep the last year's dividends in the market's currency, when the quote
-    tells of them and there is a rate to convert them with."""
+    tells of them and there is a rate to convert each with."""
     if quote.dividends is None:
+        if quote.dividends_unit_unknown:
+            instruments.set_dividend_unit_unknown(conn, instrument_id, ticker)
         return
-    found = trailing_dividend(quote.dividends, today)
-    if found.per_unit is not None and quote.currency != market_currency:
-        converted = convert(
-            conn, found.per_unit, quote.currency, market_currency, today
-        )
-        if converted is None:
-            return
-        found = replace(found, per_unit=converted)
+    paid = []
+    for payment in last_twelve_months(quote.dividends, today):
+        currency = payment.currency or quote.currency
+        if currency != market_currency:
+            amount = convert(conn, payment.amount, currency, market_currency, today)
+            if amount is None:
+                return
+            payment = replace(payment, amount=amount)
+        paid.append(payment)
+    found = trailing_dividend(paid, today)
     instruments.set_feed_dividend(conn, instrument_id, ticker, found, today)
 
 

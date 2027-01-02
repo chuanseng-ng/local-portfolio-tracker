@@ -80,7 +80,19 @@ accumulating fund shows none. If the feed has missed a payment the total is
 low; the instrument page says how many payments it counted, so you can check.
 A figure you type is used until the feed has a payment dated after the day you
 typed it, and whenever the feed shows no payments. A figure from the spreadsheet
-has no date, so the feed's payments replace it.
+has no date, so the feed's payments replace it. To keep your own figure without
+changing it, tick "Use my figure instead of the price feed's" when you save.
+
+Things to know:
+
+- A payment whose date shifts by a few days from one year to the next can drop
+  out of the 12 months, or be counted twice in them, for a short while.
+- Shares quoted in pence are not read unless the feed names the currency of the
+  dividend; type the figure yourself.
+- A feed figure is dropped once its latest payment is more than a year old. A
+  split you record after the feed was last checked divides it, as for prices.
+- Real answers from the feed have not been checked from the development
+  environment, so look over the figures after your first refresh.
 
 ## The cash ledger
 

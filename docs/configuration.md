@@ -23,6 +23,13 @@ are counted, accumulating funds show none, and a payment the feed has missed
 shows only as a lower count on the instrument's page. You can type your own
 figure there; it is used until the feed has a newer payment.
 
+A payment whose date shifts by a few days between years can drop out of the 12
+months, or be counted twice, for a short while. Shares quoted in pence are not
+read unless the feed names the dividend's currency. Real feed answers have not
+been checked from the development environment, so look over the first refresh.
+If the feed refuses the request that includes dividends, the price alone is
+asked for.
+
 A true/false setting accepts `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off`.
 
 The container also reads two settings of its own:

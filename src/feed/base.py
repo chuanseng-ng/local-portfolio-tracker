@@ -13,7 +13,8 @@ class Payment:
     """One dividend the feed knows of."""
 
     date: dt.date  # where the exchange is
-    amount: Decimal  # per unit, in the quote's currency
+    amount: Decimal  # per unit
+    currency: str | None = None  # None for the quote's
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,8 @@ class Quote:
     date: dt.date  # of the price, where the exchange is
     # Those of the last year or more, oldest first; None when not known.
     dividends: tuple[Payment, ...] | None = None
+    # Not known because the quote is in pence and a payment names no currency.
+    dividends_unit_unknown: bool = False
 
 
 class UnknownSymbol(Exception):

@@ -72,7 +72,10 @@ def test_a_payment_of_nothing_is_not_counted() -> None:
 
 
 def test_pence_payments_are_reported_in_pounds() -> None:
-    found = quote(body(paid((AUGUST, "12.5")), currency="GBp", price="250"))
+    events = (
+        f'{{"dividends":{{"1":{{"amount":12.5,"date":{AUGUST},"currency":"GBp"}}}}}}'
+    )
+    found = quote(body(events, currency="GBp", price="250"))
     assert found.price == Decimal("2.5")
     assert found.dividends == (Payment(dt.date(2026, 8, 15), Decimal("0.125")),)
 

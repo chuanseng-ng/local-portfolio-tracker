@@ -28,6 +28,8 @@ class Instrument:
     ticker_currency: str | None  # accepted for this ticker, if any has been
     dividend_date: dt.date | None = None  # when the yearly dividend was typed
     feed_dividend: FeedDividend | None = None  # None until the feed has answered
+    feed_dividend_checked: dt.date | None = None  # when it last did
+    dividend_unit_unknown: bool = False  # pence or pounds: the feed did not say
 
 
 def _decimal(text: str | None) -> Decimal | None:
@@ -77,6 +79,8 @@ def _instrument(row: sqlite3.Row) -> Instrument:
         ticker_currency=row["ticker_currency"],
         dividend_date=_date(row["dividend_date"]),
         feed_dividend=_feed_dividend(row),
+        feed_dividend_checked=_date(row["feed_dividend_checked"]),
+        dividend_unit_unknown=bool(row["feed_dividend_unit_unknown"]),
     )
 
 
@@ -176,13 +180,15 @@ def update_details(
     annual_dividend_per_unit: Decimal | None,
     today: dt.date,
     dividend_typed: bool = True,
+    use_own_dividend: bool = False,
 ) -> None:
     """Save the edit form.
 
     A manual price or yearly dividend is dated ``today`` when it is new. Saving
     the same figure again keeps its date, so that changing some other detail
-    does not pass an old figure off as a current one. A dividend that was not
-    typed just now, as one from a spreadsheet, is given no date. A different
+    does not pass an old figure off as a current one; ``use_own_dividend``, the
+    owner choosing it over the feed's, dates it all the same. A dividend that was
+    not typed just now, as one from a spreadsheet, is given no date. A different
     ticker has not been checked, nor has it failed; and what the feed said of
     the old one, which is not true of the new one, is removed.
     """
@@ -196,12 +202,15 @@ def update_details(
     if annual_dividend_per_unit != old.annual_dividend_per_unit:
         dated = dividend_typed and annual_dividend_per_unit is not None
         dividend_date = today if dated else None
+    if use_own_dividend and annual_dividend_per_unit is not None:
+        dividend_date = today
     if ticker != old.ticker:
         conn.execute(
             "UPDATE instruments SET ticker_checked = 0, last_fetch_failed_on = NULL, "
             "ticker_currency = NULL, feed_dividend = NULL, "
             "feed_dividend_date = NULL, feed_dividend_count = NULL, "
-            "feed_dividend_checked = NULL WHERE id = ?",
+            "feed_dividend_checked = NULL, feed_dividend_unit_unknown = 0 "
+            "WHERE id = ?",
             (id,),
         )
         # Only a ticker can have brought prices that belong to another.
@@ -234,7 +243,8 @@ def set_feed_dividend(
     """Keep what the feed said; nothing if the instrument's ticker has changed."""
     conn.execute(
         "UPDATE instruments SET feed_dividend = ?, feed_dividend_date = ?, "
-        "feed_dividend_count = ?, feed_dividend_checked = ? "
+        "feed_dividend_count = ?, feed_dividend_checked = ?, "
+        "feed_dividend_unit_unknown = 0 "
         "WHERE id = ? AND ticker = ?",
         (
             _text(found.per_unit),
@@ -244,6 +254,15 @@ def set_feed_dividend(
             id,
             ticker,
         ),
+    )
+
+
+def set_dividend_unit_unknown(conn: sqlite3.Connection, id: int, ticker: str) -> None:
+    """Note that the feed did not say pence or pounds; any figure stays."""
+    conn.execute(
+        "UPDATE instruments SET feed_dividend_unit_unknown = 1 "
+        "WHERE id = ? AND ticker = ?",
+        (id, ticker),
     )
 
 

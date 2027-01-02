@@ -2,19 +2,21 @@
 
 import datetime as dt
 from decimal import Decimal
+from functools import partial
 
 import pytest
 
+from domain import pricing
 from domain.pricing import (
     ChosenDividend,
     FeedDividend,
-    choose_dividend,
     trailing_dividend,
 )
 from feed.base import Payment
 
 D = Decimal
 TODAY = dt.date(2027, 1, 2)
+choose_dividend = partial(pricing.choose_dividend, today=TODAY)
 
 
 def pay(day: str, amount: str) -> Payment:
@@ -113,3 +115,16 @@ def test_no_payments_and_no_manual_figure_is_nought() -> None:
 
 def test_a_manual_nought_is_a_figure() -> None:
     assert choose_dividend(D(0), LATEST, PAID) == ChosenDividend(D(0), "manual")
+
+
+@pytest.mark.parametrize(
+    ("latest", "expected"),
+    [
+        (dt.date(2026, 1, 2), ChosenDividend(D("0.30"), "feed")),  # a year ago
+        (dt.date(2026, 1, 1), ChosenDividend(MINE, "manual")),  # more than that
+    ],
+)
+def test_a_feed_figure_more_than_a_year_old_is_not_used(
+    latest: dt.date, expected: ChosenDividend
+) -> None:
+    assert choose_dividend(MINE, None, FeedDividend(D("0.30"), latest, 2)) == expected

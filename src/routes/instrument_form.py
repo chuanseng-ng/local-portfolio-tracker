@@ -58,6 +58,7 @@ class Details:
     ticker: str | None
     manual_price: Decimal | None
     annual_dividend_per_unit: Decimal | None
+    use_own_dividend: bool = False  # over the price feed's
 
 
 @dataclass(frozen=True)
@@ -178,6 +179,9 @@ def _read(
                 )
             except ValueError as error:
                 errors[key] = str(error)
+    use_own = bool(form.get("use_my_dividend"))
+    if use_own and not form.get("annual_dividend_per_unit", "").strip():
+        errors["annual_dividend_per_unit"] = "Enter your yearly dividend figure."
 
     if errors or market is None:
         return None, errors
@@ -189,6 +193,7 @@ def _read(
         ticker or None,
         numbers["manual_price"],
         numbers["annual_dividend_per_unit"],
+        use_own,
     ), errors
 
 
@@ -295,6 +300,7 @@ def _write(
         manual_price=details.manual_price,
         annual_dividend_per_unit=details.annual_dividend_per_unit,
         today=today,
+        use_own_dividend=details.use_own_dividend,
     )
     return instrument_id, ticker
 

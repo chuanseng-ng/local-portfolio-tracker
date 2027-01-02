@@ -59,7 +59,7 @@
             <div><dt>Expected yearly dividends</dt><dd>{{ money(v.expected_annual_dividends, symbol) }}</dd></div>
             <div><dt>Yield on cost</dt><dd>{{ fmt_share(v.yield_on_cost) }}</dd></div>
           </dl>
-          {{ dividend_in_use(instrument, holding.dividend, symbol) }}
+          {{ dividend_in_use(holding, symbol) }}
         </section>
 
         <details class="disclosure" {% if errors or check %}open{% endif %}>
@@ -70,7 +70,8 @@
             <input type="hidden" name="submission_id" value="{{ submission_id }}">
             {% if errors.form %}<div class="flash flash-error" role="alert">{{ errors.form }}</div>{% endif %}
             {{ instrument_fields(form, errors, check, [], labels, categories, max_lengths,
-                                 fixed_market=market, symbol=symbol) }}
+                                 fixed_market=market, symbol=symbol,
+                                 offer_own=holding.dividend.feed and holding.dividend.feed.per_unit is not none) }}
             <div class="form-save">{{ instrument_save(check, "Save details") }}</div>
           </form>
         </details>
