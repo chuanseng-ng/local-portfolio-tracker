@@ -224,7 +224,7 @@ def test_the_summary_says_each_type_when_there_are_several(
         put(two_markets, *entry)
     add_balance(two_markets, amount="10")
     assert block(summary(auth_client)) == [
-        "Listed holdings S$ 1,525.00",
+        "Holdings S$ 1,525.00",
         "Other holdings S$ 471,910.20",
         "of which Fund S$ 1,330.00",
         "of which Private shares S$ 7,500.00",

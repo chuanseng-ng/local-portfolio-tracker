@@ -215,7 +215,7 @@ def test_the_summary_and_the_history_have_the_same_total(
     portfolio.txn(held, "Buy", "1", "10.004")
     add_cash(portfolio, "1.004")
     assert block(summary(auth_client)) == [
-        "Listed holdings S$ 10.00",
+        "Holdings S$ 10.00",
         "Cash S$ 1.00",
         "Total S$ 11.00",
     ]
@@ -336,8 +336,8 @@ def test_without_listed_holdings_something_is_still_recorded(
         add_balance(portfolio)
     page = summary(auth_client)
     assert "Nothing recorded yet." not in page
-    assert statement(page) == "You hold no listed investments yet."
-    assert page.index("You hold no listed") < page.index("Everything together")
+    assert statement(page) == "You have no holdings yet."
+    assert page.index("You have no holdings yet.") < page.index("Everything together")
 
 
 @pytest.mark.parametrize(

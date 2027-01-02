@@ -72,7 +72,7 @@ def _lines(
     others = url_for("other_assets.index", _anchor="unlisted")
     lines = []
     if listed:
-        lines.append(Line("Listed holdings", worth.listed.value, holdings))
+        lines.append(Line("Holdings", worth.listed.value, holdings))
     if kinds:
         lines.append(Line("Other holdings", worth.unlisted.value, others))
     if len(kinds) > 1:

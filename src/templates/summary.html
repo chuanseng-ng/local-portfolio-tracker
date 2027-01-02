@@ -61,7 +61,7 @@
   {% elif not rows %}
     <div class="sheet">
       <div class="part">
-        <p class="statement">You hold no listed investments yet.</p>
+        <p class="statement">You have no holdings yet.</p>
         <a class="btn btn-primary" href="/transactions/new">Add your first buy</a>
         {#- A foreign fund needs a rate, which this fetches. #}
         {% if foreign_funds %}{{ refresh_button(refresh) }}{% endif %}
