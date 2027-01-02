@@ -30,7 +30,14 @@ from repository import cash_entries, instruments, markets, transactions, undo_en
 from repository.transactions import TxnRow
 from routes import cash_form, saving
 from routes.instrument_form import CATEGORIES
-from routes.portfolio import MARKET_LABELS, UNSENDABLE, plain, today, trade_total
+from routes.portfolio import (
+    MARKET_LABELS,
+    UNSENDABLE,
+    plain,
+    today,
+    trade_total,
+    written_off,
+)
 from routes.transaction_form import (
     MAX_NAME,
     MAX_REMARKS,
@@ -39,6 +46,7 @@ from routes.transaction_form import (
     RATE_NEEDED,
     RATE_OFFERED,
     TYPES,
+    UNDO_EXPIRY_FIRST,
     Change,
     cash_change,
     evaluate,
@@ -109,6 +117,7 @@ def index() -> ResponseReturnValue:
     return render_template(
         "transactions.html",
         rows=[(txn, trade_total(txn)) for txn in found[:PAGE_SIZE]],
+        losses=written_off(conn, found[:PAGE_SIZE]),
         symbols={m.code: m.symbol for m in listed},
         markets=listed,
         labels=MARKET_LABELS,
@@ -333,6 +342,8 @@ def _take_back(conn: sqlite3.Connection, data: Mapping[str, Any]) -> str | None:
     # A rename since then is no change to the trade: its entries follow the
     # instrument, and are put back under the name it has now.
     instrument = instruments.get(conn, instrument_id)
+    if instrument and instrument.expired_on:
+        return UNDO_EXPIRY_FIRST
     named = {"related_asset": instrument.name} if instrument else {}
     # A deleted row is expected to be gone; any other, to be as it was left.
     if data["action"] != "delete" and (
@@ -453,10 +464,19 @@ def _row_or_404(txn_id: int) -> TxnRow:
     return row
 
 
+def _refuse_closing(txn_id: int) -> None:
+    """The entry an expiry wrote goes only by undoing the expiry."""
+    row = find_row(get_db(), str(txn_id))
+    if row and row.closing:
+        abort(404)
+
+
 @bp.get("/transactions/<int:txn_id>/edit")
 @login_required
 def edit(txn_id: int) -> ResponseReturnValue:
     row = _row_or_404(txn_id)
+    if row.closing:
+        return render_template("closing_entry.html", txn=row)
     form = stored_form(row, _linked(row))
     return _form_page(form, evaluate(get_db(), form, row), row)
 
@@ -464,6 +484,7 @@ def edit(txn_id: int) -> ResponseReturnValue:
 @bp.post("/transactions/<int:txn_id>/edit")
 @login_required
 def save(txn_id: int) -> ResponseReturnValue:
+    _refuse_closing(txn_id)
     conn = get_db()
     if saving.submission_id() is None:
         row = find_row(conn, str(txn_id))
@@ -496,6 +517,7 @@ def save(txn_id: int) -> ResponseReturnValue:
 @bp.post("/transactions/<int:txn_id>/delete")
 @login_required
 def delete(txn_id: int) -> ResponseReturnValue:
+    _refuse_closing(txn_id)
     conn = get_db()
     if saving.submission_id() is None:
         row = find_row(conn, str(txn_id))
@@ -568,6 +590,6 @@ def preview() -> ResponseReturnValue:
         if not is_id(form["txn_id"]):
             abort(400)
         editing = find_row(conn, form["txn_id"])
-        if editing is None:
+        if editing is None or editing.closing:
             abort(404)
     return preview_payload(evaluate(conn, form, editing))
