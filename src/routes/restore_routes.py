@@ -5,8 +5,9 @@ beside what the app holds now, and the confirm form, sent with the same file
 again, takes a backup and replaces it. Nothing of the file is kept between the
 two, or written to disk. What it holds is untrusted and none of it is logged.
 
-The confirm form carries the app's signature of the checked file's digest and
-of that form's own one-time id, so the check step cannot be left out.
+The confirm form carries the app's signature of the checked file's digest, of
+that form's own one-time id, of the login it was made in and of the time, so the
+check step cannot be left out, and what it allows runs out after an hour.
 """
 
 from __future__ import annotations
@@ -39,10 +40,10 @@ from export import service as export_service
 from jobs.backup import write_backup_before
 from repository import submissions
 from restore import reader, service
-from routes import uploads
+from routes import stale, uploads
 from routes.portfolio import SUBMISSION_ID, UNSENDABLE
 from setup import clock
-from setup.auth import login_required
+from setup.auth import login_required, session_id
 from setup.config import Config
 from setup.db import database_path, get_db, migration_names
 
@@ -56,6 +57,11 @@ ANOTHER_FILE = (
     "That is not the file you checked, so nothing was restored. Choose the file "
     "again and check it."
 )
+OLD_CHECK = (
+    "That check is more than an hour old, so nothing was restored. Check the file "
+    "again."
+)
+_CHECK_SECONDS = 60 * 60
 NOT_TICKED = (
     "Nothing was restored. Check the file again, then tick the box to delete "
     "what is in the app and restore."
@@ -118,15 +124,32 @@ def _page(error: str | None = None) -> str:
 uploads.accept("restore.send", reader.MAX_BYTES, lambda: _page(reader.TOO_LARGE))
 
 
-def checked_token(secret: str, submission_id: str, digest: str) -> str:
-    """The app's word that the file of ``digest`` was checked."""
-    said = f"restore:{submission_id}:{digest}".encode()
-    return hmac.new(secret.encode(), said, "sha256").hexdigest()
+def checked_token(
+    secret: str, submission_id: str, digest: str, session: str, issued: int
+) -> str:
+    """The app's word that the file of ``digest`` was checked at ``issued``, in
+    seconds since 1970."""
+    said = f"restore:{submission_id}:{digest}:{session}:{issued}".encode()
+    return f"{issued}.{hmac.new(secret.encode(), said, 'sha256').hexdigest()}"
 
 
-def _token(submission_id: str, digest: str) -> str:
+def _now() -> int:
+    return int(clock.utc_now().timestamp())
+
+
+def _token(submission_id: str, digest: str, issued: int) -> str:
     config: Config = current_app.extensions["portfolio_config"]
-    return checked_token(config.secret_key, submission_id, digest)
+    return checked_token(config.secret_key, submission_id, digest, session_id(), issued)
+
+
+def _refusal(sent: str, digest: str, checked: str) -> str | None:
+    """Why the confirm form does not allow the file of ``digest``, if it does not."""
+    stamp = checked.partition(".")[0]
+    issued = int(stamp) if stamp.isascii() and stamp[:12].isdigit() else 0
+    wanted = _token(sent, digest, issued)
+    if not hmac.compare_digest(checked.encode(), wanted.encode()):
+        return ANOTHER_FILE
+    return OLD_CHECK if _now() - issued > _CHECK_SECONDS else None
 
 
 def _confirm_page(
@@ -161,7 +184,7 @@ def _confirm_page(
         "restore.html",
         stage="confirm",
         checked=checked,
-        token=_token(once, digest),
+        token=_token(once, digest, _now()),
         submission_id=once,
     )
 
@@ -189,6 +212,7 @@ def _replace(
         if submissions.result_of(conn, sent):
             conn.rollback()
             return _already_saved()
+        stale.check(conn)
         try:
             backup = write_backup_before(
                 "restore", database, database.parent / "backups", now
@@ -198,6 +222,8 @@ def _replace(
         service.restore(conn, prepared, commit=False)
         submissions.record(conn, sent, url_for("summary.summary"))
         conn.commit()
+    except stale.Replaced:
+        raise
     except _NoBackup as error:
         conn.rollback()
         current_app.logger.error(
@@ -274,10 +300,8 @@ def send() -> ResponseReturnValue:
     data = upload.stream.read(reader.MAX_BYTES + 1)
     digest = hashlib.sha256(data).hexdigest()
     checked = request.form.get("checked", "")
-    if confirming and not hmac.compare_digest(
-        checked.encode(), _token(sent, digest).encode()
-    ):
-        return _page(ANOTHER_FILE)
+    if confirming and (refusal := _refusal(sent, digest, checked)):
+        return _page(refusal)
     file_name = re.split(r"[/\\]", upload.filename)[-1][:_MAX_FILE_NAME]
     try:
         # Reading one takes memory, as writing one does.

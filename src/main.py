@@ -41,6 +41,7 @@ from routes import (
     other_assets_routes,
     refresh_routes,
     restore_routes,
+    stale,
     summary_routes,
     transaction_routes,
     uploads,
@@ -155,6 +156,10 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
     for unworded in (BadRequest, MethodNotAllowed, InternalServerError):
         app.register_error_handler(unworded, error_page)
     app.before_request(require_login)
+    # After the login's, and refusing what was made for another portfolio.
+    app.before_request(stale.refuse_stale_form)
+    app.register_error_handler(stale.Replaced, stale.refusal)
+    app.add_template_global(stale.field, "generation_field")
 
     for helper in (
         fmt_axis,

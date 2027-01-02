@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import secrets
 import threading
 import time
 from collections import deque
@@ -18,6 +19,7 @@ from setup.config import Config
 
 SESSION_USER_KEY = "user"
 _SESSION_FINGERPRINT_KEY = "password_fingerprint"
+_SESSION_ID_KEY = "session_id"
 MAX_FAILURES = 5
 WINDOW_NS = 15 * 60 * 1_000_000_000
 # Bounds memory if many different addresses fail to log in.
@@ -46,6 +48,12 @@ def start_session(config: Config) -> None:
     session.permanent = True
     session[SESSION_USER_KEY] = config.admin_username
     session[_SESSION_FINGERPRINT_KEY] = _password_fingerprint(config)
+    session[_SESSION_ID_KEY] = secrets.token_hex(16)
+
+
+def session_id() -> str:
+    """The same until the next login; empty for a login from before it had one."""
+    return str(session.get(_SESSION_ID_KEY, ""))
 
 
 def _is_logged_in() -> bool:

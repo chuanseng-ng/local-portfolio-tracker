@@ -48,6 +48,7 @@
         <p>Delete this entry? You can undo it straight afterwards.</p>
         <form class="form-save" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {{ generation_field() }}
           <input type="hidden" name="submission_id" value="{{ submission_id }}">
           <input type="hidden" name="version" value="{{ version }}">
           <button type="submit" class="btn btn-danger">Delete entry</button>
@@ -55,6 +56,7 @@
       {% else %}
         <form class="note-fields" method="post" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {{ generation_field() }}
           <input type="hidden" name="submission_id" value="{{ submission_id }}">
           {% if editing %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
 

@@ -8,11 +8,14 @@ import threading
 import zipfile
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
+from domain.snapshot_scope import unsure_day
 from export import dump
 from export.model import Sheet, Value
 from export.tables import EXCLUDED_TABLES, TABLES, Table
+from setup.config import DEFAULT_JOB_TIME
 
 __all__ = ["EXCLUDED_TABLES", "TABLES", "Busy", "build", "collect", "counts"]
 
@@ -58,9 +61,9 @@ _NOTES = (
         "The records that undo a change and the list of sent forms (short-lived "
         "workings of the app); the logs of the price feed; of each import, its "
         "counts, formulas and the old spreadsheet's own figures (the import report "
-        "shows them, and restore.json in the .zip holds them); settings (the app "
-        "stores none); and the login name and password, which are not in the "
-        "database.",
+        "shows them, and restore.json in the .zip holds them); settings, which are "
+        "the app's notes about this database; and the login name and password, "
+        "which are not in the database.",
     ),
     (
         "Restoring",
@@ -164,28 +167,36 @@ def _add_restore_file(archive: bytes, restore_file: bytes) -> bytes:
     return out.getvalue()
 
 
+def _stored(conn: sqlite3.Connection, now: datetime, job_time: time) -> bytes:
+    zone = now.tzinfo
+    assert isinstance(zone, ZoneInfo)  # noqa: S101 - the owner's zone
+    return dump.to_json(
+        dump.tables(conn),
+        now,
+        _migrations(conn),
+        dump.sequences(conn),
+        unsure_day(conn, zone, job_time),
+    )
+
+
 def build(
     conn: sqlite3.Connection,
     now: datetime,
     write: Callable[[Sequence[Sheet]], bytes],
     *,
     restorable: bool = False,
+    job_time: time = DEFAULT_JOB_TIME,
 ) -> bytes:
     """The file that ``write`` makes of the sheets, one export at a time.
 
     With ``restorable``, ``write`` makes a .zip, and restore.json is put in it,
-    read as of the same moment as the sheets. Raises Busy as ``exclusive`` does.
+    read as of the same moment as the sheets. ``now`` is in the owner's zone and
+    ``job_time`` is the daily job's there. Raises Busy as ``exclusive`` does.
     """
     with exclusive():
         with _reading(conn):
             sheets = collect(conn, now)
-            stored = (
-                dump.to_json(
-                    dump.tables(conn), now, _migrations(conn), dump.sequences(conn)
-                )
-                if restorable
-                else None
-            )
+            stored = _stored(conn, now, job_time) if restorable else None
         data = write(sheets)
         return data if stored is None else _add_restore_file(data, stored)
 

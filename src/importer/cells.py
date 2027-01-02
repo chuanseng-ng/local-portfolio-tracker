@@ -42,6 +42,7 @@ _DATE_FORMATS = ("%Y-%m-%d", "%d %b %Y", "%d %B %Y", "%d-%b-%Y")
 _TIME = re.compile(r"[ T][0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?$")
 _EARLIEST = dt.date(1900, 1, 1)
 _LIMIT = Decimal(10) ** MAX_INTEGER_DIGITS
+_LONGEST_CELL = 32_767
 
 
 class CellError(ValueError):
@@ -100,6 +101,9 @@ def parse_number(
     if isinstance(value, bool) or not isinstance(value, int | float | str | Decimal):
         raise _refuse(value, "a number")
     if isinstance(value, str):
+        # No spreadsheet's cell holds more; only a file made by hand has it.
+        if len(value) > _LONGEST_CELL:
+            raise _refuse(value, "a number the app can hold")
         number = _typed_number(value, symbol, percent)
         if number is None:
             return None

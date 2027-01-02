@@ -27,6 +27,7 @@ from feed.fake import FakeFeed
 from main import create_app
 from restore import reader, service
 from routes import restore_routes
+from setup import clock
 from setup.config import Config
 from setup.db import DB_FILENAME, connect
 
@@ -49,7 +50,11 @@ def export(tmp_path_factory: pytest.TempPathFactory) -> bytes:
 def upload(
     client: FlaskClient, data: bytes, name: str = "export.zip", **fields: str
 ) -> TestResponse:
-    form: dict[str, Any] = {"step": "check", **sent(), **fields}
+    # What a page opened now would say the form was made for.
+    page = client.get("/export/restore").text
+    found = re.search(r'name="generation" value="([^"]*)"', page)
+    made_for = {"generation": found[1]} if found else {}
+    form: dict[str, Any] = {"step": "check", **sent(), **made_for, **fields}
     form["export"] = (io.BytesIO(data), name)
     return client.post("/export/restore", data=form, content_type="multipart/form-data")
 
@@ -60,7 +65,10 @@ def confirm(
     """As the page that a check of ``checked`` gives would send it."""
     digest = hashlib.sha256(data if checked is None else checked).hexdigest()
     once = fields.pop("submission_id", "") or sent()["submission_id"]
-    token = restore_routes.checked_token("test-secret-key", once, digest)
+    with client.session_transaction() as session:
+        login = session.get("session_id", "")
+    issued = int(clock.utc_now().timestamp())
+    token = restore_routes.checked_token("test-secret-key", once, digest, login, issued)
     fields = {"replace": "yes", "checked": token, **fields}
     return upload(client, data, step="confirm", submission_id=once, **fields)
 

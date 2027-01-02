@@ -240,6 +240,9 @@ never merges the two.
 
 ![Restore check: how many records the file holds beside how many the app holds](images/restore-check.png)
 
+A check is good for an hour, in the login that made it; after that, check the
+file again.
+
 A backup is taken first, as `backups/before-restore-<date>-<time>.sqlite3`, and
 the page that follows names it. Every row is compared with what was read from the
 file; if anything differs or fails, nothing is changed. An export made by an
@@ -256,4 +259,7 @@ next runs or the app is restarted.
 - Your login name and password stay as they are; they are never in an export.
   The log of price refreshes and the last undo are not in one either, so the
   summary shows no time of last refresh until you refresh.
+- A page opened before a restore, or before an import that deletes first, saves
+  nothing afterwards: the app says the portfolio was replaced. Open the page
+  again.
 - Demo mode has no restore.

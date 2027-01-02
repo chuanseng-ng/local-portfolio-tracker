@@ -10,7 +10,7 @@ import json
 import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 from export.model import Value
 
@@ -42,7 +42,7 @@ NOT_RESTORED = {
     "feed_runs": "the log of price refreshes",
     # A restore empties it, so that no record of one database speaks for another.
     "fx_history_asked": "what the price feed was asked; the app asks again",
-    "settings": "the app stores none",
+    "settings": "the app's notes about this database; the file says what is needed",
 }
 
 
@@ -100,7 +100,10 @@ def to_json(
     now: datetime,
     migrations: Sequence[str],
     counters: Mapping[str, int],
+    unsure_day: date | None,
 ) -> bytes:
+    """``unsure_day`` is the day History cannot vouch for, which only the
+    database exported can work out."""
     document = {
         "format": FORMAT,
         "format_version": FORMAT_VERSION,
@@ -111,6 +114,7 @@ def to_json(
             for name, table in found.items()
         },
         "sequences": dict(counters),
+        "unsure_day": None if unsure_day is None else unsure_day.isoformat(),
     }
     return json.dumps(document, ensure_ascii=True, separators=(",", ":")).encode(
         "ascii"

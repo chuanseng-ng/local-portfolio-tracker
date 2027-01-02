@@ -335,8 +335,9 @@ spreadsheet rounds long figures.
 - Left out: the records that undo a change and the list of sent forms
   (short-lived workings of the app), the logs of the price feed, each import's
   counts, formulas and copy of the old spreadsheet's figures (the import report
-  shows them, and `restore.json` holds them), settings (the app stores none), and
-  the login name, password and keys, which are not in the database.
+  shows them, and `restore.json` holds them), settings (the app's notes about this
+  database), and the login name, password and keys, which are not in the
+  database.
 - One export or restore is made at a time. A second one waits a few seconds,
   then says that another is still running; try it again in a moment. With
   scripts on, the export page's buttons rest for about 10 seconds after a press.
@@ -358,7 +359,14 @@ More, then Export, then "Restore from an export"; the steps are in the
   removes it.
 - Everything is replaced in one transaction and then compared row by row with
   the file. On any failure the database stays as it was.
-- The `.zip` may be at most 10 MB, with at most 64 MB of `restore.json` inside.
+- The `.zip` may be at most 10 MB, with at most 64 MB of `restore.json` and
+  128 MB in all inside.
+- A check is good for an hour, in the login that made it.
+- A page opened before a restore, or before an import that deletes first, saves
+  nothing afterwards: open it again.
+- Where History could not vouch for one day's row in the database exported, it
+  says the same after the restore. A file that does not record this leaves the
+  day of the latest import in doubt.
 - It waits for no price refresh: while one runs, it asks you to try again. A
   daily job that comes due during a restore waits for it, up to two minutes.
 - The history is what the export holds. If it has no row for today, there is

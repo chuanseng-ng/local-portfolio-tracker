@@ -38,7 +38,7 @@ from importer.parser import MAX_PROBLEMS, parse_workbook
 from jobs.backup import write_backup_before_import
 from repository import imports, markets, submissions
 from repository.markets import Market
-from routes import uploads
+from routes import stale, uploads
 from routes.portfolio import MARKET_LABELS, SUBMISSION_ID, UNSENDABLE, today
 from setup import clock
 from setup.auth import login_required
@@ -288,12 +288,15 @@ def _import(
         if first := submissions.result_of(conn, sent):
             conn.rollback()
             return _already_saved(first)
+        stale.check(conn)
         if wipe and not service.database_is_empty(conn):
             backup = _back_up(now)
             service.wipe(conn)
         service.run_import(conn, parsed, file_name, now, commit=False)
         submissions.record(conn, sent, url)
         conn.commit()
+    except stale.Replaced:
+        raise
     except service.DatabaseNotEmpty:
         conn.rollback()
         return _form_page(HOLDS_DATA, leave_out_crypto=leave_out)

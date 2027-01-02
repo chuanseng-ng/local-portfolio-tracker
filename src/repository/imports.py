@@ -20,7 +20,7 @@ from importer.model import (
     SheetFigure,
     Unlisted,
 )
-from repository import cash_entries, other_assets
+from repository import cash_entries, other_assets, settings
 
 # Every table of the owner's data, each before the tables it points to. Not the
 # markets or settings; nor the forms already sent, so that one sent again is
@@ -91,9 +91,14 @@ def holds_data(conn: sqlite3.Connection) -> bool:
 
 
 def delete_all(conn: sqlite3.Connection) -> None:
+    """Empty every table of the owner's data, ahead of what replaces it."""
     for table in _DATA_TABLES:
         # The names are the fixed ones above.
         conn.execute(f"DELETE FROM {table}")  # noqa: S608
+    # Ids are used again from here, so that a page opened before names other
+    # records than it shows.
+    settings.new_generation(conn)
+    settings.forget(conn, settings.UNSURE_DAY)
 
 
 def add_cash_entry(conn: sqlite3.Connection, entry: CashEntry) -> None:
@@ -136,6 +141,8 @@ def create_run(
     formulas: Sequence[Formula],
     adjustments: Sequence[Adjustment],
 ) -> int:
+    # This import, not a restored one, now says which day is in doubt.
+    settings.forget(conn, settings.UNSURE_DAY)
     cursor = conn.execute(
         "INSERT INTO import_runs (imported_at, file_name, counts, formulas, "
         "adjustments) VALUES (?, ?, ?, ?, ?)",

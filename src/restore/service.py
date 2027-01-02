@@ -15,6 +15,7 @@ from decimal import Decimal, InvalidOperation
 from functools import partial
 
 from domain.ledger import LedgerError, compute_position
+from domain.snapshot_scope import latest_import_day
 from export import dump
 from export.dump import TableDump
 from export.model import Value
@@ -24,6 +25,7 @@ from repository import (
     imports,
     instruments,
     other_assets,
+    settings,
     snapshots,
     transactions,
 )
@@ -76,8 +78,11 @@ ABOVE_ZERO = frozenset(
 _MOST_DIGITS = 1000
 _FINEST = -1000
 _LARGEST = 60
-# No form can send more, so no zeros at the end of a figure can be more.
-_MOST_PLACES = 1024 * 1024
+# A form's request is at most 1 MiB and the importer takes no longer a figure
+# than a cell of a spreadsheet holds, so the app stores none longer than this.
+# Checked before a figure is read, which takes many bytes a digit.
+_LONGEST = 1024 * 1024 + 64
+_MOST_PLACES = _LONGEST
 
 # What SQLite found wrong with a row, in the owner's words.
 _BROKEN = {
@@ -121,6 +126,8 @@ def _fault(table: str, column: str, value: Value) -> str | None:
             pass
         return f"{column} is not a date"
     if (table, column) in AMOUNT_COLUMNS:
+        if len(text) > _LONGEST:
+            return f"{column} is not a number the app can hold"
         try:
             number = Decimal(text)
         except InvalidOperation:
@@ -280,6 +287,16 @@ def _check_with_the_app(scratch: sqlite3.Connection, file: RestoreFile) -> None:
     _try("snapshot_skips", 1, partial(snapshots.skips, scratch))
 
 
+def _note_unsure_day(scratch: sqlite3.Connection, said: str | None) -> None:
+    """Keep the day History cannot vouch for, which this app's own upgrade
+    times would get wrong. A file that does not say leaves the day of the import
+    in doubt, as nothing in it can clear it."""
+    if said is None:
+        day = latest_import_day(scratch)
+        said = day.isoformat() if day else ""
+    settings.put(scratch, settings.UNSURE_DAY, said)
+
+
 def prepare(file: RestoreFile) -> sqlite3.Connection:
     """A scratch database holding the export, upgraded and checked; the caller
     closes it. Raises Refused."""
@@ -297,6 +314,7 @@ def prepare(file: RestoreFile) -> sqlite3.Connection:
             # one, and counted everything. Left unsaid, the next start would
             # judge it by when this database was upgraded.
             scratch.execute("UPDATE snapshots SET scope = 'all' WHERE scope IS NULL")
+            _note_unsure_day(scratch, file.unsure_day)
             scratch.commit()
         except sqlite3.Error as error:
             raise Refused(
@@ -328,6 +346,9 @@ def restore(
         for name, table in wanted.items():
             for row in table.rows:
                 _insert(conn, name, table.columns, row)
+        unsure = settings.get(prepared, settings.UNSURE_DAY)
+        assert unsure is not None  # noqa: S101 - prepare() noted it
+        settings.put(conn, settings.UNSURE_DAY, unsure)
         counters = dump.sequences(prepared)
         for name, seq in counters.items():
             _raise_counter(conn, name, seq)

@@ -334,6 +334,9 @@ builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
   trade's cash entry is kept with that entry only.
 - Restoring from an export replaces everything; it never merges. The workbook,
   and a .zip made before restoring was added, cannot be restored.
+- Figures far beyond any real portfolio are not guarded against everywhere: two
+  stock splits of 100,000,000,000,000,000,000 for one, for example, break the
+  Summary page.
 - The request for past exchange rates has not been checked against the real feed.
   Where it gives nothing for a day, that dividend or sale is converted at the
   latest rate, and the Yearly and History pages say how many are.

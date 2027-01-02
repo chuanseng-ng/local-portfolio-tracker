@@ -64,7 +64,13 @@ def _download(
     config: Config = current_app.extensions["portfolio_config"]
     now = clock.utc_now().astimezone(config.timezone)
     try:
-        data = service.build(get_db(), now, write, restorable=restorable)
+        data = service.build(
+            get_db(),
+            now,
+            write,
+            restorable=restorable,
+            job_time=config.daily_job_time,
+        )
     except service.Busy:
         page = _page("Another export is still running. Try again in a moment.")
         return page, 503, {"Retry-After": str(RETRY_AFTER_SECONDS)}

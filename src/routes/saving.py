@@ -16,6 +16,7 @@ from flask import flash, redirect, request, session
 from werkzeug.wrappers import Response
 
 from repository import submissions, undo_entries
+from routes import stale
 from routes.portfolio import SUBMISSION_ID
 
 UNDO_KEY = "undo"
@@ -34,10 +35,13 @@ def _digest() -> str:
 
 
 def repeated(conn: sqlite3.Connection) -> Response | None:
-    """The answer to a form that has been saved already, if this one has."""
+    """The answer to a form that has been saved already, if this one has. Every
+    save asks this first, inside its transaction, so the portfolio the form was
+    made for is looked at here too: raises stale.Replaced."""
     sent = submission_id()
     url = submissions.result_of(conn, sent) if sent else None
     if url is None:
+        stale.check(conn)
         return None
     kept = undo_entries.latest(conn)
     conn.rollback()

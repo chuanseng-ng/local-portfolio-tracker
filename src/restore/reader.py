@@ -21,8 +21,11 @@ from setup.db import migration_names
 MAX_BYTES = 10 * 1024 * 1024
 # Of one export: some CSV files and restore.json.
 MAX_MEMBERS = 100
-MAX_UNPACKED = 200 * 1024 * 1024
+MAX_UNPACKED = 128 * 1024 * 1024
 MAX_JSON = 64 * 1024 * 1024
+# Characters in one value. The longest is an import's list of what it changed,
+# a few MB at the importer's row limits.
+MAX_VALUE = 32 * 1024 * 1024
 # Commas and opening brackets, each of which can take some hundred bytes of
 # memory. A hundred thousand rows of prices have under a million.
 MAX_ITEMS = 5_000_000
@@ -81,6 +84,8 @@ class RestoreFile:
     migrations: tuple[str, ...]  # of the database it was made from
     tables: dict[str, TableDump]
     sequences: dict[str, int]  # the highest id each table has given out
+    # The day History cannot vouch for: empty for none, None if not said.
+    unsure_day: str | None
 
 
 def _unpack(data: bytes) -> bytes:
@@ -203,6 +208,7 @@ def _table(name: str, found: object) -> TableDump:
             or len(row) != len(columns)
             # Exactly these: a bool is an int to Python.
             or any(type(value) not in (str, int, type(None)) for value in row)
+            or any(type(value) is str and len(value) > MAX_VALUE for value in row)
         ):
             raise Refused(damaged(name, number))
     return TableDump(columns, rows)
@@ -214,6 +220,22 @@ def _counters(found: object) -> dict[str, int]:
     ):
         raise Refused(damaged(what="its id counters are not the app's"))
     return found
+
+
+def _day(found: dict[str, Any]) -> str | None:
+    """A file from before exports said it has no "unsure_day" at all."""
+    if "unsure_day" not in found:
+        return None
+    value = found["unsure_day"]
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        try:
+            if dt.date.fromisoformat(value).isoformat() == value:
+                return value
+        except ValueError:
+            pass
+    raise Refused(DAMAGED)
 
 
 def read(data: bytes) -> RestoreFile:
@@ -231,7 +253,8 @@ def read(data: bytes) -> RestoreFile:
     keys = {"format", "format_version", "exported_at", "migrations", "tables"}
     tables = found.get("tables")
     # A file without counters is read: its ids go on from its last rows.
-    if set(found) - {"sequences"} != keys or not isinstance(tables, dict):
+    extra = {"sequences", "unsure_day"}
+    if set(found) - extra != keys or not isinstance(tables, dict):
         raise Refused(DAMAGED)
     if not set(tables) <= set(dump.RESTORE_TABLES):
         raise Refused(damaged(what="it holds a table this app does not restore"))
@@ -240,4 +263,5 @@ def read(data: bytes) -> RestoreFile:
         migrations,
         {name: _table(name, table) for name, table in tables.items()},
         _counters(found.get("sequences", {})),
+        _day(found),
     )
