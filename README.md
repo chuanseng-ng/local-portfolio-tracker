@@ -1,13 +1,234 @@
 # Portfolio tracker
 
-A self-hosted web app for keeping track of an investment portfolio: what you
-hold, what it cost, what it is worth and what it has paid. One user, one SQLite
-file, no account with anyone and nothing loaded from other sites. It is made to
-run on a home NAS and be used from a phone or a computer.
+A self-hosted web app that keeps track of one person's investments: what you
+hold, what it cost, what it is worth and what it has paid. It runs in a container
+on a home NAS and is used from a phone or a computer over Tailscale. There is one
+login, one SQLite file, no account with any service, and no page loads anything
+from another site. It is for someone who has been doing this in a spreadsheet and
+wants the sums done the same way every time.
 
-Screenshots are not included.
+Figures are totalled in Singapore dollars (S$). Holdings are grouped into four
+markets: SGD, USD, UK (London-listed funds priced in US dollars) and TWD.
 
-## Quick start with demo data
+![Summary page: the total held, how it compares with its cost, and one bar for each market](docs/images/summary.png)
+
+Every name and figure in the screenshots is invented
+([how they were made](docs/images/README.md)).
+
+## Contents
+
+- [What it does](#what-it-does)
+- [How it fits together](#how-it-fits-together)
+- [How the numbers are worked out](#how-the-numbers-are-worked-out)
+- [Quick start](#quick-start)
+- [Settings](#settings)
+- [Backups and upgrades](#backups-and-upgrades)
+- [Development](#development)
+- [Project layout](#project-layout)
+- [Limits and things not verified](#limits-and-things-not-verified)
+- [More documentation](#more-documentation)
+
+## What it does
+
+### Summary
+
+The first page says what your holdings are worth and how that compares with what
+you paid, market by market. Once there is cash, an other holding or a CPF or SRS
+balance, "Everything together" adds them up. Below that are realised gain,
+dividends collected, expected yearly dividends and yield on cost, and a small
+chart of the last year. Warnings say what is old, missing or left out.
+
+![Lower half of the summary: everything together, realised gain and dividends, and a chart of value against cost](docs/images/summary-together.png)
+
+### Holdings
+
+One page per market: units, average cost, last price, value and unrealised gain,
+with a bar drawing cost against value. Holdings can be sorted, and closed ones
+shown. Each has its own page with its transactions, its details and the price in
+use.
+
+![Holdings page for the SGD market, listing five invented companies with their units, cost, value and gain](docs/images/holdings.png)
+
+### Transactions
+
+Buy, Sell, Div and Split. The form shows the effect on your position before you
+save, and the latest change can be undone. The list can be filtered.
+
+![List of transactions, newest first, with dividends, sales and purchases](docs/images/transactions.png)
+
+You cannot sell more than you held on the date chosen: the form says so and will
+not save, and the server checks again.
+
+![Add transaction form refusing a sale of 5,000 units when only 400 are held](docs/images/oversell.png)
+
+### Cash
+
+A ledger in S$, each entry with the balance after it. A Buy, Sell or Div can
+write its own entry here.
+
+![Cash ledger with money paid in, purchases, dividends and a running balance](docs/images/cash.png)
+
+### History and yearly
+
+History draws value against cost over one month, six months, a year or all of it,
+with dividends by week, month or year. The line is built from one row a day,
+written by the daily job or imported from the spreadsheet. Yearly shows dividends and realised gain for each year, by market.
+
+![History page: a line chart of value above cost over twelve months](docs/images/history.png)
+
+![Yearly page: bars and a table of dividends and realised gain for 2026 and 2025](docs/images/yearly.png)
+
+### Other holdings, CPF and SRS, and unlisted things
+
+Things with no ticker can be recorded in two ways. "Other assets" takes just a
+cost and a current value (fund, private shares, property, fixed deposit,
+insurance policy, crypto or other), and also holds CPF and SRS balances. Or add
+an instrument marked "Not listed on an exchange", record buys and dividends as
+for a share, and type its price yourself. Use one or the other, not both.
+
+![Other assets page with holdings grouped by type, each with cost, value and the date it was updated](docs/images/other-assets.png)
+
+![Page of an unlisted fund, valued at a price typed by the owner](docs/images/instrument-unlisted.png)
+
+### Expired options
+
+"Mark as expired" on a holding's page closes all its units at no value on a date
+you choose, so the cost becomes a realised loss. It can be undone. See
+[the user guide](docs/user-guide.md#mark-an-option-as-expired).
+
+### Import from the spreadsheet
+
+The app reads the old spreadsheet from an .xlsx download. It first shows what
+would be imported, or the rows to put right, and writes nothing until you confirm.
+Afterwards a report compares its figures with the spreadsheet's. Crypto holdings
+are left out unless you untick the box.
+
+![Import check: counts of what would be imported, before anything is written](docs/images/import-check.png)
+
+![Import report saying the app's figures match the spreadsheet's](docs/images/import-report.png)
+
+### Export
+
+Everything you have recorded, as one .xlsx workbook or as CSV files in a .zip.
+The app cannot read an export back; restoring uses a database backup.
+
+![Export page with buttons for a workbook and for CSV files](docs/images/export.png)
+
+### Prices
+
+Prices, exchange rates and dividends come from Yahoo Finance's unofficial
+interface, once a day and when you press "Refresh prices" (at most once a
+minute). You can type a price for any instrument. The feed can be switched off.
+
+### Dark theme, hidden amounts and phones
+
+The theme follows your device until you press the moon button. "Hide" replaces
+every money amount with dots, for looking in public; percentages and units stay.
+On a narrow screen the menu moves to the bottom.
+
+![Summary page in the dark theme](docs/images/summary-dark.png)
+
+| Summary | Holdings | Amounts hidden |
+| --- | --- | --- |
+| ![Summary on a phone](docs/images/phone-summary.png) | ![SGD holdings on a phone](docs/images/phone-holdings.png) | ![Summary on a phone with amounts replaced by dots](docs/images/phone-hidden.png) |
+
+## How it fits together
+
+```mermaid
+flowchart TD
+  B["Phone or laptop browser"]
+  subgraph NAS["NAS: one container"]
+    W["waitress + Flask app"]
+    J["Daily job (a thread of the app)"]
+    D[("portfolio.db (SQLite)")]
+    K["backups/ (daily copies)"]
+  end
+  Y["Yahoo Finance feed"]
+  B -->|"Tailscale, port 7171"| W
+  W --> D
+  J --> D
+  J --> K
+  W -->|"Refresh prices button"| Y
+  J -->|"once a day"| Y
+```
+
+Only a ticker or a currency pair is sent to the feed.
+The login locks after repeated wrong passwords, forms carry CSRF protection and
+pages are served with a strict content security policy.
+
+## How the numbers are worked out
+
+Cost is the **weighted average**. A buy adds units times price, plus fees. A sell
+takes out the same share of the cost as of the units; the realised gain is the
+proceeds, less fees, less that cost. A split changes units and leaves cost alone.
+
+| Invented example | Units | Cost | Average cost | Realised |
+| --- | --- | --- | --- | --- |
+| Buy 100 at 10.00, fees 5.00 | 100 | 1,005.00 | 10.05 | 0.00 |
+| Buy 50 at 13.00, fees 5.00 | 150 | 1,660.00 | 11.0667 | 0.00 |
+| Sell 60 at 14.00, fees 6.00 | 90 | 996.00 | 11.0667 | +170.00 |
+| Split 2 for 1 | 180 | 996.00 | 5.5333 | +170.00 |
+
+At a price of 6.00 those 180 units are worth 1,080.00, an unrealised gain of
+84.00 (8.43%).
+
+Which price values a holding:
+
+```mermaid
+flowchart TD
+  A{"Has a typed (manual) price?"}
+  A -->|"no"| F{"Has a feed price?"}
+  F -->|"yes"| U["Use the feed price"]
+  F -->|"no"| N["No price: left out of value and cost"]
+  A -->|"yes"| C{"Feed price dated later?"}
+  C -->|"yes"| U
+  C -->|"no, or same day"| M["Use the typed price"]
+```
+
+- **Foreign amounts** are converted at the latest stored rate, cost included. So
+  an exchange rate movement changes the S$ figures but is not shown as a gain of
+  its own.
+- **Something missing** is left out and said so, never counted as zero. A holding
+  with no price is left out of value, cost, unrealised gain and expected
+  dividends; its realised gain and dividends collected still count. A market with
+  no exchange rate is left out of the totals.
+- **Expected yearly dividends** are the payments per unit the feed lists for the
+  last 12 months, times the units held, or the figure you typed.
+
+The full rules, with more examples, are in
+[how it works](docs/how-it-works.md).
+
+## Quick start
+
+### On the NAS, with Docker
+
+From a checkout of this repository (on a Synology, put `sudo` before each
+`docker` command):
+
+```sh
+docker build -t portfolio-tracker .
+docker run --rm -it portfolio-tracker python -m setup.config   # makes the password hash
+docker run -d --name portfolio --restart unless-stopped -p 7171:7171 \
+  -e PORTFOLIO_ALLOW_REMOTE=true \
+  -e PORTFOLIO_ADMIN_USERNAME=admin \
+  -e 'PORTFOLIO_ADMIN_PASSWORD_HASH=scrypt:32768:8:1$...' \
+  -e PORTFOLIO_SECRET_KEY='a long random string' \
+  -v portfolio_data:/app/data \
+  portfolio-tracker
+```
+
+Open `http://<nas-name>:7171` from a device on your Tailscale network and log in
+with that user name and password. Do not forward the port on your router and do
+not use Tailscale Funnel: the app is not meant to be on the public internet.
+
+Port 7171 was chosen to stay clear of 5000 and 5001, which the Synology's own web
+interface uses, and of 7070, used by another app on the same NAS
+(Finance_Track_Web).
+
+Synology's Container Manager, `PUID`/`PGID` and HTTPS are covered in
+[deployment](docs/deployment.md).
+
+### Try it with invented data
 
 You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
 
@@ -18,203 +239,95 @@ export PORTFOLIO_ADMIN_PASSWORD_HASH="$(cd src && uv run python -m setup.config)
 make demo
 ```
 
-The third line asks for a password twice. Then open <http://127.0.0.1:7171> and
-log in. Everything shown is invented; it is kept in `data/demo`, apart from any
-data of your own. For your own records, use `make run` (data in `data/`).
+The third line asks for a password twice. Then open <http://127.0.0.1:7171>. The
+data is kept in `data/demo`, apart from your own, and demo mode never calls
+Yahoo. Demo data fills instruments, transactions, prices and rates; there are no
+cash entries, other assets or past history. For your own records use `make run` (data in
+`data/`).
 
-## Coming from the spreadsheet
+## Settings
 
-The app reads the old spreadsheet once, from an .xlsx download.
+All settings are environment variables, read at start. Details are in
+[configuration](docs/configuration.md).
 
-1. In Google Sheets, choose File, Download, Microsoft Excel (.xlsx).
-2. In the app, open More, then Import from spreadsheet. Choose the file and
-   press "Check this file". Nothing is written yet: you see what would be
-   imported, or a list of the rows to put right first.
-3. Choose the same file again and press the import button.
-4. Read the report. It compares the app's own units, cost, realised gain and
-   dividends with the figures the spreadsheet had worked out: for each
-   instrument, for each transaction row (running units and cost, each sale's
-   gain, each dividend's amount) and for each market's totals. A difference is
-   listed with both figures and the first row where they part. An instrument
-   the spreadsheet shows no figures for is counted as not compared. The report
-   also lists the formulas that show how the spreadsheet converts currencies
-   and totals cash; send those to whoever maintains the app.
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `PORTFOLIO_ADMIN_USERNAME` | required | Login name |
+| `PORTFOLIO_ADMIN_PASSWORD_HASH` | required | Scrypt hash of the password |
+| `PORTFOLIO_SECRET_KEY` | required | Signs the session cookie |
+| `PORTFOLIO_ALLOW_REMOTE` | `false` | Must be `true` in a container |
+| `PORTFOLIO_SECURE_COOKIES` | `false` | `true` only when you use HTTPS |
+| `PORTFOLIO_DATA_DIR` | `./data` (image: `/app/data`) | Where the database is |
+| `PORTFOLIO_PORT` | `7171` | Only when run without the container image |
+| `PORTFOLIO_TIMEZONE` | `Asia/Singapore` | Decides what "today" is |
+| `PORTFOLIO_DEMO` | `false` | Fills an empty database with invented data |
+| `PORTFOLIO_FEED` | `yahoo` | `yahoo` or `off` |
+| `PORTFOLIO_DAILY_JOB_TIME` | `00:05` | When prices, history and backup run |
+| `PUID` / `PGID` | `100` / `101` | Container only: owner of `/app/data` |
 
-Some rows are not copied as they stand. They are listed before you confirm,
-and on the report:
+## Backups and upgrades
 
-- Crypto is left out unless you untick "Leave out crypto holdings" before you
-  check the file: a Stock Summary row whose `Category` (the sector) is Crypto,
-  its transactions, and the Cash Register rows that name it. Unticked, they are
-  imported like any other holding. The report says which you chose. Either way,
-  you can add crypto instruments by hand.
-- A ticker written with a colon before its suffix (`ABCD:L`) is imported with a
-  dot (`ABCD.L`), the form the price feed uses. A prefix form such as
-  `LON:ABCD` is left as it is.
-- A sell of more units than were held sells what was held.
-- A `Cumulative Units` figure that does not follow from the one above it (a
-  running total typed over) is not used: the Buy, Sell and Split rows are.
+The daily job copies the database to `backups/` in the data folder and keeps the
+newest 30. They are on the same disk as the original, so copy them elsewhere too.
+[How to restore](docs/deployment.md#the-daily-job-and-backups).
 
-After either of the last two, differences in units, cost and realised gain, on
-that row, on later ones and in the instrument's and market's figures, are shown
-under "Changed on import". Anything else, such as dividends or an earlier row,
-counts as a difference.
-
-The file is read and not stored. The limit is 10 MB. Tickers come in unchecked
-and are checked on the first price refresh.
-
-To import again (say after correcting the spreadsheet), do the same and, before
-you press the import button, tick "Delete everything in the app and import
-again". Checking the file needs no tick. Ticking it removes all that the app
-holds, including what you entered in it since, after first saving a backup as
-`backups/before-import-<date>-<time>.sqlite3` in the data folder.
-
-The `Yrly` tab and the bonus splitting table are not imported.
-
-## Expected yearly dividends
-
-For an instrument with a ticker, each refresh adds up the dividends per unit
-that the price feed lists for the last 12 months (trailing 12 months) and uses
-that as the yearly figure. Special one-off payments are counted, and an
-accumulating fund shows none. If the feed has missed a payment the total is
-low; the instrument page says how many payments it counted, so you can check.
-A figure you type is used until the feed has a payment dated after the day you
-typed it, and whenever the feed shows no payments. A figure from the spreadsheet
-has no date, so the feed's payments replace it. To keep your own figure without
-changing it, tick "Use my figure instead of the price feed's" when you save.
-
-Things to know:
-
-- A payment whose date shifts by a few days from one year to the next can drop
-  out of the 12 months, or be counted twice in them, for a short while.
-- Shares quoted in pence are not read unless the feed names the currency of the
-  dividend; type the figure yourself.
-- A feed figure is dropped once its latest payment is more than a year old. A
-  split you record after the feed was last checked divides it, as for prices.
-- Real answers from the feed have not been checked from the development
-  environment, so look over the figures after your first refresh.
-
-## Expired options
-
-When an option (or anything else) runs out worthless, open its page and press
-"Mark as expired". You choose the date, today or earlier and not before its
-latest transaction. All units held are closed at no value, so the whole cost
-becomes a realised loss; nothing is written in the cash ledger, and its price and
-dividends are no longer fetched. It is then hidden from holdings unless closed
-ones are shown. Its transactions cannot be changed while it is expired: "Undo
-expiry" on the same page puts the units and cost back.
-
-## The cash ledger
-
-Cash is in More, then Cash on a phone, and in the top bar on a wider screen. It
-lists every entry in S$, newest first, each with the balance after it (in date
-order, whatever order the spreadsheet had them in). The balance may be
-overdrawn. Entries can be added, changed and deleted, and a deletion undone.
-
-When you record a Buy, Sell or Div, "Also record in the cash ledger" writes the
-matching entry. A foreign trade is converted at the exchange rate shown, which
-starts as the latest on file and can be changed to the rate you paid; with none
-on file you type one. "Paid with new money" (buys) also records the money put
-in. A sale whose fees are more than its proceeds records the difference as money
-out. Those entries follow the trade: edit or delete the trade to change them,
-and renaming an instrument renames it on them.
-Imported entries and ones you add yourself are never changed by a trade, and
-imported trades have none of their own.
-
-## Other assets and the summary
-
-Other assets is in More. It holds other holdings (a name, type, currency, cost,
-current value, date and remarks) and CPF and SRS balances. A holding's type is
-Fund, Private shares, Property, Fixed deposit, Insurance policy, Crypto or
-Other, and the page groups them by it. Rows that came from the spreadsheet are
-there already, as funds. Entries can be added, changed and deleted, and a
-deletion undone. A figure more than 90 days old is tagged as not updated lately,
-and still counts. Changing an amount moves the date to today unless you set the
-date yourself. A holding in a currency with no exchange rate on file is left out
-of the totals on screen, and said so, and no day of history is recorded until
-there is a rate. Refreshing prices fetches the rates of these holdings too.
-
-The summary opens with your holdings alone, by market. Once there is cash, an
-other holding or a balance, "Everything together" adds them up in S$: holdings,
-other holdings and cash make the total, and CPF and SRS make a second total with
-it. With holdings of more than one type, each type has its own line. At the
-foot, once there are two days of history, a small chart of value against cost
-over the year to the latest day links to History.
-
-### Something that is not listed
-
-There are two ways to record it.
-
-- **As a holding with transactions and a typed price.** On the instrument form,
-  tick "Not listed on an exchange" and type the price of one unit. You record
-  buys, sells and dividends as for a share, so you get units, average cost,
-  realised gain and dividends. Its expected yearly dividend is the figure you
-  type. It is never asked of the price feed: update the
-  price yourself. Suits private shares and bonds that you hold in units. It is
-  in the currency of one of the markets.
-- **As an other-holdings entry.** Just what it cost and what it is worth, on
-  Other assets. No transactions and no dividends. Suits property, a fixed
-  deposit or an insurance policy.
-
-Use one or the other for a thing, not both, or it is counted twice.
-
-## Documentation
-
-- [Deployment](docs/deployment.md): Docker, Synology, Tailscale
-- [Configuration](docs/configuration.md): every setting
-- [Security notes](docs/security-notes.md)
-- [Design](docs/superpowers/specs/2027-01-01-portfolio-tracker-web-app-design.md)
-  of the whole app, including what is not built yet
-
-## Status
-
-**Exists now**
-
-- Login with lockout, CSRF protection and a strict content policy
-- Summary, holdings by market, and a page for each instrument
-- Transactions (Buy, Sell, Div, Split): list and filters, add, edit, delete,
-  undo of the latest change, and the effect shown before saving
-- Average cost, realised and unrealised gain, dividends
-- A cash ledger with a running balance, kept by hand and by trades
-- Marking a holding as expired, which writes its cost off, and undoing that
-- Other holdings by type, CPF and SRS, and totals that include them and the cash
-- Adding and editing instruments, with a check of the ticker, or marked as not
-  listed and priced by hand
-- Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
-  demand; a manual price per instrument. Of the manual price and the feed's, the
-  one dated later is used, and the manual one on the same day
-- A daily record of the totals (holdings, other holdings and cash) and
-  the cash balance (skipped, and said so, while a market or an other holding has
-  no exchange rate), and daily backups. Rows the app wrote before it kept other
-  holdings counted holdings only, so the history shows a step on the
-  upgrade day; rows imported from the spreadsheet counted funds and cash already
-- History, in More: value, cost and gain over one month, six months, a year or
-  all of it, with dividends by week, month or year and the rows themselves.
-  The dividends are your dividend transactions by their dates, foreign ones at
-  the latest exchange rate, as on the summary. Read only
-- Yearly, in More: dividends and realised gain for each year, as bars and by
-  market, foreign amounts at the latest exchange rate. The totals over all years
-  are the summary's. Read only
-- Light and dark theme, hiding of amounts, phone layout
-- A one-time import of the existing spreadsheet, with a reconciliation report
-- Export, in More: your holdings, transactions, cash, history, prices and what the
-  import changed, as one .xlsx workbook or as CSV files. What is in it and what is
-  left out is under [Export](docs/deployment.md#export)
-- Demo data, Docker image
-
-An exchange rate cannot be stored by hand: with the feed off, foreign holdings
-are left out of the S$ totals unless a rate is already stored (the summary says
-so). The rate typed for a trade's cash entry is kept with that entry only. Demo
-data comes with invented rates.
+To upgrade: take a copy, pull the new code, build the image again and replace the
+container with the same port, folder and settings. Read
+[Upgrading](docs/deployment.md#upgrading) first.
 
 ## Development
 
 ```sh
 uv sync --extra dev
-make test
-make lint
+make test    # uv run pytest -q
+make lint    # ruff check, ruff format --check, mypy
 ```
 
 The browser tests need Chromium for Playwright
 (`uv run playwright install --with-deps chromium`), or set
-`PLAYWRIGHT_CHROMIUM_PATH` to one you have.
+`PLAYWRIGHT_CHROMIUM_PATH` to one you have. `uv run pytest -q --ignore=tests/e2e`
+leaves them out.
+
+CI runs on every push and pull request (`.github/workflows/ci.yml`), as two jobs
+side by side. One runs lint, format check, type check and all tests. The other
+builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
+
+## Project layout
+
+| Path | What is there |
+| --- | --- |
+| `src/main.py` | Builds the Flask app; entry point |
+| `src/routes/` | One module per page or form |
+| `src/domain/` | The calculations: ledger, pricing, summary, history, yearly |
+| `src/repository/` | Reading and writing the database |
+| `src/setup/` | Settings, login, security headers, database and migrations |
+| `src/feed/` | The Yahoo feed and a stand-in for tests and demo |
+| `src/jobs/` | The daily job and backups |
+| `src/importer/`, `src/export/` | Spreadsheet import, and export |
+| `src/demo/` | The invented portfolio |
+| `src/templates/`, `src/static/` | Pages, styles, scripts, vendored assets |
+| `docker/` | Container entrypoint |
+| `tests/` | Unit tests, and browser tests in `tests/e2e/` |
+
+## Limits and things not verified
+
+- One user. No second login, no sharing.
+- The price feed is unofficial. It may change, limit you or stop; prices then stay
+  as they were and you can type them in. It does not cover everything, so check
+  after the first refresh which holdings still have no price.
+- Real answers from the feed, dividends included, have not been checked from the
+  development environment. Look over prices and dividend figures after your first
+  refresh.
+- An exchange rate cannot be typed in. With the feed off, foreign holdings are
+  left out of S$ totals unless a rate is already stored. A rate typed for a
+  trade's cash entry is kept with that entry only.
+- History is not recalculated. Correcting an old transaction does not change the
+  rows already written.
+- The project has no release yet, so an upgrade is not promised to carry an older
+  database over. Back up first.
+- The server accepts a whole request before it knows who sent it; see
+  [security notes](docs/security-notes.md).
+
+## More documentation
+
+Start at [docs/README.md](docs/README.md).

@@ -6,33 +6,46 @@ Finance_Track_Web, which uses port 7070: the two share nothing.
 
 Every setting is described in [configuration.md](configuration.md).
 
+## Contents
+
+- [Docker](#docker)
+- [Synology Container Manager](#synology-container-manager)
+- [Reaching it over Tailscale](#reaching-it-over-tailscale)
+- [Upgrading](#upgrading)
+- [The daily job and backups](#the-daily-job-and-backups)
+- [Prices from the internet](#prices-from-the-internet)
+- [Importing the spreadsheet](#importing-the-spreadsheet)
+- [Export](#export)
+
 ## Docker
 
-Build, from a checkout of this repository:
+1. Build, from a checkout of this repository:
 
-```sh
-docker build -t portfolio-tracker .
-```
+   ```sh
+   docker build -t portfolio-tracker .
+   ```
 
-Make the password hash:
+2. Make the password hash (it asks twice):
 
-```sh
-docker run --rm -it portfolio-tracker python -m setup.config
-```
+   ```sh
+   docker run --rm -it portfolio-tracker python -m setup.config
+   ```
 
-Run:
+3. Run:
 
-```sh
-docker run -d --name portfolio --restart unless-stopped -p 7171:7171 \
-  -e PORTFOLIO_ALLOW_REMOTE=true \
-  -e PORTFOLIO_ADMIN_USERNAME=admin \
-  -e 'PORTFOLIO_ADMIN_PASSWORD_HASH=scrypt:32768:8:1$...' \
-  -e PORTFOLIO_SECRET_KEY='a long random string' \
-  -v portfolio_data:/app/data \
-  portfolio-tracker
-```
+   ```sh
+   docker run -d --name portfolio --restart unless-stopped -p 7171:7171 \
+     -e PORTFOLIO_ALLOW_REMOTE=true \
+     -e PORTFOLIO_ADMIN_USERNAME=admin \
+     -e 'PORTFOLIO_ADMIN_PASSWORD_HASH=scrypt:32768:8:1$...' \
+     -e PORTFOLIO_SECRET_KEY='a long random string' \
+     -v portfolio_data:/app/data \
+     portfolio-tracker
+   ```
 
-Then open <http://localhost:7171>.
+4. Open <http://localhost:7171>.
+
+Notes:
 
 - `PORTFOLIO_ALLOW_REMOTE=true` is required: without it every request through
   the published port is refused with a 403.
@@ -50,7 +63,7 @@ A named volume, as above, needs nothing. For a host folder, set `PUID` and
 container with `--user`, nothing is changed, so make the folder writable
 yourself.
 
-## Synology: Container Manager
+## Synology Container Manager
 
 1. **Make the data folder**, in File Station or over SSH:
    `/volume1/docker/portfolio/data`. Keep it on the NAS's own disks, not on a
@@ -105,69 +118,70 @@ it on for the folder that will hold your own records.
 If the container keeps restarting, its log (`sudo docker logs --tail 30
 <container name>`) names the setting that is missing or wrong.
 
-### Updating
+## Reaching it over Tailscale
 
-The app backs itself up once a day (below). For a copy of this very moment, take
-one first:
+With Tailscale running on the NAS and the Tailscale app on in your phone or
+laptop, open `http://<nas-name>:7171`. Nothing else is needed. Tailscale
+encrypts the connection between your devices.
 
-```sh
-sudo docker exec <container name> python -c "import sqlite3; s=sqlite3.connect('/app/data/portfolio.db'); d=sqlite3.connect('/app/data/portfolio-backup.db'); s.backup(d)"
-```
+Do not use Tailscale Funnel, and do not forward port 7171 on your router: both
+put the app on the public internet.
 
-Then update the code, run `sudo docker build -t portfolio-tracker .` again, and
-replace the container with one that has the same port, folder and environment.
+**Optional: HTTPS with `tailscale serve`.** Give this app its own HTTPS port, so
+that it does not replace a serve that already points at another app. On the NAS:
 
-Until the first release, the database layout may change without an upgrade
-step: after updating such a version, an older database may not work.
+1. See what is being served now, then add this app:
 
-Daily history rows written by the app before it kept other holdings, CPF and SRS
-counted your holdings only. From that version they also count other holdings
-and cash, so the history shows a step on the upgrade day. Rows imported from the
-spreadsheet already counted all three. Stored rows are not changed.
+   ```sh
+   sudo tailscale serve status    # what is being served now
+   sudo tailscale serve --bg --https=8443 http://127.0.0.1:7171
+   ```
 
-## Importing the spreadsheet
+2. Open `https://<nas-name>.<your-tailnet>.ts.net:8443` (Tailscale needs HTTPS
+   certificates switched on for your tailnet).
+3. Set `PORTFOLIO_SECURE_COOKIES=true`, and from then on use the HTTPS address
+   only: logging in over plain `http://` no longer works.
 
-The steps are in the [README](../README.md#coming-from-the-spreadsheet). Make
-sure the container is not the demo one: demo data counts as data, and would
-have to be deleted by the import.
+Behind `serve`, all your devices reach the app from one address, so they share one
+login-lockout counter: five wrong passwords from any of them locks all of them out
+for 15 minutes. Restarting the container clears it.
 
-The copy taken before an import deletes the data is
-`backups/before-import-YYYYMMDD-HHMMSS.sqlite3` in the data folder. These are
-never removed or replaced by the app, unlike the daily backups; delete them
-yourself when you no longer want them. Restore one as you would a daily backup
-(below).
+## Upgrading
 
-The image's command gives waitress `--inbuf-overflow=12582912`, so that an
-uploaded workbook is held in memory rather than written to a temporary file. If
-you replace the command, keep that option. A proxy in front of the app must
-allow uploads of 10 MB.
+1. Take a copy of the database of this very moment (the app also backs itself up
+   once a day, see [below](#the-daily-job-and-backups)):
 
-## Prices from the internet
+   ```sh
+   sudo docker exec <container name> python -c "import sqlite3; s=sqlite3.connect('/app/data/portfolio.db'); d=sqlite3.connect('/app/data/portfolio-backup.db'); s.backup(d)"
+   ```
 
-The app works without internet access, except for fetching prices. For that the
-container needs outbound HTTPS to `query1.finance.yahoo.com`, and to nowhere
-else. Only the ticker or currency pair is sent.
+2. Update the code.
+3. Run `sudo docker build -t portfolio-tracker .` again.
+4. Replace the container with one that has the same port, folder and environment.
+   Database changes the new version needs are applied when it starts.
+5. Press "Refresh prices" and look over the figures.
 
-The feed is Yahoo Finance's unofficial interface: it may change, limit you or
-stop working. Prices then stay as they were, marked stale, and you can type a
-price by hand. To fetch nothing at all, set `PORTFOLIO_FEED=off`.
+Things to know:
 
-A price typed by hand (a manual price) is dated the day you save it, or, when
-imported, the day the spreadsheet gives. It is used until the feed has a price
-dated later; on the same day the manual one is used. The instrument's page says
-which is in use.
-
-A ticker quoted in another currency than its market's can be accepted when you
-add it. Its prices are then converted at the latest exchange rate, and the
-holding says so. With no rate from the last 7 days, no price is stored.
-
-Changing or removing an instrument's ticker removes the prices the feed gave for
-it, so it shows "no price" until the new ticker supplies one. Manual prices stay.
-
-An instrument marked "Not listed on an exchange" has no ticker and is never
-asked of the feed: its price is the one you type. The upgrade that added the
-mark set it on every instrument that had no ticker; untick it where that is
-wrong.
+- **No release yet.** Until the first release, the database layout may change
+  without an upgrade step: after updating such a version, an older database may
+  not work.
+- **A step in the history.** Daily history rows written by the app before it kept
+  other holdings, CPF and SRS counted your holdings only. From that version they
+  also count other holdings and cash, so the history shows a step on the upgrade
+  day. Rows imported from the spreadsheet already counted all three. Stored rows
+  are not changed.
+- **Unlisted instruments.** The upgrade that added the "Not listed on an exchange"
+  mark set it on every instrument that had no ticker; untick it where that is
+  wrong.
+- **Dividend figures.** After your first refresh, look over the expected yearly
+  dividends. The feed's payments replace figures that have no date, such as those
+  from the spreadsheet, and real answers from the feed have not been checked from
+  the development environment. See
+  [how they are worked out](how-it-works.md#expected-yearly-dividends).
+- **Tickers.** Imported tickers are unchecked until the first price refresh. A
+  ticker written with a colon before its suffix is changed to a dot on import, and
+  listed as a change.
 
 ## The daily job and backups
 
@@ -202,6 +216,48 @@ copy them elsewhere (e.g. with Hyper Backup) to survive losing it.
    must be readable and writable by `PUID`.
 4. Start the container.
 
+## Prices from the internet
+
+The app works without internet access, except for fetching prices. For that the
+container needs outbound HTTPS to `query1.finance.yahoo.com`, and to nowhere
+else. Only the ticker or currency pair is sent.
+
+The feed is Yahoo Finance's unofficial interface: it may change, limit you or
+stop working. Prices then stay as they were, marked stale, and you can type a
+price by hand. To fetch nothing at all, set `PORTFOLIO_FEED=off`.
+
+A price typed by hand (a manual price) is dated the day you save it, or, when
+imported, the day the spreadsheet gives. It is used until the feed has a price
+dated later; on the same day the manual one is used. The instrument's page says
+which is in use.
+
+A ticker quoted in another currency than its market's can be accepted when you
+add it. Its prices are then converted at the latest exchange rate, and the
+holding says so. With no rate from the last 7 days, no price is stored.
+
+Changing or removing an instrument's ticker removes the prices the feed gave for
+it, so it shows "no price" until the new ticker supplies one. Manual prices stay.
+
+An instrument marked "Not listed on an exchange" has no ticker and is never
+asked of the feed: its price is the one you type.
+
+## Importing the spreadsheet
+
+The steps are in the [user guide](user-guide.md#import-the-spreadsheet). Make
+sure the container is not the demo one: demo data counts as data, and would
+have to be deleted by the import.
+
+The copy taken before an import deletes the data is
+`backups/before-import-YYYYMMDD-HHMMSS.sqlite3` in the data folder. These are
+never removed or replaced by the app, unlike the daily backups; delete them
+yourself when you no longer want them. Restore one as you would
+[a daily backup](#the-daily-job-and-backups).
+
+The image's command gives waitress `--inbuf-overflow=12582912`, so that an
+uploaded workbook is held in memory rather than written to a temporary file. If
+you replace the command, keep that option. A proxy in front of the app must
+allow uploads of 10 MB.
+
 ## Export
 
 More, then Export, downloads your data as one workbook (`.xlsx`) or as CSV
@@ -209,7 +265,8 @@ files in a `.zip`: instruments, transactions, cash entries, other holdings, CPF
 and SRS balances, the daily history, the days the daily job skipped, stored
 prices and exchange rates, the list of markets, and everything the import changed
 or left out. It is a copy to keep, made when you ask; the app does not keep it.
-The app cannot read it back: to restore the app, use a database backup (above).
+The app cannot read it back: to restore the app, use a
+[database backup](#the-daily-job-and-backups).
 
 - The file holds real figures, whatever "Hide" is set to, and nothing protects
   it once it is downloaded. Keep it as you would a bank statement.
@@ -231,29 +288,3 @@ The app cannot read it back: to restore the app, use a database backup (above).
   keys, which are not in the database.
 - One export is made at a time. A second one waits up to a minute, then says
   that another is still running.
-
-## Reaching it over Tailscale
-
-With Tailscale running on the NAS and the Tailscale app on in your phone or
-laptop, open `http://<nas-name>:7171`. Nothing else is needed. Tailscale
-encrypts the connection between your devices.
-
-**Optional: HTTPS with `tailscale serve`.** Give this app its own HTTPS port, so
-that it does not replace a serve that already points at another app. On the NAS:
-
-```sh
-sudo tailscale serve status    # what is being served now
-sudo tailscale serve --bg --https=8443 http://127.0.0.1:7171
-```
-
-Then open `https://<nas-name>.<your-tailnet>.ts.net:8443` (Tailscale needs HTTPS
-certificates switched on for your tailnet). With it:
-
-- set `PORTFOLIO_SECURE_COOKIES=true`, and from then on use the HTTPS address
-  only: logging in over plain `http://` no longer works;
-- behind `serve`, all your devices reach the app from one address, so they
-  share one login-lockout counter: five wrong passwords from any of them locks
-  all of them out for 15 minutes. Restarting the container clears it.
-
-Do not use Tailscale Funnel, and do not forward port 7171 on your router: both
-put the app on the public internet.
