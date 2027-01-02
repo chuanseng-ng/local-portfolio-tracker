@@ -121,8 +121,11 @@
         {% if income.foreign %}
           <p class="footnote">Foreign dividends are converted at the latest exchange rate, not the rate on the day paid.</p>
         {% endif %}
+        {% if income.end > last.date %}
+          <p class="footnote">Dividends are counted up to {{ fmt_date(income.end) }}; the rest of this page ends on {{ fmt_date(last.date) }}.</p>
+        {% endif %}
         {% if income.later %}
-          <p class="footnote">Dividends dated after {{ fmt_date(last.date) }} are not counted yet.</p>
+          <p class="footnote">Dividends dated after {{ fmt_date(income.end) }} are not counted yet.</p>
         {% endif %}
       </section>
 

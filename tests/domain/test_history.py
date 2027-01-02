@@ -41,6 +41,7 @@ def counted(
     first: str = "2026-01-02",
     last: str = "2027-01-02",
     rates: dict[str, Decimal] | None = None,
+    today: str | None = None,
 ) -> Income:
     return income(
         payments,
@@ -49,6 +50,7 @@ def counted(
         None if start is None else date.fromisoformat(start),
         date.fromisoformat(first),
         date.fromisoformat(last),
+        date.fromisoformat(today or last),
     )
 
 
@@ -191,6 +193,71 @@ def test_dividends_are_counted_from_the_start_to_the_last_day() -> None:
     )
     assert found.total == D(6)
     assert found.later == 1
+
+
+@pytest.mark.parametrize("key", ["1m", "6m", "1y", "all"])
+def test_dividends_after_the_latest_row_count_up_to_today(key: str) -> None:
+    latest = date(2027, 1, 2)
+    start = start_of(key, latest)
+    found = counted(
+        [
+            paid("2027-01-02", "1"),  # the latest row's day
+            paid("2027-01-03", "2"),  # the day after it
+            paid("2027-01-06", "4"),  # today
+            paid("2027-01-07", "8"),  # tomorrow
+        ],
+        key=key,
+        start=None if start is None else start.isoformat(),
+        today="2027-01-06",
+    )
+    assert found.total == D(7)
+    assert sum(p.amount for p in found.periods) == D(7)
+    assert found.end == date(2027, 1, 6)
+    assert found.later
+
+
+@pytest.mark.parametrize("key", ["1m", "6m", "1y"])
+def test_the_range_still_starts_from_the_latest_row(key: str) -> None:
+    start = start_of(key, date(2027, 1, 2))
+    assert start is not None
+    found = counted(
+        [
+            paid((start - timedelta(days=1)).isoformat(), "1"),
+            paid(start.isoformat(), "2"),
+        ],
+        key=key,
+        start=start.isoformat(),
+        today="2027-03-01",
+    )
+    assert found.total == D(2)
+
+
+def test_dividends_after_the_latest_row_make_their_own_bar() -> None:
+    found = counted(
+        [paid("2027-01-02", "2"), paid("2027-02-03", "6")], today="2027-02-03"
+    )
+    assert [(p.label, p.amount, p.bar) for p in found.periods] == [
+        ("Feb 2027", D(6), "100.00%"),
+        ("Jan 2027", D(2), "33.33%"),
+    ]
+    assert not found.later
+
+
+def test_all_goes_by_year_once_today_makes_it_long() -> None:
+    found = counted(
+        [paid("2027-01-05", "7")],
+        key="all",
+        start=None,
+        first="2025-02-01",
+        today="2027-02-01",
+    )
+    assert [p.label for p in found.periods] == ["2027"]
+
+
+def test_a_row_dated_after_today_still_ends_the_dividends() -> None:
+    found = counted([paid("2027-01-02", "3")], today="2027-01-01")
+    assert found.total == D(3)
+    assert found.end == date(2027, 1, 2)
 
 
 def test_all_counts_dividends_from_before_the_rows_began() -> None:
