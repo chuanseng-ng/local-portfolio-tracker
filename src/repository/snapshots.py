@@ -82,8 +82,9 @@ def days(conn: sqlite3.Connection) -> list[Day]:
 
 
 def recent(conn: sqlite3.Connection) -> list[Day]:
-    """The rows of the thirteen months to the latest one, oldest first: a year
-    of them, and what shows whether the history goes back further."""
+    """The rows of the thirteen months to the latest one, oldest first. A year
+    is wanted; the month over is because SQLite counts one back from 29 Feb to
+    1 Mar, where the chart's year begins on 28 Feb."""
     return _days(
         conn.execute(
             "SELECT date, cost, value FROM snapshots WHERE date >= "

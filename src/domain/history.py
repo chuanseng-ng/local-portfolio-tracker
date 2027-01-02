@@ -22,6 +22,9 @@ DEFAULT_RANGE = "1y"
 # The most rows a chart is drawn from, and the summary's small one.
 SAMPLE_LIMIT = 240
 SMALL_SAMPLE_LIMIT = 120
+# How far what the small one draws may fall short of the year's start, or of
+# today, and still be said to reach it.
+_GLANCE_LEEWAY = dt.timedelta(days=7)
 # Months of history beyond which "All" counts dividends by year.
 _MONTHS_SHOWN = 24
 
@@ -346,13 +349,18 @@ class Glance:
     """The summary's chart: the year to the latest row."""
 
     chart: Chart
-    whole_year: bool  # there are rows from as far back as the year goes
+    whole_year: bool  # what is drawn starts where the year does, or nearly
+    current: bool  # the latest row is recent enough to speak of as now
 
 
-def glance(rows: Sequence[Day]) -> Glance | None:
+def glance(rows: Sequence[Day], today: dt.date) -> Glance | None:
     """``rows`` are oldest first, and may reach back further than the year."""
     found = window(rows, "1y")
     drawn = chart(sample(found.rows, SMALL_SAMPLE_LIMIT))
     if drawn is None or found.start is None:
         return None
-    return Glance(drawn, rows[0].date <= found.start)
+    return Glance(
+        drawn,
+        drawn.first - found.start <= _GLANCE_LEEWAY,
+        today - drawn.last <= _GLANCE_LEEWAY,
+    )

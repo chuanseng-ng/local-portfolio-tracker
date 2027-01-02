@@ -1,5 +1,7 @@
 """The summary's small history chart in a browser. The rows are invented."""
 
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 from tests.e2e.conftest import NARROW, Site, log_in
@@ -7,7 +9,12 @@ from tests.e2e.test_history import add_history
 
 pytestmark = pytest.mark.e2e
 
-NAME = "Value (solid) and cost (dashed) over the last 12 months. Open history."
+# The dates move with today, so any will do; that there are two is what counts.
+_DATE = r"\d{1,2} \w{3} \d{4}"
+NAME = re.compile(
+    r"^Value \(solid\) and cost \(dashed\) over the last 12 months\. "
+    rf"Shown from {_DATE} to {_DATE}\. Open history\.$"
+)
 
 
 @pytest.fixture
@@ -25,7 +32,7 @@ def test_the_chart_is_one_link_to_history(page: Page, summary: Site) -> None:
         lambda m: errors.append(m.text) if m.type == "error" else None,
     )
     page.goto(summary.url + "/")
-    link = page.get_by_role("link", name=NAME, exact=True)
+    link = page.get_by_role("link", name=NAME)
     expect(link).to_be_visible()
     expect(link.locator("polyline.chart-value")).to_have_count(1)
     for _ in range(40):

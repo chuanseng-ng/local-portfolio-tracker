@@ -195,7 +195,7 @@ def summary() -> ResponseReturnValue:
         "summary.html",
         offer_import=not rows and database_is_empty(conn),
         together=together,
-        glance=glance(snapshots.recent(conn)),
+        glance=glance(snapshots.recent(conn), day_now),
         left_out=len(worth.left_out),
         stale_funds=_stale((f.as_of for f in funds), day_now),
         stale_balances=_stale((b.as_of for b in balances), day_now),
