@@ -46,14 +46,19 @@ class Year:
     realised_bar: str  # its size, gain or loss
     lines: list[Line]
     left_out: list[str]  # markets of this year that have no rate
+    dividends_left_out: list[str]  # those of them with a dividend
+    realised_left_out: list[str]  # those of them with a sale or an expiry
 
 
 @dataclass(frozen=True)
 class Report:
     years: list[Year]  # newest first
-    dividends: Decimal  # all years, as the summary has them, to cents
-    realised: Decimal
+    # All years, as the summary has them, to cents; None as for a year.
+    dividends: Decimal | None
+    realised: Decimal | None
     left_out: list[str]  # markets with a figure and no rate
+    dividends_left_out: list[str]
+    realised_left_out: list[str]
 
 
 Cells = dict[tuple[str, int, str], Decimal]  # (kind, year, market) to amount
@@ -86,25 +91,17 @@ def _gather(
     return cells, whole
 
 
-def _converted(
-    cells: Cells, kind: str, rates: Mapping[str, Decimal], grand: Decimal
-) -> dict[tuple[int, str], Decimal]:
-    """The S$ of each rated cell, as the step it makes in a running total that
-    is rounded to cents, so that the cells add up to ``grand`` as it is shown."""
-    keys = sorted(
-        (year, market)
-        for found, year, market in cells
-        if found == kind and market in rates
-    )
-    steps: dict[tuple[int, str], Decimal] = {}
-    running = _ZERO
-    for year, market in keys:
-        before = running
-        running += cells[kind, year, market] * rates[market]
-        if (year, market) == keys[-1]:
-            running = grand
-        steps[year, market] = shown_gain(running, before)
-    return steps
+def _cents(amount: Decimal) -> Decimal:
+    """``amount`` as every page rounds it."""
+    return shown_gain(amount, _ZERO)
+
+
+def _unrated(
+    cells: Cells, kind: str, markets: Sequence[str], rates: Mapping[str, Decimal]
+) -> list[str]:
+    """The markets with a figure of ``kind`` and no rate, in the order shown."""
+    found = {market for each, _, market in cells if each == kind}
+    return [market for market in markets if market in found and market not in rates]
 
 
 def _bar(amount: Decimal | None, largest: Decimal) -> str:
@@ -134,20 +131,31 @@ def report(
         )
         for kind in _KINDS
     }
-    base = {kind: _converted(cells, kind, rates, grand[kind]) for kind in _KINDS}
 
     def figure(kind: str, year: int, market: str) -> Figure | None:
         native = cells.get((kind, year, market))
         if native is None:
             return None
-        return Figure(native, base[kind].get((year, market)))
+        rate = rates.get(market)
+        return Figure(native, None if rate is None else _cents(native * rate))
 
-    def total(kind: str, lines: Sequence[Figure | None]) -> Decimal | None:
-        found = [line for line in lines if line]
-        rated = [line.base for line in found if line.base is not None]
+    def total(kind: str, year: int) -> Decimal | None:
+        """From the exact amounts, not from the rounded cells."""
+        found = {
+            market: native
+            for (each, when, market), native in cells.items()
+            if each == kind and when == year
+        }
+        rated = [native * rates[m] for m, native in found.items() if m in rates]
         if found and not rated:
             return None
-        return sum(rated, Decimal("0.00"))
+        return _cents(sum(rated, _ZERO))
+
+    def whole_total(kind: str) -> Decimal | None:
+        found = {market for each, _, market in cells if each == kind}
+        if found and not found & rates.keys():
+            return None
+        return _cents(grand[kind])
 
     drawn = []
     for year in sorted({year for _, year, _ in cells}, reverse=True):
@@ -160,14 +168,7 @@ def report(
             for market in markets
             if any((kind, year, market) in cells for kind in _KINDS)
         ]
-        drawn.append(
-            (
-                year,
-                total("dividends", [line.dividends for line in lines]),
-                total("realised", [line.realised for line in lines]),
-                lines,
-            )
-        )
+        drawn.append((year, total("dividends", year), total("realised", year), lines))
     largest = max(
         (abs(amount) for _, *amounts, _ in drawn for amount in amounts if amount),
         default=_ZERO,
@@ -184,14 +185,26 @@ def report(
                 left_out=[
                     line.market_code for line in lines if line.market_code not in rates
                 ],
+                dividends_left_out=[
+                    line.market_code
+                    for line in lines
+                    if line.dividends and line.market_code not in rates
+                ],
+                realised_left_out=[
+                    line.market_code
+                    for line in lines
+                    if line.realised and line.market_code not in rates
+                ],
             )
             for year, dividends, realised, lines in drawn
         ],
-        dividends=shown_gain(grand["dividends"], _ZERO),
-        realised=shown_gain(grand["realised"], _ZERO),
+        dividends=whole_total("dividends"),
+        realised=whole_total("realised"),
         left_out=[
             market
             for market in markets
             if market not in rates and any(m == market for _, _, m in cells)
         ],
+        dividends_left_out=_unrated(cells, "dividends", markets, rates),
+        realised_left_out=_unrated(cells, "realised", markets, rates),
     )

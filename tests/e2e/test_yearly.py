@@ -101,6 +101,88 @@ def test_no_sideways_scroll_at_360(page: Page, yearly: Site) -> None:
     expect(page.locator(".year-native:visible")).to_have_count(0)
 
 
+def add_nine_figures(site: Site) -> None:
+    """A year of a gain and one of a loss, each figure in the hundred millions."""
+    with closing(connect(site.database)) as conn:
+        conn.execute("DELETE FROM cash_entries")
+        conn.execute("DELETE FROM transactions")
+        for market, name in (("SGD", "Juniper Works"), ("USD", "Quartz Systems")):
+            number = instruments.create(
+                conn, name=name, market_code=market, category="Growth"
+            )
+            rows: list[tuple[str, Kind, str, str]] = [
+                ("2024-01-03", "Buy", "20000000", "20"),
+                ("2025-06-02", "Div", "20000000", "12.3456789"),
+                ("2025-08-01", "Sell", "10000000", "32.3456789"),
+                ("2026-06-01", "Div", "20000000", "11.1"),
+                ("2026-08-03", "Sell", "10000000", "0.5"),
+            ]
+            for day, kind, units, price in rows:
+                txn = Txn(
+                    None,
+                    dt.date.fromisoformat(day),
+                    kind,
+                    Decimal(units),
+                    Decimal(price),
+                    Decimal(0),
+                    None,
+                )
+                transactions.insert(conn, number, txn, None)
+        conn.commit()
+
+
+def test_nine_figures_stay_on_the_sheet_at_320(page: Page, site: Site) -> None:
+    add_nine_figures(site)
+    log_in(page, site)
+    page.set_viewport_size({"width": 320, "height": 700})
+    page.goto(f"{site.url}/yearly")
+    page.wait_for_load_state("networkidle")
+    assert re.search(r"\d{3},\d{3},\d{3}\.\d\d", page.locator("main").inner_text())
+    assert page.evaluate("document.documentElement.scrollWidth") <= 320
+    # Nothing runs past the inside of its sheet.
+    past = page.locator("main .sheet").evaluate(
+        """sheet => {
+            const edge = sheet.getBoundingClientRect().right - sheet.clientLeft;
+            return [...sheet.querySelectorAll('table, td, .amount, .row-figure')]
+                .filter(e => e.getClientRects().length)
+                .filter(e => e.getBoundingClientRect().right > edge + 0.5)
+                .map(e => e.textContent.trim());
+        }"""
+    )
+    assert past == []
+    # A mark stays beside its figure: their middles are on one line.
+    apart = page.locator("main .figure-change:has([aria-hidden])").evaluate_all(
+        """found => found.filter(e => {
+            const middle = box => (box.top + box.bottom) / 2;
+            const mark = e.querySelector('[aria-hidden]').getClientRects()[0];
+            const figure = e.querySelector('.amount').getClientRects()[0];
+            return Math.abs(middle(mark) - middle(figure)) > 6;
+        }).map(e => e.textContent.trim())"""
+    )
+    assert apart == []
+
+
+def test_a_wrapped_native_amount_ends_where_the_base_one_does(
+    page: Page, site: Site
+) -> None:
+    add_nine_figures(site)
+    log_in(page, site)
+    page.set_viewport_size({"width": 576, "height": 800})
+    page.goto(f"{site.url}/yearly")
+    page.wait_for_load_state("networkidle")
+    # The right edges of the writing itself, where the two are on two lines.
+    gaps = page.locator("main .year-table td:has(.year-native)").evaluate_all(
+        """cells => cells.map(cell => {
+            const ink = name => cell.querySelector(name + ' .amount')
+                .getBoundingClientRect();
+            const native = ink('.year-native'), base = ink('.year-base');
+            return native.bottom <= base.top + 2 ? base.right - native.right : null;
+        }).filter(gap => gap !== null)"""
+    )
+    assert gaps, "no amount wrapped"
+    assert max(abs(gap) for gap in gaps) < 1
+
+
 def test_a_wide_screen_has_the_native_amounts_and_one_scale(
     page: Page, yearly: Site
 ) -> None:

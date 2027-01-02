@@ -1872,7 +1872,6 @@ a.ledger-row:hover .entry,
 }
 
 .year-native {
-    margin-right: 1rem;
     color: var(--ink-soft);
     font-size: var(--text-small);
 }
@@ -1880,6 +1879,18 @@ a.ledger-row:hover .entry,
 .year-base {
     display: inline-block;
     min-width: 8.5rem;
+}
+
+/* The gap is on this side, so that a native amount on a line of its own ends
+   where the figure under it does. */
+.year-native + .year-base {
+    margin-left: 1rem;
+}
+
+/* A gain's or loss's mark is never left on a line without its figure. */
+.year-base,
+.year-totals .figure-change {
+    white-space: nowrap;
 }
 
 .year .warning + .year-table {
@@ -1911,6 +1922,26 @@ a.ledger-row:hover .entry,
 
     .year-base {
         min-width: 0;
+    }
+
+    .year-native + .year-base {
+        margin-left: 0;
+    }
+}
+
+/* The narrowest phones: nine figures still fit, in the small size. */
+@media (max-width: 359.98px) {
+    .year-table {
+        font-size: var(--text-small);
+    }
+
+    .year-table th:first-child {
+        width: auto;
+    }
+
+    .year-table th,
+    .year-table td {
+        padding-left: 0.5rem;
     }
 }
 

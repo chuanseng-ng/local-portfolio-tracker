@@ -2,18 +2,35 @@
 {% from "_macros.html" import money, gain, year_bar, empty_sheet %}
 {% block title %}Yearly — Portfolio{% endblock %}
 
+{#- The currencies of some markets, each once: "US$ and NT$". #}
+{% macro currencies(codes) -%}
+  {%- set found = [] -%}
+  {%- for code in codes if symbols[code] not in found -%}
+    {%- set _ = found.append(symbols[code]) -%}
+  {%- endfor -%}
+  {{ found|join(" and ") }}
+{%- endmacro %}
+
 {#- The opening sentence: the latest year with a sale, a dividend or an expiry.
-    A total is none when all of it is in a currency without a rate. #}
+    A total is none when all of it is in a currency without a rate; what is left
+    out of one is said here, not only in the warning below. #}
 {% macro summed_up(year) %}
   {%- set lead = "So far in " ~ year.year if year.year == this_year else "In " ~ year.year %}
   {%- set dividends = year.dividends %}
   {%- set realised = year.realised %}
-  {%- if (dividends is none and not realised) or (realised is none and not dividends) %}
-    <p class="statement">{{ lead }} there is no S$ total: an exchange rate is missing.</p>
+  {%- if dividends is none and realised is none %}
+    <p class="statement">{{ lead }} there is no S$ total: there is no exchange rate for {{ currencies(year.left_out) }}.</p>
   {%- else %}
+    {%- set uncounted = [] %}
+    {%- if year.dividends_left_out %}{% set _ = uncounted.append(currencies(year.dividends_left_out) ~ " dividends") %}{% endif %}
+    {%- if year.realised_left_out %}
+      {#- The same currencies as the dividends are not named twice. #}
+      {%- set again = uncounted and currencies(year.realised_left_out) == currencies(year.dividends_left_out) %}
+      {%- set _ = uncounted.append(("" if again else currencies(year.realised_left_out) ~ " ") ~ "realised gains") %}
+    {%- endif %}
     <p class="statement">{{ lead }} you
       {% if dividends is not none -%}
-        {%- if dividends %}collected <strong>{{ money(dividends, "S$") }}</strong> in dividends
+        {%- if dividends or year.dividends_left_out %}collected <strong>{{ money(dividends, "S$") }}</strong> in dividends
         {%- else %}collected no dividends{% endif %}
         {%- if realised is not none %} and {% endif %}
       {%- endif %}
@@ -21,9 +38,21 @@
         {%- set way = trend(realised) %}
         {%- if way == "gain" %}made a realised gain of <strong class="gain">{{ money(realised, "S$") }}</strong>
         {%- elif way == "loss" %}had a realised loss of <strong class="loss">{{ money(realised|abs, "S$") }}</strong>
+        {%- elif year.realised_left_out %}had a realised total of <strong>{{ money(realised, "S$") }}</strong>
         {%- else %}had no realised gain or loss{% endif %}
-      {%- endif %}.</p>
+      {%- endif %}.
+      {%- if uncounted %} {{ uncounted|join(" and ") }} are not counted: there is no exchange rate.{% endif %}</p>
   {%- endif %}
+{% endmacro %}
+
+{#- A total of all years, saying what it leaves out. #}
+{% macro all_total(total, left_out, signed) %}
+  {%- if total is none -%}
+    <span class="tag">no rate for {{ currencies(left_out) }}</span>
+  {%- else -%}
+    {% if signed %}{{ gain(total, none, "S$") }}{% else %}{{ money(total, "S$") }}{% endif %}
+    {%- if left_out %} <span class="tag">leaves out {{ currencies(left_out) }}</span>{% endif -%}
+  {%- endif -%}
 {% endmacro %}
 
 {#- One market's figure for one year: its own currency beside the S$ where the
@@ -119,10 +148,11 @@
       <section class="part" aria-labelledby="all-years-title">
         <h2 id="all-years-title">All years</h2>
         <dl class="lines">
-          <div data-total="dividends"><dt>Dividends collected</dt><dd>{{ money(report.dividends, "S$") }}</dd></div>
-          <div data-total="realised"><dt>Realised gain</dt><dd>{{ gain(report.realised, none, "S$") }}</dd></div>
+          <div data-total="dividends"><dt>Dividends collected</dt><dd>{{ all_total(report.dividends, report.dividends_left_out, false) }}</dd></div>
+          <div data-total="realised"><dt>Realised gain</dt><dd>{{ all_total(report.realised, report.realised_left_out, true) }}</dd></div>
         </dl>
         <p class="footnote">The summary shows these same two totals. Realised gain is after fees, and counts the cost written off when something expired.</p>
+        <p class="footnote">Each figure is rounded on its own, so rows can be a cent off their total.</p>
         {% if rates %}
           <p class="footnote rates-note">
             Foreign amounts are converted to S$ at the latest rate, not the rate on the day of the sale or dividend:

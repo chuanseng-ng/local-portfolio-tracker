@@ -113,12 +113,65 @@ def test_a_market_without_a_rate_is_left_out_and_named() -> None:
     assert (found.dividends, found.realised) == (D("50.00"), D("11.50"))
 
 
-def test_rounded_cells_add_up_to_the_totals() -> None:
-    """Three dividends of 0.4 of a cent make one cent, not none."""
-    drips = [txn("Div", f"{year}-05-01", "1", "0.004") for year in (2024, 2025, 2026)]
-    found = yearly.report([("SGD", drips)], RATES, MARKETS)
-    assert [y.dividends for y in found.years] == [D("0.00"), D("0.01"), D("0.00")]
-    assert found.dividends == D("0.01")
+def test_each_figure_is_rounded_on_its_own() -> None:
+    """S$ 4.404 a year is S$ 4.40 in both years, as the other pages have it,
+    though the two make S$ 8.81."""
+    twice = [
+        txn("Div", "2025-05-01", "120", "0.0367"),
+        txn("Div", "2026-05-01", "120", "0.0367"),
+    ]
+    found = yearly.report([("SGD", twice)], RATES, MARKETS)
+    assert [y.dividends for y in found.years] == [D("4.40"), D("4.40")]
+    for year in found.years:
+        assert year.lines[0].dividends
+        assert year.lines[0].dividends.base == D("4.40")
+    assert found.dividends == D("8.81")
+
+
+def test_a_year_is_rounded_from_its_exact_sum_not_from_its_cells() -> None:
+    drip = [txn("Div", "2025-05-01", "1", "0.004")]
+    one_to_one = {"SGD": D(1), "USD": D(1)}
+    found = yearly.report([("SGD", drip), ("USD", drip)], one_to_one, MARKETS)
+    (year,) = found.years
+    assert [line.dividends.base for line in year.lines if line.dividends] == [
+        D("0.00"),
+        D("0.00"),
+    ]
+    assert (year.dividends, found.dividends) == (D("0.01"), D("0.01"))
+
+
+def test_a_loss_is_below_nothing_in_its_cell_its_year_and_in_all() -> None:
+    sunk = [
+        txn("Buy", "2024-01-02", "20", "10"),
+        txn("Sell", "2025-02-01", "10", "4.123"),  # a loss of 58.77
+        txn("Sell", "2026-02-01", "10", "11"),  # a gain of 10
+    ]
+    found = yearly.report([("SGD", sunk)], RATES, MARKETS)
+    gain, loss = found.years
+    assert loss.lines[0].realised == yearly.Figure(D("-58.770"), D("-58.77"))
+    assert (gain.realised, loss.realised) == (D("10.00"), D("-58.77"))
+    assert found.realised == D("-48.77")
+    assert (gain.realised_bar, loss.realised_bar) == ("17.02%", "100.00%")
+
+
+def test_what_is_left_out_is_named_for_each_kind() -> None:
+    cobalt = [txn("Div", "2025-05-01", "1", "2")]
+    lantern = [
+        txn("Buy", "2025-01-02", "1", "10"),
+        txn("Sell", "2025-08-01", "1", "12"),
+    ]
+    found = yearly.report(
+        [("SGD", ORCHID), ("USD", cobalt), ("TWD", lantern)], {"SGD": D(1)}, MARKETS
+    )
+    year = found.years[1]
+    assert (year.dividends_left_out, year.realised_left_out) == (["USD"], ["TWD"])
+    assert (found.dividends_left_out, found.realised_left_out) == (["USD"], ["TWD"])
+    # SGD dividends of 2024 are still counted.
+    assert found.dividends == D("50.00")
+
+    alone = yearly.report([("USD", cobalt)], {}, MARKETS)
+    # Nothing of the kind has a rate: no total, rather than S$ 0.00.
+    assert (alone.dividends, alone.realised) == (None, D("0.00"))
 
 
 def test_every_bar_is_on_one_scale_across_years() -> None:

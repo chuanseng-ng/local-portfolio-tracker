@@ -130,7 +130,9 @@ def test_each_year_is_listed_newest_first_with_its_markets(
     assert "TWD" in section(html, "2026")
 
 
-def test_the_page_adds_up(auth_client: FlaskClient, mixed: Portfolio) -> None:
+def test_years_are_within_rounding_of_all_years(
+    auth_client: FlaskClient, mixed: Portfolio
+) -> None:
     html = page(auth_client)
 
     def figures(kind: str) -> list[Decimal]:
@@ -144,7 +146,117 @@ def test_the_page_adds_up(auth_client: FlaskClient, mixed: Portfolio) -> None:
     for kind in ("dividends", "realised"):
         *each, whole = figures(kind)
         assert len(each) == 4
-        assert sum(each) == whole
+        # Each is rounded on its own: at most half a cent apiece.
+        assert abs(sum(each) - whole) <= D("0.02")
+
+
+def test_rounded_years_need_not_add_up_and_the_page_says_so(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Div", "120", "0.0367", day="2025-06-01")
+    portfolio.txn(orchid, "Div", "120", "0.0367", day="2026-06-01")
+    html = page(auth_client)
+    for year in ("2025", "2026"):
+        assert "Dividends S$ 4.40" in section(html, year)
+        assert "S$ 4.41" not in section(html, year)
+    assert "Dividends collected S$ 8.81" in section(html, "all-years")
+    summary = words(auth_client.get("/").get_data(as_text=True))
+    assert "S$ 8.81" in summary
+    assert section(html, "all-years").count("a cent") == 1
+
+
+def test_an_archived_instrument_still_counts(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Buy", "100", "10", day="2024-01-02")
+    portfolio.txn(orchid, "Div", "100", "0.5", day="2025-06-01")
+    portfolio.txn(orchid, "Sell", "100", "12", day="2025-07-01")
+    portfolio.conn.execute(
+        "UPDATE instruments SET archived = 1 WHERE id = ?", (orchid,)
+    )
+    portfolio.conn.commit()
+    assert statement(page(auth_client)) == (
+        "In 2025 you collected S$ 50.00 in dividends and made a realised gain of "
+        "S$ 200.00."
+    )
+
+
+@pytest.mark.parametrize(("age", "said"), [(4, False), (5, True)])
+def test_only_an_old_rate_is_warned_of(
+    auth_client: FlaskClient, portfolio: Portfolio, age: int, said: bool
+) -> None:
+    cobalt = portfolio.instrument("Cobalt Cloud", "USD")
+    portfolio.txn(cobalt, "Div", "100", "2", day="2025-06-01")
+    portfolio.rate("USD-SGD", "1.30", age_days=age)
+    text = words(page(auth_client))
+    assert ("The exchange rate for US$ is from" in text) == said
+    assert "There is no exchange rate" not in text
+    assert "US$ 1 = S$ 1.30" in text
+
+
+def test_dividends_without_a_rate_are_said_in_the_statement(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Buy", "100", "10", day="2024-01-02")
+    portfolio.txn(orchid, "Div", "100", "0.5", day="2025-06-01")
+    cobalt = portfolio.instrument("Cobalt Cloud", "USD")
+    portfolio.txn(cobalt, "Div", "100", "2", day="2025-06-01")
+    html = page(auth_client)
+    assert statement(html) == (
+        "In 2025 you collected S$ 50.00 in dividends and had no realised gain or "
+        "loss. US$ dividends are not counted: there is no exchange rate."
+    )
+    assert "Dividends collected S$ 50.00 leaves out US$" in section(html, "all-years")
+    assert "leaves out" not in section(html, "all-years").split("Realised gain")[1]
+
+
+def test_a_realised_total_of_nothing_is_not_called_no_sales_when_some_are_left_out(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Buy", "100", "10", day="2024-01-02")
+    portfolio.txn(orchid, "Sell", "50", "10", day="2025-07-01")  # broke even
+    lantern = portfolio.instrument("Lantern Foundry", "TWD")
+    portfolio.txn(lantern, "Buy", "10", "90", day="2024-01-02")
+    portfolio.txn(lantern, "Sell", "10", "95", day="2025-03-01")
+    assert statement(page(auth_client)) == (
+        "In 2025 you collected no dividends and had a realised total of S$ 0.00. "
+        "NT$ realised gains are not counted: there is no exchange rate."
+    )
+
+
+def test_a_currency_left_out_of_both_is_named_once(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Div", "100", "0.5", day="2025-06-01")
+    cobalt = portfolio.instrument("Cobalt Cloud", "USD")
+    portfolio.txn(cobalt, "Buy", "100", "10", day="2024-01-02")
+    portfolio.txn(cobalt, "Div", "100", "2", day="2025-06-01")
+    portfolio.txn(cobalt, "Sell", "100", "12", day="2025-07-01")
+    assert statement(page(auth_client)).endswith(
+        " US$ dividends and realised gains are not counted: there is no exchange rate."
+    )
+
+
+def test_a_year_with_nothing_counted_names_what_is_missing(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    cobalt = portfolio.instrument("Cobalt Cloud", "USD")
+    portfolio.txn(cobalt, "Buy", "100", "10", day="2024-01-02")
+    portfolio.txn(cobalt, "Div", "100", "2", day="2025-06-01")
+    portfolio.txn(cobalt, "Sell", "100", "12", day="2025-07-01")
+    html = page(auth_client)
+    assert statement(html) == (
+        "In 2025 there is no S$ total: there is no exchange rate for US$."
+    )
+    whole = section(html, "all-years")
+    assert "Dividends collected no rate for US$" in whole
+    assert "Realised gain no rate for US$" in whole
+    assert "S$ 0.00" not in whole
 
 
 def test_the_statement_is_of_the_latest_year(
@@ -200,7 +312,8 @@ def test_a_missing_rate_is_said_and_left_out(
         "the S$ figures." in text
     )
     assert statement(html) == (
-        "In 2025 there is no S$ total: an exchange rate is missing."
+        "In 2025 you had no realised gain or loss. US$ dividends are not counted: "
+        "there is no exchange rate."
     )
     assert "US$ 200.00" in section(html, "2025")
     assert "no rate" in section(html, "2025")
