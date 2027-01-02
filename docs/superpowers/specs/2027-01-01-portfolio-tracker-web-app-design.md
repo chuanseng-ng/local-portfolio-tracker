@@ -156,7 +156,10 @@ Inferred from the sheet's values and confirmed on sample rows:
   does not change cost.
 - Split: units × ratio; total cost unchanged.
 - Unrealised gain = units × last price − remaining cost.
-- Last price = manual price if set, otherwise the latest feed price.
+- Last price = whichever is dated later, the manual price or the latest
+  feed price; on the same date the manual price. (Changed by the owner
+  after the first import: a manual price used to win always, which left
+  imported manual prices in place however often prices were refreshed.)
 - Expected annual dividends = units × annual dividend per unit. The sheet's
   "Last DPU" column is a full-year figure typed by hand (its yields only make
   sense that way). The app labels it "annual dividend per unit", keeps it
@@ -212,7 +215,8 @@ back to the owner before the sheet is retired.
   break.
 - Because it can break: a failed fetch keeps the last known price, marks the
   holding "stale since <date>", and shows one banner on the summary. It
-  never writes a zero or blank. Manual price always wins over the feed.
+  never writes a zero or blank. A manual price is used until the feed has
+  a price dated later.
 - Instruments with no ticker (bonds, savings bonds, unlisted funds) are
   manual only and are never flagged stale.
 - The fetch sits behind one small interface so the source can be swapped.

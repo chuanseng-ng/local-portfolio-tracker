@@ -124,7 +124,8 @@ funds and cash make the total, and CPF and SRS make a second total with it.
 - Unlisted funds, CPF and SRS, and totals that include them and the cash
 - Adding and editing instruments, with a check of the ticker
 - Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
-  demand; a manual price per instrument
+  demand; a manual price per instrument. Of the manual price and the feed's, the
+  one dated later is used, and the manual one on the same day
 - A daily record of the totals (listed holdings, unlisted funds and cash) and
   the cash balance (skipped, and said so, while a market or an unlisted fund has
   no exchange rate), and daily backups. Rows the app wrote before it kept

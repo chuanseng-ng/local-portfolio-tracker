@@ -87,6 +87,22 @@
   {%- endif %}
 {%- endmacro %}
 
+{#- Which price is in use on the instrument page, and why not the other. -#}
+{% macro price_in_use(used, unused, symbol) -%}
+  {%- macro figure(which) -%}
+    {{ price(which.amount, symbol) }}{% if which.split_adjusted %} (split-adjusted){% endif %}
+  {%- endmacro -%}
+  <p class="soft mt-2 price-in-use">Using {{ "your manual price of" if used.source == "manual" else "the price feed's" }}
+    {{ figure(used) }}{% if used.date %} from {{ fmt_date(used.date) }}{% endif %}.
+    {%- if unused and unused.source == "manual" %}
+    Your manual price of {{ figure(unused) }} from {{ fmt_date(unused.date) }} is older and is not used.
+    {%- elif unused and unused.date == used.date %}
+    The price feed's {{ figure(unused) }} is from {{ fmt_date(unused.date) }} too; on the same day yours is used.
+    {%- elif unused %}
+    The price feed's {{ figure(unused) }} is from {{ fmt_date(unused.date) }}.
+    {%- endif %}</p>
+{%- endmacro %}
+
 {#- Where a held position's price comes from, and what is wrong with its ticker,
     when that is worth saying. -#}
 {% macro price_tag(holding) -%}

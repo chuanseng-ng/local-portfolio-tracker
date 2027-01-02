@@ -145,7 +145,12 @@ def value(
     feed_price: Decimal | None,
     annual_dividend_per_unit: Decimal | None,
 ) -> Valuation:
-    """Price a position. A manual price wins; with no price there is no value."""
+    """Price a position; with no price there is no value.
+
+    ``domain.pricing.choose_price`` decides between the two by their dates and
+    the caller passes only that one. Given both here, undated, it is the manual
+    one, as on a tie.
+    """
     last_price: Decimal | None = None
     source: Literal["manual", "feed"] | None = None
     if manual_price is not None:

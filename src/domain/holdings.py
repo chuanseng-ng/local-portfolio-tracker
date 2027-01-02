@@ -8,10 +8,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Literal
 
 from domain.conversion import BASE_CURRENCY, rate_pair
 from domain.ledger import Valuation, compute_position, value
-from domain.pricing import adjust_price_for_splits
+from domain.pricing import Price, adjust_price_for_splits, choose_price
 from repository import instruments, markets, prices, transactions
 from repository.instruments import Instrument
 
@@ -23,7 +24,9 @@ OLD_AFTER = timedelta(days=4)
 class Holding:
     instrument: Instrument
     valuation: Valuation
-    price_date: date | None  # of the feed price, when that is the one used
+    used: Price | None  # the price the holding is valued with
+    unused: Price | None  # the other one, when there are both
+    price_date: date | None  # of the price in use
     old: bool  # that price is more than a few days old
     stale: bool  # the latest fetch of it failed
     unchecked: bool  # has a ticker the feed has never answered for
@@ -44,26 +47,32 @@ def load_holding(
     conn: sqlite3.Connection, instrument: Instrument, today: date
 ) -> Holding:
     history = transactions.list_for_instrument(conn, instrument.id)
-    feed = prices.latest_feed_price(conn, instrument.id)
+
+    def per_unit(
+        source: Literal["manual", "feed"], amount: Decimal, day: date | None
+    ) -> Price:
+        amount, adjusted = adjust_price_for_splits(amount, day, history)
+        return Price(source, amount, day, adjusted)
+
     manual = instrument.manual_price
-    feed_price = feed[0] if feed else None
-    adjusted = False
-    # Only the price that will be used can be the one to tag.
-    if manual is not None:
-        manual, adjusted = adjust_price_for_splits(
-            manual, instrument.manual_price_date, history
-        )
-    elif feed:
-        feed_price, adjusted = adjust_price_for_splits(feed[0], feed[1], history)
+    feed = prices.latest_feed_price(conn, instrument.id)
+    used, unused = choose_price(
+        None
+        if manual is None
+        else per_unit("manual", manual, instrument.manual_price_date),
+        per_unit("feed", *feed) if feed else None,
+    )
+    source = used.source if used else None
     valuation = value(
         compute_position(history),
-        manual,
-        feed_price,
+        used.amount if used and source == "manual" else None,
+        used.amount if used and source == "feed" else None,
         instrument.annual_dividend_per_unit,
     )
-    price_date = feed[1] if feed and valuation.price_source == "feed" else None
-    # Only what is still held, and has a price from the feed, can be behind.
-    shown = price_date if valuation.position.units else None
+    price_date = used.date if used else None
+    # Only what is still held, and is priced by the feed, can be behind; a
+    # price the owner typed is never flagged.
+    shown = price_date if valuation.position.units and source == "feed" else None
     old = bool(shown and today - shown > OLD_AFTER)
     # Without a ticker nothing is fetched, so nothing can be stale.
     stale = bool(shown and instrument.ticker and instrument.last_fetch_failed_on)
@@ -71,7 +80,7 @@ def load_holding(
     quoted = instrument.ticker_currency
     converted = (
         quoted
-        if price_date
+        if source == "feed"
         and quoted
         and quoted != markets.currency_of(conn, instrument.market_code)
         else None
@@ -79,12 +88,14 @@ def load_holding(
     return Holding(
         instrument,
         valuation,
+        used,
+        unused,
         price_date,
         old,
         stale,
         unchecked,
         bool(history),
-        adjusted,
+        bool(used and used.split_adjusted),
         converted,
     )
 
