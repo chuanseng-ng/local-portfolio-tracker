@@ -30,6 +30,14 @@ class Quote:
     dividends_unit_unknown: bool = False
 
 
+@dataclass(frozen=True)
+class DayClose:
+    """The last price of one day."""
+
+    date: dt.date
+    price: Decimal
+
+
 class UnknownSymbol(Exception):
     """The feed has nothing under this symbol."""
 
@@ -45,6 +53,14 @@ class BadQuote(FeedUnavailable):
 class Feed(Protocol):
     def quote(self, symbol: str) -> Quote:
         """The latest price; raises ``UnknownSymbol`` or ``FeedUnavailable``."""
+        ...
+
+    def closes(
+        self, symbol: str, currency: str, start: dt.date, end: dt.date
+    ) -> tuple[DayClose, ...]:
+        """Each day's last price from ``start`` to ``end``, both included, oldest
+        first; raises as ``quote`` does, ``BadQuote`` for an answer not in
+        ``currency`` or not understood."""
         ...
 
 

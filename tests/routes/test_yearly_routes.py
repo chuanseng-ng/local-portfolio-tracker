@@ -328,7 +328,9 @@ def test_a_missing_rate_is_said_and_left_out(
 
 def test_the_rate_used_is_said(auth_client: FlaskClient, mixed: Portfolio) -> None:
     text = words(page(auth_client))
-    assert "converted to S$ at the latest rate, not the rate on the day" in text
+    # Only today's rates are on file, so every past entry falls back to them.
+    assert "converted to S$ at the exchange rate of its own day" in text
+    assert "entries have no exchange rate on file for their day" in text
     assert "US$ 1 = S$ 1.3579" in text
 
 

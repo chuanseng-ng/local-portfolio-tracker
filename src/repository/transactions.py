@@ -101,6 +101,23 @@ def dividends(conn: sqlite3.Connection) -> list[Dividend]:
     ]
 
 
+def foreign_income_dates(
+    conn: sqlite3.Connection, base_currency: str
+) -> dict[str, list[date]]:
+    """The days with a sale or a dividend, by foreign currency."""
+    rows = conn.execute(
+        "SELECT DISTINCT m.currency, t.date FROM transactions t "
+        "JOIN instruments i ON i.id = t.instrument_id "
+        "JOIN markets m ON m.code = i.market_code "
+        "WHERE t.type IN ('Sell', 'Div') AND m.currency != ? ORDER BY t.date",
+        (base_currency,),
+    )
+    found: dict[str, list[date]] = {}
+    for row in rows:
+        found.setdefault(row["currency"], []).append(date.fromisoformat(row["date"]))
+    return found
+
+
 def list_for_instrument(conn: sqlite3.Connection, instrument_id: int) -> list[Txn]:
     rows = conn.execute(
         "SELECT * FROM transactions WHERE instrument_id = ? ORDER BY date, id",

@@ -1859,6 +1859,11 @@ a.ledger-row:hover .entry,
     font-size: var(--head);
 }
 
+/* Beside its year, not adrift between it and the link. */
+.year-head .tag {
+    margin: 0 auto 0 0;
+}
+
 .year-totals {
     margin: 0;
     padding: 0;

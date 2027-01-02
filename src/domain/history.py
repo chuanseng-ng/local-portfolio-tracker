@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from itertools import pairwise
 
-from domain.conversion import BASE_CURRENCY
+from domain.conversion import BASE_CURRENCY, RateBook
 from setup.money import shown_gain
 
 # The months each range reaches back; None for all of it.
@@ -169,11 +169,13 @@ class Income:
     later: bool  # there are dividends dated after ``end``
     begin: dt.date  # the first day counted; with no start, the earliest known
     end: dt.date  # the last day counted
+    at_latest: int  # dividends converted at the latest rate for want of one
+    fallback: list[str]  # their currencies
 
 
 def income(
     payments: Sequence[Dividend],
-    rates: Mapping[str, Decimal],
+    book: RateBook,
     key: str,
     start: dt.date | None,
     first: dt.date,
@@ -184,26 +186,23 @@ def income(
     ``today``; ``first`` and ``last`` are the days of the earliest and latest
     rows in range. A row dated after ``today`` takes the end with it.
 
-    They are converted as the summary converts its "dividends collected": each
-    currency's sum at its one latest rate, rounded only to be shown.
+    They are converted as the summary converts its "dividends collected": each at
+    the rate of the day it was paid, the sum rounded only to be shown.
     """
     end = max(last, today)
     within = sorted(
         (p for p in payments if (start is None or p.date >= start) and p.date <= end),
         key=lambda p: p.date,
     )
-    counted = [p for p in within if p.currency in rates]
-    earliest = min([first, *(p.date for p in counted)])
+    counted = [
+        (p, rate) for p in within if (rate := book.on(p.currency, p.date)) is not None
+    ]
+    earliest = min([first, *(p.date for p, _ in counted)])
     period_of = _period_of(earliest, end, key)
-    paid: dict[str, Decimal] = {}  # by currency, as paid
     sums: dict[tuple[dt.date, str], Decimal] = {}
     total = Decimal(0)  # in S$, unrounded
-    for payment in counted:
-        paid[payment.currency] = paid.get(payment.currency, Decimal(0)) + payment.amount
-        before, total = (
-            total,
-            sum((amount * rates[c] for c, amount in paid.items()), Decimal(0)),
-        )
+    for payment, rate in counted:
+        before, total = total, total + payment.amount * rate.rate
         period = period_of(payment.date)
         # The step in the rounded running total, so that the periods add up.
         sums[period] = sums.get(period, Decimal(0)) + shown_gain(total, before)
@@ -219,11 +218,15 @@ def income(
             for (_, label), amount in sorted(sums.items(), reverse=True)
         ],
         total=shown_gain(total, Decimal(0)),
-        left_out=sorted({p.currency for p in within} - rates.keys()),
-        foreign=any(c != BASE_CURRENCY for c in paid),
+        left_out=sorted(
+            {p.currency for p in within} - {p.currency for p, _ in counted}
+        ),
+        foreign=any(p.currency != BASE_CURRENCY for p, _ in counted),
         later=any(p.date > end for p in payments),
         begin=earliest if start is None else start,
         end=end,
+        at_latest=sum(not rate.of_the_day for _, rate in counted),
+        fallback=sorted({p.currency for p, rate in counted if not rate.of_the_day}),
     )
 
 

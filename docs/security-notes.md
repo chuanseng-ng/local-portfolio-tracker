@@ -6,7 +6,7 @@ Sessions are signed cookies held by the browser, so a copy of a cookie taken bef
 
 ## The price feed
 
-The server asks only `query1.finance.yahoo.com`, over HTTPS, and follows no redirect. It sends a ticker or currency pair and a generic user agent, so Yahoo learns which symbols are asked for and from which address. What comes back is treated as untrusted. `PORTFOLIO_FEED=off` stops all of it.
+The server asks only `query1.finance.yahoo.com`, over HTTPS, and follows no redirect. It sends a ticker or currency pair, for past exchange rates the span of one year, and a generic user agent, so Yahoo learns which symbols are asked for, which years you sold or were paid in a foreign currency, and from which address. What comes back is treated as untrusted. `PORTFOLIO_FEED=off` stops all of it.
 
 ## Backups
 

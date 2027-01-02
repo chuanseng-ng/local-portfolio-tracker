@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, gain, year_bar, empty_sheet %}
+{% from "_macros.html" import money, gain, year_bar, empty_sheet, at_latest_rate %}
 {% block title %}Yearly — Portfolio{% endblock %}
 
 {#- The currencies of some markets, each once: "US$ and NT$". #}
@@ -99,6 +99,7 @@
         <section class="part year" aria-labelledby="{{ year.year }}-title">
           <div class="year-head">
             <h2 id="{{ year.year }}-title">{{ year.year }}</h2>
+            {% if year.at_latest %}<span class="tag">latest rate used</span>{% endif %}
             <a class="line-link" href="{{ url_for('transaction.index', year=year.year) }}">Transactions in {{ year.year }}</a>
           </div>
           <ul class="year-totals">
@@ -153,12 +154,11 @@
         </dl>
         <p class="footnote">The summary shows these same two totals. Realised gain is after fees, and counts the cost written off when something expired.</p>
         <p class="footnote">Each figure is rounded on its own, so rows can be a cent off their total.</p>
-        {% if rates %}
-          <p class="footnote rates-note">
-            Foreign amounts are converted to S$ at the latest rate, not the rate on the day of the sale or dividend:
-            {% for rate in rates %}{{ rate.symbol }} 1 = S$ {{ fmt_price(rate.rate) }}
-            (rate as of {{ fmt_date(rate.day) }}){{ ", " if not loop.last }}{% endfor %}.
-          </p>
+        {% if converted %}
+          <p class="footnote">Each foreign dividend and sale is converted to S$ at the exchange rate of its own day, or the last one in the week before. A realised gain is the gain in its own currency, converted: what the currency itself gained or lost is not in it.</p>
+        {% endif %}
+        {% if report.at_latest %}
+          <p class="footnote rates-note">{{ at_latest_rate(report.at_latest, rates, looks) }}</p>
         {% endif %}
       </section>
     </div>

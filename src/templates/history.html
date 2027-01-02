@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, money_short, gain, statement %}
+{% from "_macros.html" import money, money_short, gain, statement, at_latest_rate %}
 {% from "_chart.html" import value_cost_plot %}
 {% block title %}History — Portfolio{% endblock %}
 
@@ -144,7 +144,8 @@
           </ul>
         {% endif %}
         {% if income.foreign %}
-          <p class="footnote">Foreign dividends are converted at the latest exchange rate, not the rate on the day paid.</p>
+          <p class="footnote">Foreign dividends are converted at the exchange rate of the day paid, or the last one on file in the week before.
+            {%- if income.at_latest %} {{ at_latest_rate(income.at_latest, stood_in, looks) }}{% endif %}</p>
         {% endif %}
         {% if past_rows %}
           <p class="footnote">Dividends are counted from {{ fmt_date(income.begin) }} to {{ fmt_date(income.end) }};

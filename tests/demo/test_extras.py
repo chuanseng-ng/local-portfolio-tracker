@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -14,11 +15,14 @@ from flask import Flask, template_rendered
 from flask.testing import FlaskClient
 from tests.conftest import PASSWORD, USERNAME, today
 
-from demo.seed import seed
-from domain.cash import trade_entries, with_running
+from demo.seed import demo_closes, seed
+from domain.cash import cents, trade_entries, with_running
+from domain.conversion import rate_book
 from domain.snapshot import take_snapshot
+from feed.base import fx_symbol
+from feed.fake import FakeFeed
 from main import create_app
-from repository import cash_entries, other_assets, snapshots, transactions
+from repository import cash_entries, other_assets, prices, snapshots, transactions
 from setup.config import Config
 from setup.db import DB_FILENAME, connect, migrate
 
@@ -201,6 +205,48 @@ def test_the_cash_ledger_follows_the_trades(seeded: sqlite3.Connection) -> None:
             transaction_id=entry.transaction_id,
         )
         assert replace(entry, id=None) in made
+
+
+def test_every_demo_sale_and_dividend_has_a_rate_of_its_day(demo: Flask) -> None:
+    for path in ("/yearly", "/history?range=all", "/"):
+        text, context = _page(demo, path)
+        assert "no exchange rate on file" not in text
+        assert "latest rate used" not in text
+    _, context = _page(demo, "/yearly")
+    assert context["report"].at_latest == 0
+
+
+def test_the_demos_rates_vary_and_its_feed_has_them(
+    seeded: sqlite3.Connection,
+) -> None:
+    for pair in ("USD-SGD", "GBP-SGD"):
+        found = prices.rates(seeded, pair)
+        assert len({rate for _, rate in found}) > 20
+        assert found[0][0] < dt.date(2022, 1, 1)
+        assert max(b[0] - a[0] for a, b in pairwise(found)) <= dt.timedelta(days=7)
+        symbol = fx_symbol(pair)
+        closes = FakeFeed({}, closes=demo_closes(TODAY)).closes(
+            symbol, "SGD", found[0][0], TODAY
+        )
+        assert [(c.date, c.price) for c in closes] == found[:-1]
+
+
+def test_a_demo_row_counts_its_dividends_at_their_days_rates(
+    seeded: sqlite3.Connection,
+) -> None:
+    day = TODAY - dt.timedelta(days=1)
+    book = rate_book(seeded, ["USD", "GBP"])
+    currencies = {"SGD": "SGD", "USD": "USD", "GBP": "GBP"}
+    total = Decimal(0)
+    for paid in transactions.dividends(seeded):
+        if paid.date <= day:
+            rate = book.on(currencies[paid.currency], paid.date)
+            assert rate
+            total += paid.amount * rate.rate
+    [row] = seeded.execute(
+        "SELECT dividends_collected FROM snapshots WHERE date = ?", (day.isoformat(),)
+    )
+    assert Decimal(row[0]) == cents(total)
 
 
 def test_there_are_holdings_outside_the_market(seeded: sqlite3.Connection) -> None:

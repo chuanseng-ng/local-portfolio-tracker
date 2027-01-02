@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, render_template
+from flask import Blueprint, current_app, render_template
 from flask.typing import ResponseReturnValue
 
-from domain import yearly
+from domain import rate_history, yearly
+from domain.conversion import BASE_CURRENCY, rate_book
 from domain.holdings import OLD_AFTER, rates_to_base
 from domain.ledger import Txn
 from importer.service import database_is_empty
@@ -30,22 +31,23 @@ def index() -> ResponseReturnValue:
             conn, market.code, include_archived=True
         )
     ]
-    # The rates the summary converts with.
-    found = rates_to_base(conn, {market.currency for market in listed})
-    rates = {m.code: found[m.currency][0] for m in listed if m.currency in found}
-    report = yearly.report(ledgers, rates, [market.code for market in listed])
+    # Each day's rate, as the summary converts.
+    currencies = {market.code: market.currency for market in listed}
+    book = rate_book(conn, currencies.values())
+    report = yearly.report(
+        ledgers, currencies, book, [market.code for market in listed]
+    )
 
     day_now = today()
     symbols = {market.code: market.symbol for market in listed}
-    shown = {line.market_code for year in report.years for line in year.lines}
-    used: dict[str, Rate] = {}  # by currency
-    for market in listed:
-        if market.code not in shown or market.currency not in found:
-            continue
-        rate, day = found[market.currency]
-        if day is not None:
-            old = day_now - day > OLD_AFTER
-            used[market.currency] = Rate(market.symbol, rate, day, old)
+    # The latest rates that stood in for a day's.
+    found = rates_to_base(conn, {currencies[code] for code in report.fallback})
+    used = {
+        currency: Rate(symbols[code], rate, day, day_now - day > OLD_AFTER)
+        for code in report.fallback
+        for currency, (rate, day) in found.items()
+        if currency == currencies[code] and day is not None
+    }
     return render_template(
         "yearly.html",
         report=report,
@@ -53,6 +55,17 @@ def index() -> ResponseReturnValue:
         symbols=symbols,
         labels=MARKET_LABELS,
         left_out_symbols=list(dict.fromkeys(symbols[c] for c in report.left_out)),
+        converted=any(
+            currencies[line.market_code] != BASE_CURRENCY
+            and line.market_code not in report.left_out
+            for year in report.years
+            for line in year.lines
+        ),
         rates=list(used.values()),
+        looks=None
+        if current_app.extensions["feed"] is None
+        else rate_history.looking(
+            conn, day_now, [currencies[code] for code in report.fallback]
+        ),
         offer_import=not report.years and database_is_empty(conn),
     )

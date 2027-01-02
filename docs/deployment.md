@@ -198,6 +198,19 @@ Things to know:
   from the spreadsheet, and real answers from the feed have not been checked from
   the development environment. See
   [how they are worked out](how-it-works.md#expected-yearly-dividends).
+- **Dated exchange rates.** Realised gains and dividends are now converted at
+  each day's exchange rate, so past S$ figures change. Those for dates the app
+  already has a rate for change at the upgrade; the others change again as past
+  rates arrive over the next refreshes. Once a year's rates are on file, its
+  figures stay put. An entry dated today can still move until that day's final
+  rate is stored. For the past rates, a refresh now asks the feed for a year of a
+  currency pair at a time, after the prices and within the same 60 seconds, so
+  the first refreshes can take longer than usual; what one has no time for is
+  asked for by the next. That request has not been checked against the real
+  feed: if it gets nothing usable, those entries stay at the latest rate, and the
+  Yearly and History pages say how many. Value and cost do not change. In the
+  [export](#export), the history's realised and dividends columns are on the new
+  basis from the first row written after the upgrade; earlier rows are unchanged.
 - **Tickers.** Imported tickers are unchecked until the first price refresh. A
   ticker written with a colon before its exchange suffix (`ABCD:L`) is changed to
   a dot on import, and listed as a change. Tickers imported earlier in that form
@@ -252,7 +265,8 @@ database, the log of price refreshes and the last undo included.
 
 The app works without internet access, except for fetching prices. For that the
 container needs outbound HTTPS to `query1.finance.yahoo.com`, and to nowhere
-else. Only the ticker or currency pair is sent.
+else. Only the ticker or currency pair is sent, and, for past exchange rates,
+the first and last day of the year wanted.
 
 The feed is Yahoo Finance's unofficial interface: it may change, limit you or
 stop working. Prices then stay as they were, marked stale, and you can type a
@@ -301,6 +315,10 @@ The `.zip` also holds `restore.json`, the same records exactly as stored, and
 can be [restored](#restoring-from-an-export). The workbook cannot, because a
 spreadsheet rounds long figures.
 
+- In the daily history, the realised gain and dividends collected of a row are
+  those worked out when it was written. Rows written from the upgrade to dated
+  exchange rates on convert each at its own day's rate; earlier rows are
+  unchanged.
 - The file holds real figures, whatever "Hide" is set to, and nothing protects
   it once it is downloaded. Keep it as you would a bank statement.
 - To open the data in a spreadsheet, use the workbook. Every amount, quantity,
@@ -345,6 +363,10 @@ More, then Export, then "Restore from an export"; the steps are in the
   daily job that comes due during a restore waits for it, up to two minutes.
 - The history is what the export holds. If it has no row for today, there is
   none until the daily job next runs or the app is restarted.
+- The exchange rates in the export come back as they were. The record of which
+  past years the feed was asked about is not in it, so the next refresh asks
+  again. That adds rates only for days that have none, so a figure moves only if
+  the export lacked the rate of its day.
 - The id of a deleted transaction is not used again afterwards.
 - Configuration (login, time zone, port) is not in an export; set it up as
   usual.

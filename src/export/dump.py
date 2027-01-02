@@ -40,6 +40,8 @@ NOT_RESTORED = {
     "undo_entries": "takes back the latest change, for a short while only",
     "form_submissions": "stops a form being saved twice, for a day",
     "feed_runs": "the log of price refreshes",
+    # A restore empties it, so that no record of one database speaks for another.
+    "fx_history_asked": "what the price feed was asked; the app asks again",
     "settings": "the app stores none",
 }
 

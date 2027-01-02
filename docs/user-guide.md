@@ -124,6 +124,12 @@ ticker is checked when you add it; imported tickers are checked on the first
 refresh. Changing or removing a ticker removes the prices the feed gave for the
 old one.
 
+A refresh also fetches the exchange rates of past days that a foreign dividend
+or sale needs. Where an entry has no rate of its day or the week before, Yearly
+and History convert it at the latest rate and say how many there are, and Yearly
+marks the year "latest rate used".
+See [foreign amounts](how-it-works.md#foreign-amounts).
+
 ## Set the expected yearly dividend
 
 For an instrument with a ticker, each refresh takes the dividends per unit the
@@ -231,6 +237,8 @@ never merges the two.
 3. Choose the same file again, tick "Delete everything in the app and restore
    this export", and press the button that names the transactions and history
    rows.
+
+![Restore check: how many records the file holds beside how many the app holds](images/restore-check.png)
 
 A backup is taken first, as `backups/before-restore-<date>-<time>.sqlite3`, and
 the page that follows names it. Every row is compared with what was read from the
