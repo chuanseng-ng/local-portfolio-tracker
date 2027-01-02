@@ -120,4 +120,5 @@ def pages(site: Site) -> list[str]:
         "/history",  # empty state: the demo has no rows
         "/yearly",
         "/export",
+        "/export/restore",
     ]
