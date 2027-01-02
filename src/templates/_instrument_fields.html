@@ -5,7 +5,7 @@
 {% macro instrument_fields(form, errors, check, markets, labels, categories, max_lengths,
                            fixed_market=none, symbol="", stored_ticker=none,
                            stored_price="", kept_price=none, price_optional=false,
-                           offer_own=false) %}
+                           offer_own=false, own_split=false) %}
   {#- The first field, down the form, that a refused save is about. #}
   {% set first_invalid = ["name", "market", "category", "sector", "ticker",
       "manual_price", "annual_dividend_per_unit"]|select("in", errors)|first|default("") %}
@@ -99,7 +99,8 @@
           <input type="checkbox" name="use_my_dividend" value="1" aria-describedby="use-my-dividend-hint"
                  {% if form.get("use_my_dividend") %}checked{% endif %}>
           Use my figure instead of the price feed's</label>
-        <div class="form-text" id="use-my-dividend-hint">Until the feed shows a newer payment.</div>
+        <div class="form-text" id="use-my-dividend-hint">Until the feed shows a newer payment.
+          {%- if own_split %} The figure in the box is then used as it stands, with no split adjustment.{% endif %}</div>
       </div>
     {% endif %}
   </div>

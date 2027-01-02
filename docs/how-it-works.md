@@ -138,6 +138,11 @@ For example, payments of 0.20 and 0.30 make 0.50 a unit; on 180 units that is
   currency; type the figure yourself.
 - A feed figure is dropped once its latest payment is more than a year old. A
   split recorded after the feed was last checked divides it, as for prices.
+- A figure you typed before a split's date is divided by the split ratio (by each
+  ratio in turn, if there are several); one typed on the split's day or later is
+  used as typed. What you typed is kept, so editing or undoing the split needs
+  nothing put back, and the holding's page says when it has been adjusted. A
+  figure from the spreadsheet has no date and is not adjusted.
 - An unlisted instrument only ever uses the figure you type.
 
 ## The daily job and the history

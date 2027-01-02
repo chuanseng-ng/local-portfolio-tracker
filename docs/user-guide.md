@@ -53,7 +53,8 @@ does not change units or cost.
 
 Choose Split and enter the ratio as "new units" for every so many "old units": a
 two-for-one split is 2 for every 1. Units change, cost does not. A price dated
-before the split is divided by the ratio until a newer one arrives.
+before the split is divided by the ratio until a newer one arrives, and so is a
+yearly dividend per unit that you typed before it.
 
 ## Correct or undo a transaction
 

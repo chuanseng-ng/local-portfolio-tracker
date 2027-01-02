@@ -57,6 +57,26 @@ def test_every_later_split_counts() -> None:
     )
 
 
+def test_the_terms_of_splits_are_divided_by_once() -> None:
+    # Two 1-for-3 splits: the quotient of each does not come out exactly.
+    history = [
+        Txn(
+            None,
+            date(2024, month, 2),
+            "Split",
+            D(0),
+            D(0),
+            D(0),
+            D(1) / D(3),
+            D(1),
+            D(3),
+        )
+        for month in (3, 4)
+    ]
+    price, adjusted = adjust_price_for_splits(D("0.07"), date(2024, 1, 1), history)
+    assert (str(price), adjusted) == ("0.63", True)
+
+
 def test_price_without_a_date_counts_as_current() -> None:
     history = [txn("Split", "2024-03-02", ratio="4")]
     assert adjust_price_for_splits(D("400"), None, history) == (D("400"), False)
