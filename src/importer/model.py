@@ -12,7 +12,11 @@ TxnType = Literal["Buy", "Sell", "Div", "Split"]
 Flow = Literal["Inflow", "Outflow"]
 FigureKind = Literal["instrument", "transaction"]
 AdjustmentKind = Literal[
-    "left_out", "sell_reduced", "running_total_typed_over", "as_of_replaced"
+    "left_out",
+    "sell_reduced",
+    "running_total_typed_over",
+    "as_of_replaced",
+    "ticker_corrected",
 ]
 
 
@@ -146,6 +150,8 @@ class ParsedWorkbook:
     skipped_rows: Mapping[str, int]  # padding rows, by sheet
     history_duplicates: int  # rows replaced by a later one of the same date
     adjustments: tuple[Adjustment, ...] = ()
+    # Whether crypto was left out; None if the workbook has no crypto rows.
+    crypto_left_out: bool | None = None
 
     @property
     def counts(self) -> dict[str, int]:

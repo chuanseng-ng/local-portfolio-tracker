@@ -147,6 +147,11 @@ The feed is Yahoo Finance's unofficial interface: it may change, limit you or
 stop working. Prices then stay as they were, marked stale, and you can type a
 price by hand. To fetch nothing at all, set `PORTFOLIO_FEED=off`.
 
+A price typed by hand (a manual price) is dated the day you save it, or, when
+imported, the day the spreadsheet gives. It is used until the feed has a price
+dated later; on the same day the manual one is used. The instrument's page says
+which is in use.
+
 A ticker quoted in another currency than its market's can be accepted when you
 add it. Its prices are then converted at the latest exchange rate, and the
 holding says so. With no rate from the last 7 days, no price is stored.

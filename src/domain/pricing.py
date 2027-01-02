@@ -1,12 +1,40 @@
-"""Bringing an older price into line with the units held today."""
+"""Which price a holding is valued with, and bringing an older one into line
+with the units held today."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from domain.ledger import Txn
+
+
+@dataclass(frozen=True)
+class Price:
+    """One of an instrument's prices, per present-day unit."""
+
+    source: Literal["manual", "feed"]
+    amount: Decimal
+    date: date | None
+    split_adjusted: bool
+
+
+def choose_price(
+    manual: Price | None, feed: Price | None
+) -> tuple[Price | None, Price | None]:
+    """The price to use, and the other one, which is not used.
+
+    The one dated later wins, and the manual price on the same day. A price
+    without a date is taken to be current.
+    """
+    if manual is None:
+        return feed, None
+    if feed and feed.date and manual.date and feed.date > manual.date:
+        return feed, manual
+    return manual, feed
 
 
 def adjust_price_for_splits(

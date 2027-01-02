@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import money, price, gain, unrealised, price_tag, txn_total, expired_sentence %}
+{% from "_macros.html" import money, price, gain, unrealised, price_tag, price_in_use, txn_total, expired_sentence %}
 {% from "_instrument_fields.html" import instrument_fields, instrument_save with context %}
 {% block title %}{{ instrument.name }} — Portfolio{% endblock %}
 {% block add_url %}{{ url_for("transaction.new", instrument=instrument.id) }}{% endblock %}
@@ -39,11 +39,12 @@
               <dt>Last price
                 {% if not holding.closed and (v.price_source or holding.unchecked) %}{{ price_tag(holding) }}
                 {% elif holding.converted_from %}<span class="tag">converted from {{ holding.converted_from }}</span>{% endif %}
-                {% if holding.price_date %}<span class="dt-note">as of {{ fmt_date(holding.price_date) }}</span>{% endif %}
+                {% if holding.price_date and v.price_source == "feed" %}<span class="dt-note">as of {{ fmt_date(holding.price_date) }}</span>{% endif %}
               </dt>
               <dd>{{ price(v.last_price, symbol) }}</dd>
             </div>
           </dl>
+          {% if holding.used and not instrument.expired_on %}{{ price_in_use(holding.used, holding.unused, symbol) }}{% endif %}
           {% if instrument.ticker_currency and instrument.ticker_currency != market.currency %}
             <p class="soft mt-2">Prices for this ticker arrive in {{ instrument.ticker_currency }} and are converted at the latest rate.</p>
           {% endif %}
