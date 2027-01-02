@@ -25,7 +25,7 @@ from export.service import EXCLUDED_TABLES, TABLES, collect
 from export.tables import Table
 from export.workbook import to_xlsx
 from repository.other_assets import KINDS
-from setup.db import connect, migrate
+from setup.db import MIGRATIONS_DIR, connect, migrate
 
 NOW = datetime(2027, 1, 2, 9, 30, 5, tzinfo=ZoneInfo("Asia/Singapore"))
 
@@ -510,7 +510,8 @@ def test_the_about_sheet(conn: sqlite3.Connection) -> None:
     lines = {str(key): str(value) for key, value in about[1:]}
     assert lines["Exported at"] == "2027-01-02 09:30:05 +08:00"
     assert lines["Time zone"] == "Asia/Singapore"
-    assert lines["Database version"] == "0012_unlisted.sql"
+    latest = max(path.name for path in MIGRATIONS_DIR.glob("*.sql"))
+    assert lines["Database version"] == latest
     assert lines["Migrations applied"].startswith("0001_initial.sql, ")
     for name, _, _, rows in EXPECTED:
         assert lines[f"Rows in {name}"] == str(len(rows))
