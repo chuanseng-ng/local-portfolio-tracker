@@ -324,8 +324,8 @@ builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
 - History is not recalculated. Correcting an old transaction does not change the
   rows already written.
 - A yearly dividend per unit taken from the spreadsheet has no date, so a split
-  you record later does not adjust it. Type the figure per new unit after the
-  split.
+  you record later does not adjust it; the holding's page says so. Type the
+  figure per new unit after the split.
 - The project has no release yet, so an upgrade is not promised to carry an older
   database over. Back up first.
 - The server accepts a whole request before it knows who sent it; see

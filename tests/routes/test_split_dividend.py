@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 from flask.testing import FlaskClient
 from tests.conftest import today
-from tests.routes.conftest import Portfolio
+from tests.routes.conftest import Portfolio, sent
 from tests.routes.test_dividend_routes import (
     ago,
     answered,
@@ -88,7 +88,7 @@ def test_a_figure_with_no_date_is_left_as_it_is(
     new_id = held(portfolio, manual="0.36")  # as one from a spreadsheet
     split(portfolio, new_id, "10")
     assert line(auth_client, new_id, "Expected yearly dividends") == "S$ 360.00"
-    assert split_sentence(auth_client, new_id) == ""
+    assert "has not been adjusted" in split_sentence(auth_client, new_id)
 
 
 def test_undoing_the_split_restores_the_figure(
@@ -164,15 +164,148 @@ def test_the_feed_sentence_shows_the_adjusted_figure_when_it_is_not_used(
     )
 
 
-def test_the_box_says_it_takes_the_figure_as_it_stands(
+def save(client: FlaskClient, instrument_id: int, figure: str, **more: str) -> None:
+    response = client.post(
+        f"/instruments/{instrument_id}",
+        data=sent()
+        | {
+            "category": "Dividend",
+            "sector": "",
+            "ticker": "",
+            "manual_price": "",
+            "annual_dividend_per_unit": figure,
+        }
+        | more,
+    )
+    assert response.status_code == 302
+
+
+def stored(portfolio: Portfolio, instrument_id: int) -> tuple[Decimal, object]:
+    found = instruments.get(portfolio.conn, instrument_id)
+    assert found
+    assert found.annual_dividend_per_unit is not None
+    return found.annual_dividend_per_unit, found.dividend_date
+
+
+USE_MINE = {"use_my_dividend": "1"}
+PER_NEW_UNIT = {"dividend_per_new_unit": "1"}
+PER_NEW_UNIT_LABEL = "This figure is already per unit after the split"
+
+
+def form_text(client: FlaskClient, instrument_id: int) -> str:
+    return " ".join(visible_text(page(client, instrument_id)).split())
+
+
+def test_the_feed_box_saves_the_adjusted_figure_when_it_was_not_changed(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    new_id = held(portfolio, manual="3.6", entered=10)
+    split(portfolio, new_id, "10")
+    answered(portfolio, new_id, "0.3", 2, 3)
+    save(auth_client, new_id, "3.6", **USE_MINE)
+    assert stored(portfolio, new_id) == (Decimal("0.36"), today())
+    assert line(auth_client, new_id, "Expected yearly dividends") == "S$ 360.00"
+
+
+def test_the_saved_adjusted_figure_keeps_the_places_that_can_be_typed(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    new_id = held(portfolio, manual="1", entered=10)
+    split(portfolio, new_id, "3")
+    save(auth_client, new_id, "1", **USE_MINE)
+    assert stored(portfolio, new_id)[0] == Decimal("0.333333")
+    save(auth_client, new_id, "0.333333")  # what the box now shows is accepted
+
+
+def test_the_feed_box_saves_a_changed_figure_as_typed(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    new_id = held(portfolio, manual="3.6", entered=10)
+    split(portfolio, new_id, "10")
+    save(auth_client, new_id, "0.5", **USE_MINE)
+    assert stored(portfolio, new_id) == (Decimal("0.5"), today())
+
+
+def test_a_plain_save_leaves_the_figure_and_its_date(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    new_id = held(portfolio, manual="3.6", entered=10)
+    split(portfolio, new_id, "10")
+    save(auth_client, new_id, "3.6", sector="Banks")
+    assert stored(portfolio, new_id) == (Decimal("3.6"), ago(10))
+    assert holding(portfolio, new_id).dividend.per_unit == Decimal("0.36")
+
+
+@pytest.mark.parametrize("unlisted", [False, True])
+def test_the_figure_can_be_confirmed_as_per_new_unit(
+    auth_client: FlaskClient, portfolio: Portfolio, unlisted: bool
+) -> None:
+    new_id = held(portfolio, manual="3.6", entered=10)
+    split(portfolio, new_id, "10")
+    assert PER_NEW_UNIT_LABEL in form_text(auth_client, new_id)
+    more = dict(PER_NEW_UNIT)
+    if unlisted:
+        more |= {"unlisted": "1", "manual_price": "12"}
+    save(auth_client, new_id, "3.6", **more)
+    assert stored(portfolio, new_id) == (Decimal("3.6"), today())
+    assert holding(portfolio, new_id).dividend.per_unit == Decimal("3.6")
+    assert PER_NEW_UNIT_LABEL not in form_text(auth_client, new_id)
+
+
+def test_the_confirmation_wins_over_the_feed_box(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    new_id = held(portfolio, manual="3.6", entered=10)
+    split(portfolio, new_id, "10")
+    save(auth_client, new_id, "3.6", **USE_MINE, **PER_NEW_UNIT)
+    assert stored(portfolio, new_id) == (Decimal("3.6"), today())
+
+
+def test_the_form_says_which_figure_the_box_holds(
     auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     new_id = held(portfolio, manual="3.6", entered=10)
     answered(portfolio, new_id, "0.3", 2, 5)
-    hint = "The figure in the box is then used as it stands, with no split adjustment."
-    assert hint not in page(auth_client, new_id)
+    before = form_text(auth_client, new_id)
+    assert PER_NEW_UNIT_LABEL not in before
+    assert "as you typed it" not in before
     split(portfolio, new_id, "10")
-    assert hint in page(auth_client, new_id)
+    after = form_text(auth_client, new_id)
+    assert (
+        "The box holds your figure as you typed it, before the split; "
+        "it counts as S$ 0.36 per unit now." in after
+    )
+    assert "Left unchanged, the figure saved is the adjusted S$ 0.36" in after
+    assert "with no split adjustment" not in after
+
+
+def test_a_figure_with_no_date_is_said_to_be_unadjusted(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    new_id = held(portfolio, manual="3.6")  # as one from a spreadsheet
+    assert split_sentence(auth_client, new_id) == ""
+    assert PER_NEW_UNIT_LABEL not in form_text(auth_client, new_id)
+    split(portfolio, new_id, "10")
+    assert split_sentence(auth_client, new_id) == (
+        "Your figure of S$ 3.60 per unit has no date, so it has not been adjusted "
+        "for the split: if it is from before the split, type the figure per new "
+        'unit under "Edit details".'
+    )
+    assert line(auth_client, new_id, "Expected yearly dividends") == "S$ 3,600.00"
+    save(auth_client, new_id, "0.36")
+    assert stored(portfolio, new_id) == (Decimal("0.36"), today())
+    assert split_sentence(auth_client, new_id) == ""
+
+
+def test_an_undated_figure_can_be_confirmed_as_per_new_unit(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    new_id = held(portfolio, manual="0.36")
+    split(portfolio, new_id, "10")
+    assert PER_NEW_UNIT_LABEL in form_text(auth_client, new_id)
+    save(auth_client, new_id, "0.36", **PER_NEW_UNIT)
+    assert stored(portfolio, new_id) == (Decimal("0.36"), today())
+    assert split_sentence(auth_client, new_id) == ""
 
 
 def test_the_summary_and_the_history_row_agree(

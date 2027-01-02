@@ -131,6 +131,11 @@ was. You can type your own figure under "Edit details"; it is used until the fee
 has a payment dated after the day you typed it. To go on using yours without
 changing it, tick "Use my figure instead of the price feed's" when you save; it
 holds until the feed has a payment dated after that day.
+
+After a split, the box still holds the figure as you typed it, and the page says
+what it counts for now. Ticking "Use my figure instead of the price feed's" and
+leaving the box unchanged saves that adjusted figure. If the number in the box is
+already per new unit, tick "This figure is already per unit after the split".
 [Things that can go wrong](how-it-works.md#expected-yearly-dividends).
 
 ## Import the spreadsheet

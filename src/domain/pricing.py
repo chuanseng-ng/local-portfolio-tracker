@@ -7,10 +7,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, localcontext
+from fractions import Fraction
 from typing import Literal
 
 from domain.ledger import Txn
 from feed.base import Payment
+
+# Of a split-adjusted figure; the sums it goes into keep 28.
+_QUOTIENT_DIGITS = 60
 
 
 @dataclass(frozen=True)
@@ -124,9 +128,9 @@ def adjust_price_for_splits(
     already quoted per post-split unit, whether it was typed that day or is
     that day's closing price from a feed, so it is left as it is.
     """
-    # The terms are multiplied up and divided once, so that a 1-for-3 split,
-    # whose ratio does not come out, adds no error of its own.
-    new = old = Decimal(1)
+    # Exact, from the terms where there are any, so that a 1-for-3 split, whose
+    # ratio does not come out, adds no error of its own.
+    ratio = Fraction(1)
     if price_date is not None:
         for txn in txns:
             if txn.type != "Split" or not txn.split_ratio:
@@ -134,9 +138,13 @@ def adjust_price_for_splits(
             if txn.date <= price_date:
                 continue
             if txn.split_new and txn.split_old:
-                new, old = new * txn.split_new, old * txn.split_old
+                ratio *= Fraction(txn.split_new) / Fraction(txn.split_old)
             else:
-                new *= txn.split_ratio
-    if new == old:
+                ratio *= Fraction(txn.split_ratio)
+    if ratio == 1:  # splits that cancel out have changed nothing
         return price, False
-    return price * old / new, True
+    exact = Fraction(price) / ratio
+    # Divided once, with far more digits than the sums done with it keep: what
+    # is left over is lost again when those round, and half a cent stays half.
+    with localcontext(prec=_QUOTIENT_DIGITS):
+        return Decimal(exact.numerator) / Decimal(exact.denominator), True
