@@ -152,6 +152,22 @@ def test_password_change_logs_old_sessions_out(
     assert 'id="add-transaction"' not in auth_client.get("/login").text
 
 
+@pytest.mark.parametrize("path", ["/static/css/app.css", "/favicon.ico", "/healthz"])
+def test_what_is_fetched_alongside_a_page_leaves_the_cookie_alone(
+    auth_client: FlaskClient, path: str
+) -> None:
+    # Sent while logged in, such an answer can arrive after the logout's, and
+    # the cookie on it would log the browser in again.
+    with auth_client.get(path) as response:
+        assert response.status_code == 200
+        assert "Set-Cookie" not in response.headers
+
+
+def test_a_page_still_renews_the_cookie(auth_client: FlaskClient) -> None:
+    # The 12 hours run from the last page asked for.
+    assert "portfolio_session=" in auth_client.get("/").headers["Set-Cookie"]
+
+
 def test_session_without_a_fingerprint_is_logged_out(client: FlaskClient) -> None:
     with client.session_transaction() as session:
         session["user"] = USERNAME

@@ -53,6 +53,7 @@ from setup import clock
 from setup.auth import (
     SESSION_USER_KEY,
     LoginLimiter,
+    SessionInterface,
     make_local_only_guard,
     require_login,
 )
@@ -126,6 +127,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
     app = Flask(__name__)
     app.request_class = uploads.UploadRequest
     app.secret_key = config.secret_key
+    app.session_interface = SessionInterface()
     app.config.update(
         # Browsers share cookies across ports of one host, so the default name
         # "session" would clash with other apps on the same NAS.
