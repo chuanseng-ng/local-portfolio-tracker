@@ -7,7 +7,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ generation_field() }}
     <input type="hidden" name="submission_id" value="{{ submission_id() }}">
-    <button type="submit" class="btn btn-quiet"{% if disabled %} disabled{% endif %}>{{ words }}<span class="visually-hidden"> {{ market.label }}</span></button>
+    <button type="submit" class="btn btn-quiet"{% if disabled %} disabled{% endif %}{% if market.code == moved and action == way %} autofocus{% endif %}>{{ words }}<span class="visually-hidden"> {{ market.label }}</span></button>
   </form>
 {% endmacro %}
 

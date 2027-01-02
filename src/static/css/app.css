@@ -1508,6 +1508,8 @@ a.ledger-row:hover .entry,
 }
 
 .market-row .margin {
+    min-width: 0;
+    overflow-wrap: anywhere;
     color: var(--ink);
     font-size: var(--text);
     font-weight: 700;
@@ -1557,6 +1559,26 @@ a.ledger-row:hover .entry,
 @media (min-width: 992px) {
     .market-bar .bar-drawing {
         height: 28px;
+    }
+}
+
+/* On a phone the margin holds "SGD" and no more. Where a market has a longer
+   name or a tag, every name stands over its bar instead. */
+@media (max-width: 575.98px) {
+    .market-list-named .market-row .margin {
+        grid-column: 2 / -1;
+        grid-row: 1;
+        padding-left: 0.75rem;
+    }
+
+    .market-list-named .market-bar,
+    .market-list-named .market-value {
+        grid-row: 2;
+    }
+
+    .market-list-named .market-note,
+    .market-list-named .market-change {
+        grid-row: 3;
     }
 }
 

@@ -166,9 +166,9 @@ def test_a_code_is_not_given_out_again(
             {"currency": "HDK"},
             "HDK is not a currency code. Check the spelling, such as HKD or JPY.",
         ),
-        ({"symbol": "HKDOLLAR"}, "At most 6 characters."),
-        ({"symbol": "$1"}, "Use a symbol without digits, commas or + and −."),
-        ({"symbol": "-$"}, "Use a symbol without digits, commas or + and −."),
+        ({"symbol": "HKDOLLAR"}, "At most 4 characters."),
+        ({"symbol": "$1"}, "Use a symbol without digits, commas, + or −"),
+        ({"symbol": "-$"}, "Use a symbol without digits, commas, + or −"),
     ],
 )
 def test_what_cannot_be_added(

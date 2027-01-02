@@ -1,8 +1,9 @@
 """Forms made for a portfolio that has since been replaced.
 
 A restore, and an import that deletes first, give ids out again, so a page left
-open from before names other records than it shows. Every form says which
-portfolio it was made for, and one made for another saves nothing.
+open from before names other records than it shows. A change of a market makes
+its prices and amounts mean something else. Every form says which portfolio it
+was made for, and one made for another saves nothing.
 
 Looked at before any request is handled, and again by whatever saves, once it
 holds the write lock: a replacement may have ended while it waited for it.
@@ -23,8 +24,8 @@ from setup.db import get_db
 FIELD = "generation"
 HEADING = "Nothing was saved"
 REPLACED = (
-    "The portfolio was replaced since this page was opened. Nothing was saved; "
-    "open the page again."
+    "The portfolio or its markets changed since this page was opened. Nothing "
+    "was saved; open the page again."
 )
 # These post, and save nothing of the portfolio: the downloads, logging out, and
 # the sums the transaction form asks for as it is typed in.

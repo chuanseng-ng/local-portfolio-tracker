@@ -111,13 +111,20 @@ def create(
     """Add a market after the others and return its code. ``code`` is given only
     to bring back a seeded one."""
     code = code or _new_code(conn, currency)
+    last = _renumber(conn)
     conn.execute(
         "INSERT INTO markets (code, currency, symbol, label, sort_order) "
-        "VALUES (?, ?, ?, ?, "
-        "(SELECT COALESCE(MAX(sort_order), 0) + 1 FROM markets))",
-        (code, currency, symbol, label),
+        "VALUES (?, ?, ?, ?, ?)",
+        (code, currency, symbol, label, last + 1),
     )
     return code
+
+
+def _renumber(conn: sqlite3.Connection) -> int:
+    """Number the order 1 up, whatever it held, and return the last number."""
+    codes = [market.code for market in list_markets(conn)]
+    reorder(conn, codes)
+    return len(codes)
 
 
 def update(
@@ -135,6 +142,7 @@ def set_hidden(conn: sqlite3.Connection, code: str, hidden: bool) -> None:
 
 def delete(conn: sqlite3.Connection, code: str) -> None:
     conn.execute("DELETE FROM markets WHERE code = ?", (code,))
+    _renumber(conn)
 
 
 def reorder(conn: sqlite3.Connection, codes: Sequence[str]) -> None:

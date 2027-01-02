@@ -14,7 +14,7 @@ from werkzeug.wrappers import Response
 
 from domain import market_rules as rules
 from domain.currencies import COMMON
-from repository import markets
+from repository import markets, settings
 from repository.markets import Market, Recorded
 from routes import saving
 from routes.portfolio import UNSENDABLE, today
@@ -50,6 +50,15 @@ def _refused(message: str) -> Response:
     return _back()
 
 
+def _changed(
+    conn: sqlite3.Connection, message: str, url: str | None = None
+) -> ResponseReturnValue:
+    """Finish a change of a market. Every form left open shows the markets as
+    they were, so none of them may save."""
+    settings.new_generation(conn)
+    return saving.finish(conn, url or url_for("market.index"), message)
+
+
 def _count(number: int, noun: str) -> str:
     return f"{number:,} {noun}{'' if number == 1 else 's'}"
 
@@ -69,8 +78,16 @@ def index() -> ResponseReturnValue:
     conn = get_db()
     listed = markets.list_markets(conn)
     recorded = markets.recorded(conn)
+    moved, way = request.args.get("moved"), request.args.get("way")
+    # At an end of the list that button is off: the way back takes its place.
+    if listed and moved == listed[0].code and way == "up":
+        way = "down"
+    elif listed and moved == listed[-1].code and way == "down":
+        way = "up"
     return render_template(
         "markets.html",
+        moved=moved,
+        way=way,
         markets=listed,
         what={m.code: _what(recorded.get(m.code)) for m in listed},
         base=rules.BASE_MARKET,
@@ -131,7 +148,7 @@ def create() -> ResponseReturnValue:
         conn.rollback()
         return _form_page(request.form, errors)
     markets.create(conn, currency=currency, symbol=symbol, label=name)
-    return saving.finish(conn, url_for("market.index"), f"{name} added.")
+    return _changed(conn, f"{name} added.")
 
 
 @bp.get("/markets/<code>/edit")
@@ -164,8 +181,12 @@ def save(code: str) -> ResponseReturnValue:
     if errors:
         conn.rollback()
         return _form_page(request.form, errors, market)
+    if currency != market.currency:
+        # As for a removal: a change taken back now could bring back something
+        # in a currency no market has.
+        conn.execute("DELETE FROM undo_entries")
     markets.update(conn, code, currency=currency, symbol=symbol, label=name)
-    return saving.finish(conn, url_for("market.index"), "Market saved.")
+    return _changed(conn, "Market saved.")
 
 
 def _remove_page(market: Market, refused: str | None) -> str:
@@ -215,7 +236,7 @@ def remove(code: str) -> ResponseReturnValue:
     # An earlier change taken back now could bring back something in the
     # currency that has just gone.
     conn.execute("DELETE FROM undo_entries")
-    return saving.finish(conn, url_for("market.index"), f"{market.label} removed.")
+    return _changed(conn, f"{market.label} removed.")
 
 
 @bp.post("/markets/<code>/hide")
@@ -229,7 +250,7 @@ def hide(code: str) -> ResponseReturnValue:
         conn.rollback()
         return _refused(refused)
     markets.set_hidden(conn, code, True)
-    return saving.finish(conn, url_for("market.index"), f"{market.label} hidden.")
+    return _changed(conn, f"{market.label} hidden.")
 
 
 @bp.post("/markets/<code>/unhide")
@@ -240,8 +261,7 @@ def unhide(code: str) -> ResponseReturnValue:
         return started
     conn, market = started
     markets.set_hidden(conn, code, False)
-    message = f"{market.label} shown again."
-    return saving.finish(conn, url_for("market.index"), message)
+    return _changed(conn, f"{market.label} shown again.")
 
 
 def _move(code: str, step: int) -> ResponseReturnValue:
@@ -255,7 +275,10 @@ def _move(code: str, step: int) -> ResponseReturnValue:
     if 0 <= to < len(codes):
         codes[at], codes[to] = codes[to], codes[at]
         markets.reorder(conn, codes)
-    return saving.finish(conn, url_for("market.index"), "Order saved.")
+    # Back to the button that was pressed, which the page then focuses.
+    way = "up" if step < 0 else "down"
+    back = url_for("market.index", moved=code, way=way)
+    return _changed(conn, "Order saved.", back)
 
 
 @bp.post("/markets/<code>/up")

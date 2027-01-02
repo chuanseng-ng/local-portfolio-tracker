@@ -9,7 +9,15 @@ from collections.abc import Sequence
 
 from importer.model import ParsedWorkbook, Problem
 from importer.parser import ledger_problems, ledger_txn
-from repository import imports, instruments, markets, prices, snapshots, transactions
+from repository import (
+    imports,
+    instruments,
+    markets,
+    prices,
+    settings,
+    snapshots,
+    transactions,
+)
 from repository.markets import Market
 
 _MAX_FILE_NAME = 100
@@ -67,7 +75,11 @@ def market_changes(conn: sqlite3.Connection, parsed: ParsedWorkbook) -> list[str
     for code, market in _needed(conn, parsed):
         currency, _, label = _SHEET_MARKETS[code]
         if market is None:
-            said.append(f"The {label} market was removed, so it is added again.")
+            sentence = f"The {label} market was removed, so it is added again"
+            name = _free_name(conn, label)
+            if name != label:
+                sentence += f" as {name}, since another market is called {label}"
+            said.append(f"{sentence}.")
             continue
         if market.currency != currency:
             said.append(
@@ -90,6 +102,9 @@ def _free_name(conn: sqlite3.Connection, label: str) -> str:
 def _ready_markets(conn: sqlite3.Connection, parsed: ParsedWorkbook) -> None:
     """Make the markets the workbook needs be there to write into. Only for a
     database that holds nothing, so no record changes its currency."""
+    if market_changes(conn, parsed):
+        # A page left open from before shows the markets as they were.
+        settings.new_generation(conn)
     for code, market in _needed(conn, parsed):
         currency, symbol, label = _SHEET_MARKETS[code]
         if market is None:

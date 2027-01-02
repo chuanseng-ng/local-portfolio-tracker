@@ -15,16 +15,23 @@ from repository.markets import Market
 # The market of the base currency, which everything else is counted in.
 BASE_MARKET = "SGD"
 MAX_NAME = 12
-MAX_SYMBOL = 6
-# A symbol is taken off a typed amount, so it may hold nothing of a number.
-_NUMBERISH = re.compile(r"[\d,+\-\u2212]")
+MAX_SYMBOL = 4
+# A symbol is taken off a typed amount, so it may hold no digit, comma or sign,
+# and neither begin nor end with the point of one such as ".5".
+_NUMBERISH = re.compile(r"[\d,+\-\u2212]|^\.|\.$")
+# The furthest along the order that a restored market may claim to be.
+MAX_SORT_ORDER = 1_000_000
 NO_NAME = "Enter a name."
 LONG_NAME = f"At most {MAX_NAME} characters."
 NAME_TAKEN = "There is already a market called {}."
 NO_CURRENCY = "Enter a three-letter currency code, such as HKD."
 UNKNOWN_CURRENCY = "{} is not a currency code. Check the spelling, such as HKD or JPY."
 LONG_SYMBOL = f"At most {MAX_SYMBOL} characters."
-BAD_SYMBOL = "Use a symbol without digits, commas or + and −."
+BAD_SYMBOL = (
+    "Use a symbol without digits, commas, + or −, hidden characters, or a point "
+    "at either end."
+)
+BAD_NAME = "Use a name without hidden characters."
 FIXED_CURRENCY = (
     "The currency cannot be changed once something is recorded in this market."
 )
@@ -57,6 +64,8 @@ def check(
         errors["name"] = NO_NAME
     elif len(name) > MAX_NAME:
         errors["name"] = LONG_NAME
+    elif not name.isprintable():
+        errors["name"] = BAD_NAME
     elif markets.label_taken(conn, name, editing.code if editing else ""):
         errors["name"] = NAME_TAKEN.format(name)
 
@@ -68,6 +77,14 @@ def check(
         errors["currency"] = UNKNOWN_CURRENCY.format(currency)
     elif editing and (refused := why_currency_fixed(conn, editing)):
         errors["currency"] = refused
+
+    # The usual symbol of the old currency, left as it was, goes with it.
+    if (
+        editing
+        and currency != editing.currency
+        and symbol == editing.symbol == usual_symbol(editing.currency)
+    ):
+        symbol = ""
 
     if len(symbol) > MAX_SYMBOL:
         errors["symbol"] = LONG_SYMBOL
@@ -88,9 +105,14 @@ def unlike_the_apps(market: Market) -> str | None:
         return "its code"
     if market.currency not in CODES:
         return "its currency"
-    if not 0 < len(market.label) <= MAX_NAME or market.label != market.label.strip():
+    name, symbol = market.label, market.symbol
+    if not 0 < len(name) <= MAX_NAME or name != name.strip() or not name.isprintable():
         return "its name"
-    if not 0 < len(market.symbol) <= MAX_SYMBOL or _NUMBERISH.search(market.symbol):
+    if (
+        not 0 < len(symbol) <= MAX_SYMBOL
+        or _NUMBERISH.search(symbol)
+        or not symbol.isprintable()
+    ):
         return "its symbol"
     if market.code == BASE_MARKET and (
         market.currency != BASE_CURRENCY or market.hidden

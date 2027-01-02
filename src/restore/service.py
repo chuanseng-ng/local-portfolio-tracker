@@ -282,6 +282,16 @@ def _check_ledgers(scratch: sqlite3.Connection, table: TableDump) -> None:
             ) from error
 
 
+def _check_fund_currencies(scratch: sqlite3.Connection, table: TableDump) -> None:
+    offered = markets.symbols_by_currency(scratch)
+    numbers = _numbered(table, "id")
+    for fund in other_assets.funds(scratch):
+        if fund.currency not in offered:
+            assert fund.id is not None  # noqa: S101 - it was read from a row
+            what = "no market has its currency"
+            raise Refused(damaged("manual_holdings", numbers[fund.id], what))
+
+
 def _check_markets(scratch: sqlite3.Connection, table: TableDump | None) -> None:
     listed = markets.list_markets(scratch)
     if not any(market.code == market_rules.BASE_MARKET for market in listed):
@@ -292,6 +302,11 @@ def _check_markets(scratch: sqlite3.Connection, table: TableDump | None) -> None
     for market in listed:
         if fault := market_rules.unlike_the_apps(market):
             raise Refused(damaged("markets", numbers[market.code], fault))
+    # The app numbers them 1 up; a number near the largest the database holds
+    # would leave no room for the next.
+    for row in scratch.execute("SELECT code, sort_order FROM markets"):
+        if not 0 <= row["sort_order"] <= market_rules.MAX_SORT_ORDER:
+            raise Refused(damaged("markets", numbers[row["code"]], "its order"))
 
 
 def _check_with_the_app(scratch: sqlite3.Connection, file: RestoreFile) -> None:
@@ -309,6 +324,8 @@ def _check_with_the_app(scratch: sqlite3.Connection, file: RestoreFile) -> None:
             assert isinstance(row_id, int)  # noqa: S101 - checked on loading
             _try(table, number, partial(read, scratch, row_id))
     _check_markets(scratch, file.tables.get("markets"))
+    if funds := file.tables.get("manual_holdings"):
+        _check_fund_currencies(scratch, funds)
     _check_ledgers(scratch, file.tables["transactions"])
     _try("retirement_balances", 1, partial(other_assets.balances, scratch))
     _try("snapshots", 1, partial(snapshots.days, scratch))

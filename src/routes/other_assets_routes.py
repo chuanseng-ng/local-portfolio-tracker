@@ -181,7 +181,9 @@ def _form_page(
         stored_name = editing.name if kind is FUND else editing.account
     symbol = "S$"
     if editing and kind is FUND:
-        symbol = symbols.get(editing.currency, editing.currency)
+        # Its own currency is offered whether or not a market still has it, so
+        # that saving never changes it unasked.
+        symbol = symbols.setdefault(editing.currency, editing.currency)
     return render_template(
         kind.template,
         form=form,

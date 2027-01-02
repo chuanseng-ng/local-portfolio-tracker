@@ -574,11 +574,11 @@ def delete(txn_id: int) -> ResponseReturnValue:
 @login_required
 def search() -> ResponseReturnValue:
     conn = get_db()
-    hidden = {m.code for m in markets.list_markets(conn) if m.hidden}
     found = instruments.search(
         conn,
         request.args.get("q", "").strip()[:_MAX_QUERY],
         request.args.get("market") or None,
+        offered_only=True,
     )
     return [
         {
@@ -590,7 +590,6 @@ def search() -> ResponseReturnValue:
             ),
         }
         for item in found
-        if item.market_code not in hidden
     ]
 
 

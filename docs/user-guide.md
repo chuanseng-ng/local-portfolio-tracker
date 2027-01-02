@@ -152,8 +152,9 @@ in US dollars) and TWD.
 
 **Add a market.** Press "Add a market", give a name of up to 12 characters (shown
 on tabs and rows, such as HKD or Hong Kong) and its three-letter currency code.
-The symbol may be left empty for the usual one, such as HK$ for HKD. Two markets
-may share a currency. Then add instruments to it as usual; for a ticker, use the
+The symbol may be left empty for the usual one, such as HK$ for HKD. Your own may
+be up to 4 characters, without digits, commas or + and −, and with no point at
+either end. Two markets may share a currency. Then add instruments to it as usual; for a ticker, use the
 price feed's form, such as `0005.HK`.
 
 The exchange rate of a new currency is fetched by the first "Refresh prices" after
@@ -162,8 +163,13 @@ totals and the summary says so, and a buy recorded in the cash ledger asks you t
 type the rate.
 
 **Change one.** "Edit" changes the name and the symbol at any time. The currency
-can be changed only while nothing is recorded in the market. "Move up" and "Move
-down" set the order of the Holdings tabs and of the summary's rows.
+can be changed only while nothing is recorded in the market; a usual symbol goes
+with it, one of your own stays. "Move up" and "Move down" set the order of the
+Holdings tabs and of the summary's rows.
+
+Any change on this page also means that a form left open elsewhere saves nothing:
+open that page again. Changing a currency, like removing a market, drops the
+"Undo" of your latest change.
 
 **Hide one.** A hidden market leaves the Holdings tabs and the forms that add
 instruments and transactions. What is recorded in it still counts in the summary
@@ -320,6 +326,6 @@ next runs or the app is restarted.
   The log of price refreshes and the last undo are not in one either, so the
   summary shows no time of last refresh until you refresh.
 - A page opened before a restore, or before an import that deletes first, saves
-  nothing afterwards: the app says the portfolio was replaced. Open the page
-  again.
+  nothing afterwards: the app says the portfolio or its markets changed. Open the
+  page again.
 - Demo mode has no restore.
