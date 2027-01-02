@@ -192,12 +192,13 @@ Use one or the other for a thing, not both, or it is counted twice.
   the latest exchange rate, as on the summary. Read only
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report
+- Export, in More: every record as one .xlsx workbook or as CSV files, described
+  under [Export](docs/deployment.md#export)
 - Demo data, Docker image
 
 **Planned, not built**
 
 - Yearly view
-- Export
 
 An exchange rate cannot be stored by hand: with the feed off, foreign holdings
 are left out of the S$ totals unless a rate is already stored (the summary says

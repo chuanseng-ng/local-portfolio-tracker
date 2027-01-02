@@ -202,6 +202,24 @@ copy them elsewhere (e.g. with Hyper Backup) to survive losing it.
    must be readable and writable by `PUID`.
 4. Start the container.
 
+## Export
+
+More, then Export, downloads your records as one workbook (`.xlsx`) or as CSV
+files in a `.zip`: instruments, transactions, cash entries, other holdings, CPF
+and SRS balances, the daily history, stored prices and exchange rates, and the
+list of markets. It is a copy to keep or to open in a spreadsheet, made when you
+ask; the app does not keep it. The app cannot read it back: to restore the app,
+use a database backup (above).
+
+- The file holds real figures, whatever "Hide" is set to, and nothing protects
+  it once it is downloaded. Keep it as you would a bank statement.
+- Amounts are as stored. In the workbook, one with more than 15 significant
+  digits is a text cell, so that no digit is lost.
+- In the CSV files, text that a spreadsheet could read as a formula has an
+  apostrophe in front.
+- Left out: passwords and keys (they are not in the database), the app's own
+  bookkeeping, and the import report's copy of the old spreadsheet's figures.
+
 ## Reaching it over Tailscale
 
 With Tailscale running on the NAS and the Tailscale app on in your phone or

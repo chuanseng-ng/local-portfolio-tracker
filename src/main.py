@@ -24,6 +24,7 @@ from routes import (
     auth_routes,
     cash_routes,
     expiry_routes,
+    export_routes,
     health_routes,
     history_routes,
     holdings_routes,
@@ -157,6 +158,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
         other_assets_routes,
         refresh_routes,
         import_routes,
+        export_routes,
     ):
         app.register_blueprint(module.bp)
     return app
