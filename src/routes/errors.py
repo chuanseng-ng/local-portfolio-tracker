@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
-from flask import render_template
+from flask import current_app, render_template
 from flask.typing import ResponseReturnValue
 from werkzeug.exceptions import HTTPException, MethodNotAllowed
+
+# For when the page below cannot be drawn: it needs nothing of the app.
+_BARE_PAGE = (
+    '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+    "<title>Something went wrong</title></head>"
+    "<body><h1>Something went wrong</h1>"
+    "<p>The app could not finish that.</p></body></html>"
+)
 
 # The heading and sentence for each status; nothing of the cause is shown.
 _WORDS = {
@@ -35,5 +43,12 @@ def error_page(error: HTTPException) -> ResponseReturnValue:
     headers = {}
     if isinstance(error, MethodNotAllowed) and error.valid_methods:
         headers["Allow"] = ", ".join(error.valid_methods)
-    page = render_template("error.html", heading=heading, sentence=sentence)
+    try:
+        page = render_template("error.html", heading=heading, sentence=sentence)
+    except Exception as failure:
+        # The page needs the session and the layout, which may be what is broken.
+        current_app.logger.error(
+            "Drawing the error page failed: %s", type(failure).__name__
+        )
+        return _BARE_PAGE, 500
     return page, status, headers

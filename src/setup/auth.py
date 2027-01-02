@@ -88,6 +88,12 @@ def login_required[**P](
 def make_local_only_guard(allow_remote: bool) -> Callable[[], None]:
     def guard() -> None:
         if not allow_remote and request.remote_addr not in _LOCAL_ADDRESSES:
+            # For the owner, reading the log: the page itself names no setting.
+            current_app.logger.warning(
+                "Refused a request from another device. If it was yours, set "
+                "PORTFOLIO_ALLOW_REMOTE=true and restart; a container needs this "
+                "even for the computer it runs on."
+            )
             abort(403)
 
     return guard
