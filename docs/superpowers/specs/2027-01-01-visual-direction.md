@@ -55,9 +55,12 @@ have none. No shadows. Buttons: 6 px radius; primary is filled `--ink` with
 
 ## Layout
 
-Everything left-aligned; figures right-aligned in their column. One column
-on a phone. On desktop the sheet is at most 1040 px wide, left-aligned with a
-comfortable margin, not centred cards in a grid.
+Everything on a sheet is left-aligned; figures right-aligned in their column.
+One column on a phone. On desktop the sheet is at most 1040 px wide and sits
+in the middle of the screen (the owner asked for this; it was first set
+against the left). The small cards for logging in and for errors are centred
+too. Narrower sheets, such as the transaction form, keep the page's left edge
+so they line up with the masthead. Still not centred cards in a grid.
 
 The ledger margin: each sheet has a narrow left column divided from the
 content by a vertical `--rule` line. It carries the thing a ledger's margin
