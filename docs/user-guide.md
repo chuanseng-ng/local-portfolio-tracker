@@ -1,0 +1,204 @@
+# User guide
+
+## Contents
+
+- [Find your way around](#find-your-way-around)
+- [Add a buy](#add-a-buy)
+- [Sell](#sell)
+- [Record a dividend](#record-a-dividend)
+- [Record a split](#record-a-split)
+- [Correct or undo a transaction](#correct-or-undo-a-transaction)
+- [Mark an option as expired](#mark-an-option-as-expired)
+- [Keep the cash ledger](#keep-the-cash-ledger)
+- [Add something that is not listed](#add-something-that-is-not-listed)
+- [Refresh or type a price](#refresh-or-type-a-price)
+- [Set the expected yearly dividend](#set-the-expected-yearly-dividend)
+- [Import the spreadsheet](#import-the-spreadsheet)
+- [Export your data](#export-your-data)
+- [Restore from a backup](#restore-from-a-backup)
+
+## Find your way around
+
+On a wide screen the top bar has Summary, Holdings, Transactions, Cash and More.
+On a phone the bottom bar has Summary, Holdings, Add, Transactions and More, and
+Cash is the first item in More. More also holds History, Yearly, Other assets,
+Import from spreadsheet, Export and Log out. "Hide" masks amounts and the moon
+button switches the theme; both are remembered on that device.
+
+## Add a buy
+
+1. Press "Add transaction" (on a phone, "Add").
+2. Choose Buy, then the instrument. If it is new, add it from the same form:
+   name, market and category.
+3. Enter the date, units, price per unit and fees, in the market's currency.
+4. To have the money recorded too, tick "Also record in the cash ledger". For a
+   foreign market check the exchange rate. "Paid with new money" also records the
+   money put in.
+5. Look at "Effect on your position", then press "Save buy".
+
+## Sell
+
+Choose Sell. "Sell all" fills in every unit held on that date. The form shows the
+realised gain before you save, and will not save more units than were held.
+
+![Add transaction form refusing a sale of more units than are held](images/oversell.png)
+
+## Record a dividend
+
+Choose Div. "Units held" is the number the payment was made on, and the price is
+the amount per unit. A dividend adds to "Dividends collected" and does not change
+units or cost.
+
+## Record a split
+
+Choose Split and enter the ratio as "new units" for every so many "old units": a
+two-for-one split is 2 for every 1. Units change, cost does not. A price dated
+before the split is divided by the ratio until a newer one arrives.
+
+## Correct or undo a transaction
+
+Open it from Transactions or from the instrument's page, change it and save, or
+delete it. The latest change can be undone from the message that appears after
+it. Cash entries written by a trade follow the trade: edit the trade, not the
+entry.
+
+## Mark an option as expired
+
+Use this for an option, or anything else, that ran out worthless.
+
+1. Open the holding's page and press "Mark as expired".
+2. Choose the date: today or earlier, and not before its latest transaction.
+3. Check the figures and save.
+
+All units held are closed at no value, so the whole cost becomes a realised loss.
+Nothing is written in the cash ledger, and its price and dividends are no longer
+fetched. It is hidden from holdings unless closed ones are shown, and its
+transactions cannot be changed while it is expired. "Undo expiry" on the same
+page puts the units and cost back.
+
+## Keep the cash ledger
+
+Cash lists every entry in S$, newest first, with the balance after each. The
+balance may be overdrawn. Press "Add a cash entry" for money paid in or taken
+out, interest and so on. Entries can be changed and deleted, and a deletion
+undone. Entries you add yourself, and imported ones, are never changed by a
+trade; imported trades have none of their own.
+
+When a trade writes an entry, a foreign amount is converted at the rate shown,
+which starts as the latest on file; change it to the rate you paid. With none on
+file you type one. A sale whose fees exceed its proceeds records the difference
+as money out. Renaming an instrument renames it on those entries.
+
+## Add something that is not listed
+
+Use one of these for a thing, not both, or it is counted twice.
+
+**With transactions** (private shares or bonds held in units): add an instrument,
+tick "Not listed on an exchange" and type the price of one unit. Record buys,
+sells and dividends as for a share. It is never asked of the feed, so update the
+price yourself. It is in the currency of one of the markets, and its expected
+yearly dividend is the figure you type.
+
+**As a value only** (property, a fixed deposit, an insurance policy): More, then
+Other assets, then "Add a holding". Give a name, type, currency, cost, current
+value and date. There are no transactions and no dividends.
+
+Other assets also holds CPF and SRS balances. A figure more than 90 days old is
+tagged as not updated lately, and still counts. Changing an amount moves the date
+to today unless you set it yourself. A holding in a currency with no exchange
+rate is left out of the totals, and no day of history is recorded until there is
+one; refreshing prices fetches these rates too.
+
+## Refresh or type a price
+
+Press "Refresh prices" on the summary or a holdings page. It can be pressed once
+a minute. Holdings that fail are named, and their old prices are kept and marked.
+A feed price more than 4 days old is marked too.
+
+To type a price, open the holding, open "Edit details" and enter a manual price.
+It is used until the feed has a price dated later
+([how a price is chosen](how-it-works.md#which-price-is-used)). A new instrument's
+ticker is checked when you add it; imported tickers are checked on the first
+refresh. Changing or removing a ticker removes the prices the feed gave for the
+old one.
+
+## Set the expected yearly dividend
+
+For an instrument with a ticker, each refresh takes the dividends per unit the
+feed lists for the last 12 months. The holding's page says how many payments that
+was. You can type your own figure under "Edit details"; it is used until the feed
+has a payment dated after the day you typed it. To keep yours regardless, tick
+"Use my figure instead of the price feed's".
+[Things that can go wrong](how-it-works.md#expected-yearly-dividends).
+
+## Import the spreadsheet
+
+```mermaid
+flowchart TD
+  X["Your .xlsx download"] --> C["Check this file"]
+  C -->|"problems"| P["List of rows to put right"]
+  P -->|"fix and download again"| X
+  C -->|"readable"| S["What would be imported and changed"]
+  S -->|"choose the same file and confirm"| K{"App already holds data?"}
+  K -->|"yes, and you tick delete"| B["Back up, then delete"]
+  K -->|"no"| I["Import"]
+  B --> I
+  I --> R["Report: app's figures beside the spreadsheet's"]
+```
+
+Do not import into a demo database: demo data counts as data.
+
+1. In Google Sheets, choose File, Download, Microsoft Excel (.xlsx).
+2. In the app, open More, then Import from spreadsheet. Leave "Leave out crypto
+   holdings" ticked or not, choose the file and press "Check this file". Nothing
+   is written yet: you see what would be imported, or the rows to put right.
+3. Choose the same file again and press the import button.
+4. Read the report. It compares the app's units, cost, realised gain and dividends
+   with the spreadsheet's: for each instrument, each transaction row and each
+   market's totals. A difference is listed with both figures and the first row
+   where they part. An instrument the spreadsheet shows no figures for is counted
+   as not compared. The report also lists the formulas that show how the
+   spreadsheet converts currencies and totals cash; send those to whoever
+   maintains the app.
+
+![Import check showing what would be imported](images/import-check.png)
+
+Some rows are not copied as they stand. They are listed before you confirm, and on
+the report:
+
+- **Crypto** is left out unless you untick the box before checking: a Stock
+  Summary row whose `Category` (the sector) is Crypto, its transactions, and the
+  Cash Register rows that name it. You can also add crypto instruments by hand.
+- A ticker written with a colon before its suffix (`ABCD:L`) is imported with a
+  dot (`ABCD.L`), the form the price feed uses. A prefix form such as `LON:ABCD`
+  is left as it is.
+- A sell of more units than were held sells what was held.
+- A `Cumulative Units` figure that does not follow from the one above it (a
+  running total typed over) is not used: the Buy, Sell and Split rows are.
+
+After either of the last two, differences in units, cost and realised gain, on
+that row, on later ones and in the instrument's and market's figures, are shown
+under "Changed on import". Anything else, such as dividends or an earlier row,
+counts as a difference.
+
+The file is read and not stored. The limit is 10 MB. The `Yrly` tab and the bonus
+splitting table are not imported.
+
+**Importing again** (say after correcting the spreadsheet): before you press the
+import button, tick "Delete everything in the app and import again". Checking a
+file needs no tick. Ticking it removes all that the app holds, including what you
+entered since, after first saving
+`backups/before-import-<date>-<time>.sqlite3` in the data folder.
+
+## Export your data
+
+More, then Export, downloads one workbook (`.xlsx`) or CSV files in a `.zip`.
+Take the workbook to open it in a spreadsheet. The file holds real figures even
+while amounts are hidden, and nothing protects it once downloaded. What is in it,
+and what is left out, is under [Export](deployment.md#export).
+
+## Restore from a backup
+
+An export cannot be read back. Restore a database backup from the data folder's
+`backups/`, following the steps under
+[The daily job and backups](deployment.md#the-daily-job-and-backups).

@@ -1,0 +1,166 @@
+# How it works
+
+The calculation rules, with invented figures.
+
+## Contents
+
+- [From a transaction to the pages](#from-a-transaction-to-the-pages)
+- [Cost, gains and splits](#cost-gains-and-splits)
+- [Which price is used](#which-price-is-used)
+- [Foreign amounts](#foreign-amounts)
+- [What is left out](#what-is-left-out)
+- [Expected yearly dividends](#expected-yearly-dividends)
+- [The daily job and the history](#the-daily-job-and-the-history)
+
+## From a transaction to the pages
+
+Only what you record is stored. Units, cost and gains are worked out from the
+transactions each time a page is opened. History is the exception: one row of
+totals is written each day and left as it was.
+
+```mermaid
+flowchart TD
+  T["Transaction saved"] --> DB[("Transactions")]
+  T -->|"if ticked"| C[("Cash ledger")]
+  DB --> P["Position: units, cost, realised, dividends"]
+  PR["Prices and rates"] --> V["Valuation"]
+  P --> V
+  V --> S["Summary and holdings"]
+  C --> S
+  O["Other assets"] --> S
+  V --> H[("Daily history row")]
+  C --> H
+  O --> H
+```
+
+CPF and SRS balances are on the summary but not in history rows.
+
+## Cost, gains and splits
+
+Transactions of one instrument are replayed in date order, and in the order
+entered within a day. All sums are in the instrument's own currency.
+
+| Type | Effect |
+| --- | --- |
+| Buy | Units up. Cost up by units × price + fees. |
+| Sell | Units down. Cost down in the same proportion. Realised gain up by units × price − fees − the cost removed. |
+| Div | Dividends collected up by units × amount per unit. |
+| Split | Units multiplied by new ÷ old (rounded to 8 places). Cost unchanged. |
+
+Worked example:
+
+| Step | Arithmetic | Units | Cost | Average cost | Realised |
+| --- | --- | --- | --- | --- | --- |
+| Buy 100 at 10.00, fees 5 | 100 × 10 + 5 | 100 | 1,005.00 | 10.05 | 0.00 |
+| Buy 50 at 13.00, fees 5 | + 50 × 13 + 5 | 150 | 1,660.00 | 11.0667 | 0.00 |
+| Sell 60 at 14.00, fees 6 | proceeds 834, cost removed 664 | 90 | 996.00 | 11.0667 | +170.00 |
+| Split 2 for 1 | units × 2 | 180 | 996.00 | 5.5333 | +170.00 |
+| Div 0.25 a unit | 180 × 0.25 | 180 | 996.00 | 5.5333 | +170.00 |
+
+The dividend adds 45.00 to dividends collected. At a price of 6.00 the value is
+1,080.00, unrealised +84.00 (8.43% of cost).
+
+- Selling everything removes the whole cost, so a closed holding keeps no
+  remainder.
+- You cannot sell more than was held on the date of the sale, counting the
+  transactions before it. A change to an earlier transaction that would break a
+  later sale is refused for the same reason.
+- An expiry is a sale of every unit at nothing: the cost becomes a realised loss
+  and no cash moves.
+
+## Which price is used
+
+```mermaid
+flowchart TD
+  L{"Marked not listed?"}
+  L -->|"yes"| M["Use the typed price, if any"]
+  L -->|"no"| A{"Has a typed price?"}
+  A -->|"no"| F["Use the feed price, if any"]
+  A -->|"yes"| C{"Feed price dated later?"}
+  C -->|"yes"| U["Use the feed price"]
+  C -->|"no, or same day"| T["Use the typed price"]
+```
+
+- A typed price is dated the day you save it, or, when imported, the day the
+  spreadsheet gives.
+- A price dated before a split is divided by the split ratio. A price of the
+  split's own day is taken as already split.
+- A feed price more than 4 days old, or whose latest fetch failed, is marked.
+- A ticker quoted in another currency than its market's can be accepted when you
+  add it. The feed price is then converted at the latest rate, and the holding
+  says so. With no rate from the last 7 days, no price is stored.
+
+## Foreign amounts
+
+Totals are in S$. Each foreign figure, **cost included**, is converted at the one
+latest rate on file, whatever its age (the summary names the rate and its date,
+and warns when it is old).
+
+| Invented, at US$ 1 = S$ 1.30 | US$ | S$ |
+| --- | --- | --- |
+| Cost | 996.00 | 1,294.80 |
+| Value | 1,080.00 | 1,404.00 |
+| Unrealised | +84.00 | +109.20 |
+
+So exchange movements change the S$ amounts but not the percentage gain, and are
+never shown as a gain of their own. Realised gains and dividends are converted the
+same way, so a past year's S$ figure can move with today's rate. The exception is
+the cash ledger, which keeps the rate each entry was made with.
+
+## What is left out
+
+| Missing | Effect |
+| --- | --- |
+| No price for a holding | Out of value, cost, unrealised gain, expected dividends and yield. Realised gain and dividends collected stay. |
+| No exchange rate for a market | The market is out of the totals, and the summary says so. |
+| No rate for an other holding | That holding is out of the totals, and the summary says so. |
+| Either rate when the daily job runs | No history row that day. It is listed as skipped. |
+
+## Expected yearly dividends
+
+Per unit, it is the sum of the payments the feed lists for the last 12 months
+(trailing 12 months), times the units held. Yield on cost is that amount over cost.
+For example, payments of 0.20 and 0.30 make 0.50 a unit; on 180 units that is
+90.00, a yield of 9.04% on a cost of 996.00.
+
+- Special one-off payments are counted; an accumulating fund shows none.
+- Your own figure is used until the feed has a payment dated after the day you
+  typed it, and whenever the feed shows no payments. A figure from the spreadsheet
+  has no date, so the feed's payments replace it.
+- A payment the feed has missed makes the total low. The holding's page shows how
+  many payments were counted.
+- A payment whose date shifts by a few days between years can drop out of the 12
+  months, or be counted twice, for a short while.
+- Shares quoted in pence are not read unless the feed names the dividend's
+  currency; type the figure yourself.
+- A feed figure is dropped once its latest payment is more than a year old. A
+  split recorded after the feed was last checked divides it, as for prices.
+- An unlisted instrument only ever uses the figure you type.
+
+## The daily job and the history
+
+```mermaid
+sequenceDiagram
+  participant J as Daily job
+  participant F as Feed
+  participant D as Database
+  Note over J: 00:05 in your time zone
+  J->>F: ask for prices and rates
+  F-->>J: answers
+  J->>D: store them
+  J->>D: write the day's history row
+  J->>D: copy to backups
+  Note over J,D: Refresh prices stores prices only, no history row
+```
+
+- A day is done once its history row exists. If the app was off, it finishes the
+  day when it next starts that same day, without fetching a second time. Days it
+  was off stay missing.
+- A history row holds cost and value of holdings, other holdings and cash
+  together, with cash, unrealised and realised gain, dividends collected and
+  expected yearly dividends.
+- Rows are not recalculated when you later correct something.
+
+The Yearly page is different: it is worked out from the transactions each time,
+under the same average-cost rule, and its totals over all years are the summary's.
+History's dividend bars are your dividend transactions by their dates.
