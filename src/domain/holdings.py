@@ -44,6 +44,9 @@ class Holding:
     dividend: ChosenDividend  # the yearly one per unit that is expected
     dividend_split_adjusted: bool  # the feed's is from before a split
     dividend_checked: date | None  # when the feed last said, if over a week ago
+    own_dividend: Decimal | None  # the owner's figure, per present-day unit
+    own_dividend_split_adjusted: bool  # it was typed before a split
+    own_dividend_undated_split: bool  # it has no date, and there is a split
 
     @property
     def closed(self) -> bool:
@@ -86,8 +89,15 @@ def load_holding(
             feed_dividend.per_unit, checked, history
         )
         feed_dividend = replace(feed_dividend, per_unit=amount)
+    # The stored figure is left as typed, so that undoing or editing a split
+    # needs nothing put back.
+    own_dividend, own_split = instrument.annual_dividend_per_unit, False
+    if own_dividend is not None:
+        own_dividend, own_split = adjust_price_for_splits(
+            own_dividend, instrument.dividend_date, history
+        )
     dividend = choose_dividend(
-        instrument.annual_dividend_per_unit,
+        own_dividend,
         instrument.dividend_date,
         feed_dividend,
         today=today,
@@ -129,6 +139,12 @@ def load_holding(
         dividend,
         dividend_split,
         checked if checked and today - checked > CHECK_OLD_AFTER else None,
+        own_dividend,
+        own_split,
+        # Nothing says whether it is from before the split, so it is not guessed.
+        own_dividend is not None
+        and instrument.dividend_date is None
+        and any(txn.type == "Split" for txn in history),
     )
 
 

@@ -291,7 +291,7 @@ EXPECTED: list[tuple[str, str, tuple[str, ...], list[tuple[Cell, ...]]]] = [
             "Ticker",
             "Your price",
             "Your price dated",
-            "Your yearly dividend per unit",
+            "Your yearly dividend per unit, as typed",
             "Your dividend typed on",
             "Archived",
             "Not listed",
@@ -521,6 +521,8 @@ def test_the_about_sheet(conn: sqlite3.Connection) -> None:
     assert "carriage return" in lines["Line breaks"]
     assert "line feed" in lines["Line breaks"]
     assert "looks the same" in lines["Empty values"]
+    for words in ("as typed", "split dated after it", "not applied"):
+        assert words in lines["Your yearly dividend"]
     for words in (
         "undo",
         "price feed",

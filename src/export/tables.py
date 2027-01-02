@@ -68,7 +68,9 @@ TABLES = (
             Column("manual_price", "Your price", "amount"),
             Column("manual_price_date", "Your price dated", "date"),
             Column(
-                "annual_dividend_per_unit", "Your yearly dividend per unit", "amount"
+                "annual_dividend_per_unit",
+                "Your yearly dividend per unit, as typed",
+                "amount",
             ),
             Column("dividend_date", "Your dividend typed on", "date"),
             Column("archived", "Archived", labels=_YES_NO),
