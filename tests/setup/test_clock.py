@@ -5,9 +5,12 @@ from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
+from tests.conftest import today
 
 from setup import clock
 from setup.config import Config, ConfigError
+
+AT_COLLECTION = today()
 
 HASH = f"scrypt:32768:8:1$salt${'0123abcd' * 16}"
 ENV = {
@@ -34,6 +37,12 @@ def test_the_time_zone_can_be_set() -> None:
 def test_an_unknown_time_zone_stops_the_start(name: str) -> None:
     with pytest.raises(ConfigError, match="PORTFOLIO_TIMEZONE"):
         Config.from_env(ENV | {"PORTFOLIO_TIMEZONE": name})
+
+
+def test_the_suite_runs_on_one_fixed_instant() -> None:
+    # At collection as in a test: a run that crosses midnight sees one day.
+    assert AT_COLLECTION == today() == date(2027, 1, 2)
+    assert clock.utc_now() == datetime(2027, 1, 2, 4, tzinfo=UTC)
 
 
 def test_today_is_the_date_in_the_configured_zone(
