@@ -113,7 +113,8 @@ def test_a_market_is_added_last_with_its_usual_symbol(
     assert "HKD added." in words(page.text)
     added = markets.list_markets(portfolio.conn)[-1]
     assert (added.label, added.currency, added.symbol) == ("HKD", "HKD", "HK$")
-    assert added.code.startswith("HKD-") and not added.hidden
+    assert added.code.startswith("HKD-")
+    assert not added.hidden
 
 
 def test_a_typed_symbol_and_a_long_name_are_kept(
@@ -333,7 +334,8 @@ def test_hiding_changes_no_figure(
 ) -> None:
     refresh_prices(sold.conn, FakeFeed({}), today(), "daily")
     before = figures(auth_client)
-    assert before["/"] and before["/yearly"]
+    assert before["/"]
+    assert before["/yearly"]
 
     page = post(auth_client, "/markets/USD/hide")
 
@@ -409,7 +411,8 @@ def test_something_held_again_in_a_hidden_market_is_still_counted_and_shown(
 
     text = words(auth_client.get("/").text)
 
-    assert "USD securities" in text and "hidden" in text
+    assert "USD securities" in text
+    assert "hidden" in text
     # S$ 1,200.00 in Singapore and 10 x US$ 25 x 1.30.
     assert "S$ 1,525.00" in text
 
@@ -436,7 +439,8 @@ def test_the_base_currency_market_is_neither_hidden_nor_removed(
     assert f"{said} removed." in words(removed.text)
     assert names(portfolio)[0] == "SGD"
     page = auth_client.get("/markets").text
-    assert "/markets/SGD/hide" not in page and "/markets/SGD/remove" not in page
+    assert "/markets/SGD/hide" not in page
+    assert "/markets/SGD/remove" not in page
 
 
 # --- removing -----------------------------------------------------------------
@@ -461,9 +465,7 @@ def test_an_empty_market_is_removed_after_asking(
 def test_a_market_with_records_cannot_be_removed(
     auth_client: FlaskClient, two_markets: Portfolio
 ) -> None:
-    sentence = (
-        "USD cannot be removed: 1 instrument is recorded in it. Hide it instead."
-    )
+    sentence = "USD cannot be removed: 1 instrument is recorded in it. Hide it instead."
     asked = auth_client.get("/markets/USD/remove")
     assert sentence in words(asked.text)
     assert "<button" not in asked.text.split("<main")[1].split("</main>")[0]

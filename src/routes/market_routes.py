@@ -185,7 +185,7 @@ def confirm_remove(code: str) -> ResponseReturnValue:
     return _remove_page(market, rules.why_not_remove(conn, market))
 
 
-def _act(code: str) -> tuple[sqlite3.Connection, Market] | ResponseReturnValue:
+def _act(code: str) -> tuple[sqlite3.Connection, Market] | Response:
     """What every button on a market starts with: the transaction, the one-time
     id, and the market as it is now."""
     if saving.submission_id() is None:
@@ -205,7 +205,7 @@ def _act(code: str) -> tuple[sqlite3.Connection, Market] | ResponseReturnValue:
 @login_required
 def remove(code: str) -> ResponseReturnValue:
     started = _act(code)
-    if not isinstance(started, tuple):
+    if isinstance(started, Response):
         return started
     conn, market = started
     if refused := rules.why_not_remove(conn, market):
@@ -222,7 +222,7 @@ def remove(code: str) -> ResponseReturnValue:
 @login_required
 def hide(code: str) -> ResponseReturnValue:
     started = _act(code)
-    if not isinstance(started, tuple):
+    if isinstance(started, Response):
         return started
     conn, market = started
     if refused := rules.why_not_hide(conn, market, today()):
@@ -236,7 +236,7 @@ def hide(code: str) -> ResponseReturnValue:
 @login_required
 def unhide(code: str) -> ResponseReturnValue:
     started = _act(code)
-    if not isinstance(started, tuple):
+    if isinstance(started, Response):
         return started
     conn, market = started
     markets.set_hidden(conn, code, False)
@@ -246,7 +246,7 @@ def unhide(code: str) -> ResponseReturnValue:
 
 def _move(code: str, step: int) -> ResponseReturnValue:
     started = _act(code)
-    if not isinstance(started, tuple):
+    if isinstance(started, Response):
         return started
     conn, market = started
     codes = [each.code for each in markets.list_markets(conn)]

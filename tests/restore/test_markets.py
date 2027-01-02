@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from tests.restore import filled, files
+from tests.restore import files, filled
 
 from repository import imports, markets
 from restore import reader, service

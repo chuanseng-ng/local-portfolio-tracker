@@ -19,7 +19,7 @@
     <div class="part">
       <p class="aside">The order here is that of the Holdings tabs and of the summary.
         A hidden market leaves the tabs and the forms; everything recorded in it still counts.</p>
-      <a class="btn btn-primary" href="{{ url_for('market.new') }}">Add a market</a>
+      <a class="btn btn-primary manage-add" href="{{ url_for('market.new') }}">Add a market</a>
     </div>
     <ul class="manage-list">
       {% for market in markets %}

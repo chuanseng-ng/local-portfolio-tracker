@@ -47,7 +47,8 @@ def test_add_order_hide_and_remove_a_market(
     assert abs(left - right) <= 1
     for control in page.locator(".manage-actions .btn").all():
         box = control.bounding_box()
-        assert box and box["height"] >= 44
+        assert box
+        assert box["height"] >= 44
 
     page.get_by_role("button", name="Move up Hong Kong HK").click()
     expect(rows.nth(3)).to_contain_text("Hong Kong HK")

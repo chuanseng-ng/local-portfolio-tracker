@@ -14,7 +14,7 @@ CODES = frozenset(
     SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SYP SZL THB TJS TMT TND TOP
     TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF XPF YER
     ZAR ZMW ZWG
-    """.split()
+    """.split()  # noqa: SIM905 - a list literal would be far harder to check
 )
 
 # The symbol usually shown, for those that have a familiar one; any other

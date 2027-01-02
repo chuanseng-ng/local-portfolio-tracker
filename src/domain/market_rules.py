@@ -22,9 +22,7 @@ NO_NAME = "Enter a name."
 LONG_NAME = f"At most {MAX_NAME} characters."
 NAME_TAKEN = "There is already a market called {}."
 NO_CURRENCY = "Enter a three-letter currency code, such as HKD."
-UNKNOWN_CURRENCY = (
-    "{} is not a currency code. Check the spelling, such as HKD or JPY."
-)
+UNKNOWN_CURRENCY = "{} is not a currency code. Check the spelling, such as HKD or JPY."
 LONG_SYMBOL = f"At most {MAX_SYMBOL} characters."
 BAD_SYMBOL = "Use a symbol without digits, commas or + and −."
 FIXED_CURRENCY = (

@@ -2115,6 +2115,14 @@ a.ledger-row:hover .entry,
 
 /* --- pages: markets -------------------------------------------------------- */
 
+.manage-add {
+    margin-top: 0.75rem;
+}
+
+.manage-actions .btn:disabled {
+    border-color: transparent;
+}
+
 .manage-list {
     margin: 0;
     padding: 0;

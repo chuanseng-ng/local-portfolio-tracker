@@ -34,7 +34,6 @@ from repository import (
 from restore.reader import Refused, RestoreFile, damaged
 from setup.db import migrate
 
-
 # The migration from which an export carries the markets.
 _OWN_MARKETS = "0016_manage_markets.sql"
 

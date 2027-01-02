@@ -12,6 +12,7 @@ The calculation rules, with invented figures.
 - [Expected yearly dividends](#expected-yearly-dividends)
 - [The daily job and the history](#the-daily-job-and-the-history)
 - [Two ways to restore](#two-ways-to-restore)
+- [Markets](#markets)
 
 ## From a transaction to the pages
 
@@ -232,3 +233,21 @@ that row, and the page then gives both ends of the dividend period, which is
 longer than the range picked. Where the latest rows are marked "holdings only",
 the chart ends before them and the table runs on, and the page gives both days.
 Dividends dated after today are not counted.
+
+## Markets
+
+A market is a name, a currency, a symbol and a place in the order. Each
+instrument belongs to one, and its prices and amounts are in that market's
+currency. SGD is the base and always exists.
+
+- A market has a code that never changes and is not given to another market, so
+  renaming changes nothing recorded. The codes of added markets begin with the
+  currency, such as `HKD-9f3a21c4`; the "Market" column of a CSV file holds the
+  code, and `markets.csv` gives its name.
+- Hiding changes where a market is offered, not what is counted.
+- A currency's rate is asked for once an instrument or an other holding is in it.
+  With no rate, the amounts are left out of the totals, never taken at 1.
+- The currency of a market with instruments is fixed: its stored amounts are in it.
+- Markets are part of your data. Exports carry them and a restore puts them back
+  as they were. An export made before markets could be changed restores the four
+  the app started with. Deleting everything before an import keeps them.
