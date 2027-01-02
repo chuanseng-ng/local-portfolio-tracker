@@ -96,6 +96,18 @@ def fmt_money(amount: Decimal, symbol: str) -> str:
         return f"{_sign(rounded)}{symbol} {_grouped(rounded, 2)}"
 
 
+def fmt_axis(amount: Decimal, symbol: str) -> str:
+    """A round figure, short, for a chart's axis: "S$ 150k". Nothing is rounded,
+    so that no two marks can read alike."""
+    with localcontext(_WIDE):
+        size, unit = abs(amount), ""
+        for threshold, letter in ((Decimal(1_000_000), "m"), (Decimal(1000), "k")):
+            if size >= threshold:
+                size, unit = size / threshold, letter
+                break
+        return f"{_sign(amount)}{symbol} {_grouped(size, 0)}{unit}"
+
+
 def fmt_price(price: Decimal) -> str:
     """Two to four decimal places."""
     with localcontext(_WIDE):

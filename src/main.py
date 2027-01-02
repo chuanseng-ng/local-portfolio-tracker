@@ -25,6 +25,7 @@ from routes import (
     cash_routes,
     expiry_routes,
     health_routes,
+    history_routes,
     holdings_routes,
     import_routes,
     instrument_routes,
@@ -39,6 +40,7 @@ from setup.auth import LoginLimiter, make_local_only_guard, require_login
 from setup.config import Config, ConfigError
 from setup.db import DB_FILENAME, close_db, connect, migrate
 from setup.money import (
+    fmt_axis,
     fmt_money,
     fmt_pct,
     fmt_price,
@@ -129,6 +131,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
     app.before_request(require_login)
 
     for helper in (
+        fmt_axis,
         fmt_money,
         fmt_pct,
         fmt_price,
@@ -145,6 +148,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
         auth_routes,
         health_routes,
         summary_routes,
+        history_routes,
         holdings_routes,
         instrument_routes,
         expiry_routes,

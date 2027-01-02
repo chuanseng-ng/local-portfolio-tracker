@@ -186,13 +186,15 @@ Use one or the other for a thing, not both, or it is counted twice.
   no exchange rate), and daily backups. Rows the app wrote before it kept other
   holdings counted holdings only, so the history shows a step on the
   upgrade day; rows imported from the spreadsheet counted funds and cash already
+- History, in More: value, cost and gain over one month, six months, a year or
+  all of it, with dividends by week, month or year and the rows themselves.
+  Read only
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report
 - Demo data, Docker image
 
 **Planned, not built**
 
-- History page (the daily record is kept already)
 - Yearly view
 - Export
 

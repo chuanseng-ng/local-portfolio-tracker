@@ -117,4 +117,5 @@ def pages(site: Site) -> list[str]:
         "/other-assets",
         "/other-assets/funds/new",
         "/other-assets/balances/new",
+        "/history",  # empty state: the demo has no rows
     ]
