@@ -510,7 +510,7 @@ def test_the_about_sheet(conn: sqlite3.Connection) -> None:
     lines = {str(key): str(value) for key, value in about[1:]}
     assert lines["Exported at"] == "2027-01-02 09:30:05 +08:00"
     assert lines["Time zone"] == "Asia/Singapore"
-    assert lines["Database version"] == "0012_unlisted.sql"
+    assert lines["Database version"] == "0013_dotted_tickers.sql"
     assert lines["Migrations applied"].startswith("0001_initial.sql, ")
     for name, _, _, rows in EXPECTED:
         assert lines[f"Rows in {name}"] == str(len(rows))

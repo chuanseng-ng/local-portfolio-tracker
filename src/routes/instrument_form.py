@@ -49,6 +49,12 @@ UNKNOWN_TICKER = (
     "No instrument was found for {}. Check the symbol and its exchange suffix, "
     "such as .SI for Singapore."
 )
+# The exchange written before a colon, LSE:ABCD, which the upgrade left as it was.
+COLON_TICKER = (
+    "No instrument was found for {}. The price feed takes no colon. Type the symbol "
+    "first, then a dot and its exchange's suffix, such as ABCD.L for London or "
+    "ABCD.SI for Singapore. A US symbol has no suffix."
+)
 
 
 @dataclass(frozen=True)
@@ -242,7 +248,8 @@ def _look_up(
     try:
         quote = feed.quote(ticker) if feed else None
     except UnknownSymbol:
-        return Refused({"ticker": UNKNOWN_TICKER.format(ticker)})
+        message = COLON_TICKER if ":" in ticker else UNKNOWN_TICKER
+        return Refused({"ticker": message.format(ticker)})
     except BadQuote:
         unusable = True
     except FeedUnavailable:

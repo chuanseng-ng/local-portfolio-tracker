@@ -176,7 +176,8 @@ the report:
   Cash Register rows that name it. You can also add crypto instruments by hand.
 - A ticker written with a colon before its suffix (`ABCD:L`) is imported with a
   dot (`ABCD.L`), the form the price feed uses. A prefix form such as `LON:ABCD`
-  is left as it is.
+  is left as it is; correct it under "Edit details" on the instrument's page (here
+  `ABCD.L`).
 - A sell of more units than were held sells what was held.
 - A `Cumulative Units` figure that does not follow from the one above it (a
   running total typed over) is not used: the Buy, Sell and Split rows are.
