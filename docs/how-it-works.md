@@ -11,6 +11,7 @@ The calculation rules, with invented figures.
 - [What is left out](#what-is-left-out)
 - [Expected yearly dividends](#expected-yearly-dividends)
 - [The daily job and the history](#the-daily-job-and-the-history)
+- [Two ways to restore](#two-ways-to-restore)
 
 ## From a transaction to the pages
 
@@ -163,6 +164,19 @@ sequenceDiagram
   together, with cash, unrealised and realised gain, dividends collected and
   expected yearly dividends.
 - Rows are not recalculated when you later correct something.
+
+## Two ways to restore
+
+| From | What comes back | How |
+| --- | --- | --- |
+| A database backup | Everything, as it was | Stop the app and swap the file |
+| An export (.zip) | Your records; not the log of price refreshes or the last undo | A page in the app |
+
+An export's `restore.json` holds each table as stored: figures as their own text,
+an empty text apart from a missing one. Restoring loads it into a scratch
+database, upgrades and checks it, takes a backup, then replaces everything and
+compares every row. It never merges. Neither way holds the login, which is
+configuration.
 
 The Yearly page is different: it is worked out from the transactions each time,
 under the same average-cost rule, and its totals over all years are the summary's.

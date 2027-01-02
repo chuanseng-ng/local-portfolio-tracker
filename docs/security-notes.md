@@ -10,13 +10,19 @@ The server asks only `query1.finance.yahoo.com`, over HTTPS, and follows no redi
 
 ## Backups
 
-The daily copies in `backups/` hold everything the database does, unencrypted, readable by the app's user only. Protect the data folder, and any copy of it, accordingly. The same goes for the `before-import-…` copies, which are kept until you delete them.
+The daily copies in `backups/` hold everything the database does, unencrypted, readable by the app's user only. Protect the data folder, and any copy of it, accordingly. The same goes for the `before-import-…` and `before-restore-…` copies, which are kept until you delete them.
 
 ## The spreadsheet import
 
-Only a signed-in user can upload, and only to this one page may a request be larger than 1 MB (up to about 10 MB). The file is treated as untrusted: its size, unpacked size (in all and for each part inside it), the number of elements in a part, sheets, rows and the time taken to read it (30 seconds) are limited; two sheets may not share a part; macros and password protection are refused; XML is read through `defusedxml`; formulas are kept as text and never evaluated; what is echoed from it is escaped and none of it is logged. The app keeps the file in memory and does not store it. The imported figures, the file's name and the collected formula text are stored in the database.
+Only a signed-in user can upload, and only to this page and the restore page may a request be larger than 1 MB (up to about 10 MB). The file is treated as untrusted: its size, unpacked size (in all and for each part inside it), the number of elements in a part, sheets, rows and the time taken to read it (30 seconds) are limited; two sheets may not share a part; macros and password protection are refused; XML is read through `defusedxml`; formulas are kept as text and never evaluated; what is echoed from it is escaped and none of it is logged. The app keeps the file in memory and does not store it. The imported figures, the file's name and the collected formula text are stored in the database.
 
 The limits above still let one file cost a few hundred MB of memory for some tens of seconds while it is read, and the time limit cannot interrupt the library while it first opens the file.
+
+## Restoring an export
+
+The `.zip` is treated as untrusted and kept in memory only. Nothing is unpacked to disk and no name in it is used as a path; only `restore.json` is unpacked. The file is refused if it is over 10 MB, has more than 100 members, unpacks to more than 200 MB in all or 64 MB of `restore.json`, is encrypted, uses a compression other than deflate, or holds a path leading outside or another archive. The JSON may hold only text, whole numbers and nothing, and a limited number of them. Table and column names are taken from the app's own schema, never from the file. None of the file is logged. Restoring needs the signed-in user, the form's token and a ticked box, takes a backup first, and replaces everything in one transaction. A file that passes the checks is believed: whoever can sign in and restore can replace your records.
+
+Checking a large file can cost some hundreds of MB of memory for some seconds.
 
 ## What the server accepts before login
 

@@ -110,7 +110,9 @@ are left out unless you untick the box.
 ### Export
 
 Everything you have recorded, as one .xlsx workbook or as CSV files in a .zip.
-The app cannot read an export back; restoring uses a database backup.
+The .zip can be [restored](docs/user-guide.md#restore-from-an-export): you see
+what it holds beside what the app holds, a backup is taken, and everything is
+replaced.
 
 ![Export page with buttons for a workbook and for CSV files](docs/images/export.png)
 
@@ -269,7 +271,14 @@ All settings are environment variables, read at start. Details are in
 
 The daily job copies the database to `backups/` in the data folder and keeps the
 newest 30. They are on the same disk as the original, so copy them elsewhere too.
-[How to restore](docs/deployment.md#the-daily-job-and-backups).
+
+There are two ways to restore:
+
+- [A database backup](docs/deployment.md#the-daily-job-and-backups): the whole
+  database as it was, put back by hand with the app stopped.
+- [An export (.zip)](docs/deployment.md#restoring-from-an-export): your records,
+  restored from a page in the app. The log of price refreshes and the last undo
+  are not in it.
 
 To upgrade: take a copy, pull the new code, build the image again and replace the
 container with the same port, folder and settings. Read
@@ -321,6 +330,8 @@ builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
 - An exchange rate cannot be typed in. With the feed off, foreign holdings are
   left out of S$ totals unless a rate is already stored. A rate typed for a
   trade's cash entry is kept with that entry only.
+- Restoring from an export replaces everything; it never merges. The workbook,
+  and a .zip made before restoring was added, cannot be restored.
 - History is not recalculated. Correcting an old transaction does not change the
   rows already written.
 - The project has no release yet, so an upgrade is not promised to carry an older

@@ -206,6 +206,10 @@ Backups are `backups/portfolio-YYYY-MM-DD.sqlite3` inside the data folder, e.g.
 other names are never deleted. They are on the same disk as the database, so
 copy them elsewhere (e.g. with Hyper Backup) to survive losing it.
 
+A backup is one of two ways back; the other is
+[restoring from an export](#restoring-from-an-export). A backup holds the whole
+database, the log of price refreshes and the last undo included.
+
 **To restore one:**
 
 1. Stop the container.
@@ -256,7 +260,7 @@ yourself when you no longer want them. Restore one as you would
 The image's command gives waitress `--inbuf-overflow=12582912`, so that an
 uploaded workbook is held in memory rather than written to a temporary file. If
 you replace the command, keep that option. A proxy in front of the app must
-allow uploads of 10 MB.
+allow uploads of 10 MB. The same holds for restoring an export.
 
 ## Export
 
@@ -265,8 +269,9 @@ files in a `.zip`: instruments, transactions, cash entries, other holdings, CPF
 and SRS balances, the daily history, the days the daily job skipped, stored
 prices and exchange rates, the list of markets, and everything the import changed
 or left out. It is a copy to keep, made when you ask; the app does not keep it.
-The app cannot read it back: to restore the app, use a
-[database backup](#the-daily-job-and-backups).
+The `.zip` also holds `restore.json`, the same records exactly as stored, and
+can be [restored](#restoring-from-an-export). The workbook cannot, because a
+spreadsheet rounds long figures.
 
 - The file holds real figures, whatever "Hide" is set to, and nothing protects
   it once it is downloaded. Keep it as you would a bank statement.
@@ -284,7 +289,29 @@ The app cannot read it back: to restore the app, use a
 - Left out: the records that undo a change and the list of sent forms
   (short-lived workings of the app), the logs of the price feed, each import's
   counts, formulas and copy of the old spreadsheet's figures (the import report
-  shows them), settings (the app stores none), and the login name, password and
-  keys, which are not in the database.
-- One export is made at a time. A second one waits up to a minute, then says
-  that another is still running.
+  shows them, and `restore.json` holds them), settings (the app stores none), and
+  the login name, password and keys, which are not in the database.
+- One export or restore is made at a time. A second one waits up to a minute,
+  then says that another is still running.
+
+### Restoring from an export
+
+More, then Export, then "Restore from an export"; the steps are in the
+[user guide](user-guide.md#restore-from-an-export).
+
+- Only `restore.json` is read. It is loaded first into a scratch database in
+  memory, at the version of the app that made it, upgraded by the app's own
+  migrations and checked. A file from a newer version of the app is refused:
+  upgrade first.
+- A `.zip` downloaded before restoring was added has no `restore.json` and
+  cannot be restored.
+- The copy taken first is `backups/before-restore-YYYYMMDD-HHMMSS.sqlite3` in
+  the data folder, kept like the copies taken before an import: the app never
+  removes it.
+- Everything is replaced in one transaction and then compared row by row with
+  the file. On any failure the database stays as it was.
+- The `.zip` may be at most 10 MB, with at most 64 MB of `restore.json` inside.
+- It waits for no price refresh: while one runs, it asks you to try again.
+- Configuration (login, time zone, port) is not in an export; set it up as
+  usual. If the restored records hold no history row for today, one is written
+  at the next daily job or start.
