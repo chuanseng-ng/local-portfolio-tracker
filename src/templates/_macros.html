@@ -216,14 +216,17 @@
          {% if on_cash %}aria-current="page"{% endif %}>Cash</a>
     </li>
   {% endif %}
+  {% set on_other = path == "/other-assets" or path.startswith("/other-assets/") %}
   <li class="nav-item {{ menu }}">
-    <button class="nav-link dropdown-toggle{% if in_more and on_cash %} active{% endif %}" type="button" data-bs-toggle="dropdown"
+    <button class="nav-link dropdown-toggle{% if on_other or (in_more and on_cash) %} active{% endif %}" type="button" data-bs-toggle="dropdown"
             data-bs-display="static" aria-expanded="false">More</button>
     <ul class="dropdown-menu dropdown-menu-end">
       {% if in_more %}
         <li><a class="dropdown-item{% if on_cash %} active{% endif %}" href="{{ url_for('cash.index') }}"
                {% if on_cash %}aria-current="page"{% endif %}>Cash</a></li>
       {% endif %}
+      <li><a class="dropdown-item{% if on_other %} active{% endif %}" href="{{ url_for('other_assets.index') }}"
+             {% if on_other %}aria-current="page"{% endif %}>Other assets</a></li>
       <li><a class="dropdown-item" href="{{ url_for('imports.show') }}">Import from spreadsheet</a></li>
       <li>
         <form method="post" action="{{ url_for('auth.logout') }}">

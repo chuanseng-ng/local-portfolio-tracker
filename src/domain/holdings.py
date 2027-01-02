@@ -4,6 +4,7 @@ snapshot, so that the two cannot disagree about one."""
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -106,6 +107,14 @@ def load_market(
     listed = instruments.list_by_market(conn, market_code, include_archived=True)
     holdings = (load_holding(conn, instrument, today) for instrument in listed)
     return [holding for holding in holdings if holding.traded]
+
+
+def rates_to_base(
+    conn: sqlite3.Connection, currencies: Iterable[str]
+) -> dict[str, tuple[Decimal, date | None]]:
+    """``rate_to_base`` of each; one with no rate is not in the answer."""
+    found = {c: rate_to_base(conn, c) for c in currencies}
+    return {c: rate for c, rate in found.items() if rate}
 
 
 def rate_to_base(

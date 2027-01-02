@@ -28,6 +28,7 @@ from routes import (
     holdings_routes,
     import_routes,
     instrument_routes,
+    other_assets_routes,
     refresh_routes,
     summary_routes,
     transaction_routes,
@@ -149,6 +150,7 @@ def create_app(config: Config, feed: Feed | None = None) -> Flask:
         expiry_routes,
         transaction_routes,
         cash_routes,
+        other_assets_routes,
         refresh_routes,
         import_routes,
     ):

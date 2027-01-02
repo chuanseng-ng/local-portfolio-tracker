@@ -1,29 +1,83 @@
 {% extends "base.html" %}
 {% from "_macros.html" import money, gain, change_pct, statement, cost_bar, empty_sheet, bar_key, refresh_button %}
 {% block title %}Summary — Portfolio{% endblock %}
-{#- The cash, after the holdings' sentence; the holdings' total is without it. #}
-{% macro cash_sentence(also) %}
-  {%- if cash is not none %}
-    <p class="cash-sentence">
-      {#- The words are one piece inside the link, which lays its pieces in a
-          row and would otherwise lose the spaces about the figure. #}
-      {%- if trend(cash) == "loss" %}
-        <a class="line-link loss" href="{{ url_for('cash.index') }}"><span>Your cash ledger is {{ money(cash|abs, "S$") }} overdrawn.</span></a>
-      {%- else %}
-        <a class="line-link" href="{{ url_for('cash.index') }}"><span>You {{ "also " if also }}have {{ money(cash|abs, "S$") }} in cash.</span></a>
-      {%- endif %}
-    </p>
-  {%- endif %}
+{#- Listed holdings with cash and what is outside the market, and what is
+    wrong with the figures of the last. #}
+{% macro everything_together() %}
+  <section class="part" aria-labelledby="together-title">
+    <h2 id="together-title">Everything together</h2>
+    <ul class="together-list">
+      {% for line in together %}
+        {% set figure %}<span class="row-figure{% if trend(line.amount) == 'loss' %} loss{% endif %}">{{ money(line.amount, "S$") }}</span>{% endset %}
+        <li{% if not line.href %} class="together-total"{% endif %}>
+          {% if line.href %}
+            <a class="together-row" href="{{ line.href }}"><span class="together-label">{{ line.label }}</span> {{ figure }}</a>
+          {% else %}
+            <p class="together-row"><span>{{ line.label }}</span> {{ figure }}</p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if left_out == 1 %}
+      <p class="warning">1 unlisted fund has no exchange rate and is left out.</p>
+    {% elif left_out %}
+      <p class="warning">{{ left_out }} unlisted funds have no exchange rate and are left out.</p>
+    {% endif %}
+    {{ stale_warning(stale_funds, "unlisted fund") }}
+    {{ stale_warning(stale_balances, "CPF or SRS balance") }}
+  </section>
+{% endmacro %}
+
+{% macro stale_warning(stale, noun) %}
+  {% if stale and stale.count == 1 %}
+    <p class="warning">1 {{ noun }} has not been updated since {{ fmt_date(stale.since) }}.</p>
+  {% elif stale %}
+    <p class="warning">{{ stale.count }} {{ noun }}s have not been updated lately. The oldest figure is from {{ fmt_date(stale.since) }}.</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro skipped_words() -%}
+  {%- set whose = "Today's history snapshot" if skipped.day == today else "The history snapshot for " ~ fmt_date(skipped.day) -%}
+  {{ whose }} was skipped: no exchange rate for {{ skipped.currencies|join(", ") }}.
 {%- endmacro %}
+
+{% macro rates_note() %}
+  {% if rates %}
+    <p class="footnote">
+      Foreign amounts are converted to S$ at the latest rate:
+      {% for rate in rates %}{{ rate.symbol }} 1 = S$ {{ fmt_price(rate.rate) }}
+      (rate as of {{ fmt_date(rate.day) }}){{ ", " if not loop.last }}{% endfor %}.
+    </p>
+  {% endif %}
+{% endmacro %}
 
 {% block content %}
   <h1 class="visually-hidden">Summary</h1>
-  {% if not rows %}
+  {% if not rows and not together %}
     {{ empty_sheet("Nothing recorded yet. Add your first buy to start the ledger.",
                    after=(url_for("imports.show"), "Coming from the spreadsheet? Import it.") if offer_import else none) }}
-    {% if cash is not none %}
-      <div class="sheet"><div class="part">{{ cash_sentence(false) }}</div></div>
-    {% endif %}
+  {% elif not rows %}
+    <div class="sheet">
+      <div class="part">
+        <p class="statement">You hold no listed investments yet.</p>
+        <a class="btn btn-primary" href="/transactions/new">Add your first buy</a>
+        {#- A foreign fund needs a rate, which this fetches. #}
+        {% if foreign_funds %}{{ refresh_button(refresh) }}{% endif %}
+      </div>
+      {% set old_rates = rates|selectattr("old")|list %}
+      {% if skipped or old_rates %}
+        <div class="part warnings">
+          {% if skipped %}<p>{{ skipped_words() }}</p>{% endif %}
+          {% for rate in old_rates %}
+            <p>The exchange rate for {{ rate.symbol }} is from {{ fmt_date(rate.day) }}.</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {{ everything_together() }}
+      {% if rates %}
+        <div class="part">{{ rates_note() }}</div>
+      {% endif %}
+    </div>
   {% else %}
   <div class="sheet">
     <div class="part">
@@ -36,7 +90,6 @@
       {% else %}
         <p class="statement">You hold nothing at the moment.</p>
       {% endif %}
-      {{ cash_sentence(true) }}
       {{ refresh_button(refresh) }}
     </div>
 
@@ -77,10 +130,7 @@
     {% set missing = rows|rejectattr("bucket")|list %}
     {% if stale_count or old_count or unpriced or old_rates or missing or skipped %}
       <div class="part warnings">
-        {% if skipped %}
-          {% set whose = "Today's history snapshot" if skipped.day == today else "The history snapshot for " ~ fmt_date(skipped.day) %}
-          <p>{{ whose }} was skipped: no exchange rate for {{ skipped.currencies|join(", ") }}.</p>
-        {% endif %}
+        {% if skipped %}<p>{{ skipped_words() }}</p>{% endif %}
         {% if stale_count == 1 %}
           <p>1 price is stale since {{ fmt_date(stale_since) }}.</p>
         {% elif stale_count %}
@@ -105,6 +155,8 @@
       </div>
     {% endif %}
 
+    {% if together %}{{ everything_together() }}{% endif %}
+
     <section class="part" aria-labelledby="income-title">
       <h2 class="visually-hidden" id="income-title">Realised and income</h2>
       <dl class="lines summary-lines">
@@ -113,13 +165,7 @@
         <div><dt>Expected yearly dividends</dt><dd>{{ money(total.expected_annual_dividends, "S$") }}</dd></div>
         <div><dt>Yield on cost</dt><dd>{{ fmt_share(yield_on_cost) }}</dd></div>
       </dl>
-      {% if rates %}
-        <p class="footnote">
-          Foreign amounts are converted to S$ at the latest rate:
-          {% for rate in rates %}{{ rate.symbol }} 1 = S$ {{ fmt_price(rate.rate) }}
-          (rate as of {{ fmt_date(rate.day) }}){{ ", " if not loop.last }}{% endfor %}.
-        </p>
-      {% endif %}
+      {{ rates_note() }}
     </section>
   </div>
   {% endif %}

@@ -20,7 +20,7 @@ from importer.model import (
     SheetFigure,
     Unlisted,
 )
-from repository import cash_entries
+from repository import cash_entries, other_assets
 
 # Every table of the owner's data, each before the tables it points to. Not the
 # markets or settings; nor the forms already sent, so that one sent again is
@@ -101,18 +101,29 @@ def add_cash_entry(conn: sqlite3.Connection, entry: CashEntry) -> None:
 
 
 def add_unlisted(conn: sqlite3.Connection, item: Unlisted, as_of: dt.date) -> None:
-    conn.execute(
-        "INSERT INTO manual_holdings (name, cost, current_value, as_of_date) "
-        "VALUES (?, ?, ?, ?)",
-        (item.name, str(item.cost), str(item.current_value), as_of.isoformat()),
+    """The spreadsheet's unlisted funds are in the base currency."""
+    other_assets.add_fund(
+        conn,
+        other_assets.UnlistedFund(
+            None,
+            item.name,
+            "SGD",
+            item.cost,
+            item.current_value,
+            None,
+            as_of,
+        ),
     )
 
 
 def add_retirement(conn: sqlite3.Connection, item: Retirement, as_of: dt.date) -> None:
-    conn.execute(
-        "INSERT INTO retirement_balances (account, amount, remarks, as_of_date) "
-        "VALUES (?, ?, ?, ?)",
-        (item.account, str(item.amount), item.remarks, as_of.isoformat()),
+    """An imported row, shown as it is, even a second one of an account."""
+    other_assets.add_balance(
+        conn,
+        other_assets.RetirementBalance(
+            None, item.account, item.amount, item.remarks, as_of
+        ),
+        allow_duplicate=True,
     )
 
 
