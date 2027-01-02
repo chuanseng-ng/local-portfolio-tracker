@@ -202,6 +202,36 @@ copy them elsewhere (e.g. with Hyper Backup) to survive losing it.
    must be readable and writable by `PUID`.
 4. Start the container.
 
+## Export
+
+More, then Export, downloads your data as one workbook (`.xlsx`) or as CSV
+files in a `.zip`: instruments, transactions, cash entries, other holdings, CPF
+and SRS balances, the daily history, the days the daily job skipped, stored
+prices and exchange rates, the list of markets, and everything the import changed
+or left out. It is a copy to keep, made when you ask; the app does not keep it.
+The app cannot read it back: to restore the app, use a database backup (above).
+
+- The file holds real figures, whatever "Hide" is set to, and nothing protects
+  it once it is downloaded. Keep it as you would a bank statement.
+- To open the data in a spreadsheet, use the workbook. Every amount, quantity,
+  price and rate in it is a number. A spreadsheet keeps 15 significant digits,
+  so a longer figure is rounded to 15, half up (away from zero). In a note or
+  other text, a carriage return becomes a line feed.
+- The CSV files are for other programs, and hold every figure as stored. Opened
+  directly in a spreadsheet program, they can change values, such as a ticker's
+  leading zeros. In them an empty text looks the same as a missing one.
+- In the CSV files, text that a spreadsheet could read as a formula has an
+  apostrophe in front. This does not cover a spreadsheet program set to split
+  CSV files at each semicolon: what follows a semicolon inside a text can still
+  be read as a formula there.
+- Left out: the records that undo a change and the list of sent forms
+  (short-lived workings of the app), the logs of the price feed, each import's
+  counts, formulas and copy of the old spreadsheet's figures (the import report
+  shows them), settings (the app stores none), and the login name, password and
+  keys, which are not in the database.
+- One export is made at a time. A second one waits up to a minute, then says
+  that another is still running.
+
 ## Reaching it over Tailscale
 
 With Tailscale running on the NAS and the Tailscale app on in your phone or
