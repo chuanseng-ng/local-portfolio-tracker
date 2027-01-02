@@ -49,7 +49,7 @@ def test_everything_by_hand(auth_client: FlaskClient, two_markets: Portfolio) ->
     page = summary(auth_client)
     assert "Everything together" in visible_text(page)
     assert block(page) == [
-        "Listed holdings S$ 1,525.00",
+        "Holdings S$ 1,525.00",
         "Other holdings S$ 21,130.00",
         "Cash S$ 500.25",
         "Total S$ 23,155.25",
@@ -78,7 +78,7 @@ def test_cash_alone_with_holdings(
 ) -> None:
     add_cash(two_markets, "75")
     assert block(summary(auth_client)) == [
-        "Listed holdings S$ 1,525.00",
+        "Holdings S$ 1,525.00",
         "Cash S$ 75.00",
         "Total S$ 1,600.00",
     ]
@@ -89,7 +89,7 @@ def test_balances_alone_have_no_first_total(
 ) -> None:
     add_balance(portfolio, amount="10")
     page = summary(auth_client)
-    assert "You hold no listed investments yet." in page
+    assert "You have no holdings yet." in page
     assert block(page) == [
         "CPF and SRS S$ 10.00",
         "Total with CPF and SRS S$ 10.00",
@@ -112,7 +112,7 @@ def test_overdrawn_cash_is_a_negative_row_in_red(
     add_cash(two_markets, "2000", "Outflow")
     page = summary(auth_client)
     assert block(page) == [
-        "Listed holdings S$ 1,525.00",
+        "Holdings S$ 1,525.00",
         "Cash −S$ 2,000.00",
         "Total −S$ 475.00",
     ]
@@ -128,7 +128,7 @@ def test_the_rows_add_up_to_the_total_as_shown(
     portfolio.rate("USD-SGD", "1")
     add_cash(portfolio, "1.00")
     assert block(summary(auth_client)) == [
-        "Listed holdings S$ 1.01",
+        "Holdings S$ 1.01",
         "Cash S$ 1.00",
         "Total S$ 2.01",
     ]
