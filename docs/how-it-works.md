@@ -132,6 +132,12 @@ For example, payments of 0.20 and 0.30 make 0.50 a unit; on 180 units that is
   has no date, so the feed's payments replace it.
 - A payment the feed has missed makes the total low. The holding's page shows how
   many payments were counted.
+- A dividend paid in another currency than the holding's market is converted at
+  the latest rate. Refresh prices and the daily job fetch that rate for what you
+  hold, even if you hold nothing else in that currency. If it cannot be fetched
+  and none from the last 7 days is stored, the feed's new figure is not taken:
+  the one already in use, or yours, stays. Refresh prices names the missing rate.
+  Adding or editing an instrument does not fetch it; the next refresh does.
 - A payment whose date shifts by a few days between years can drop out of the 12
   months, or be counted twice, for a short while.
 - Shares quoted in pence are not read unless the feed names the dividend's

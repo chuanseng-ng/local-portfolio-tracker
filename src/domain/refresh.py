@@ -14,9 +14,17 @@ import time
 from dataclasses import dataclass, replace
 
 from domain.conversion import BASE_CURRENCY, convert, rate_pair
+from domain.ledger import compute_position
 from domain.pricing import last_twelve_months, trailing_dividend
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
-from repository import feed_state, instruments, markets, other_assets, prices
+from repository import (
+    feed_state,
+    instruments,
+    markets,
+    other_assets,
+    prices,
+    transactions,
+)
 from repository.feed_state import Kind
 from setup import clock
 
@@ -165,6 +173,21 @@ def _run(
         else:
             rates_failed.append(pair)
 
+    # Rates only a dividend needs are known once its quote has said so.
+    asked = set(pairs)
+
+    def fetch_dividend_rates(
+        instrument_id: int, quote: Quote, market_currency: str
+    ) -> None:
+        others = _dividend_currencies(quote, market_currency, today)
+        if not others or not _held(conn, instrument_id):
+            return
+        needed = {*others, market_currency} - {BASE_CURRENCY}
+        for pair in sorted(rate_pair(c) for c in needed):
+            if pair not in asked:
+                asked.add(pair)
+                fetch_rate(pair)
+
     try:
         # Before the prices: a run cut short must not go without them.
         for pair in pairs:
@@ -183,6 +206,9 @@ def _run(
                     if quote.currency == market
                     else convert(conn, quote.price, quote.currency, market, today)
                 )
+            # Before anything is written, so that no lock is held meanwhile.
+            if quote and price is not None:
+                fetch_dividend_rates(instrument.id, quote, market)
             stored = False
             if quote is None or price is None:
                 feed_state.mark_failed(conn, instrument.id, ticker, today)
@@ -239,6 +265,19 @@ def store_dividend(
         paid.append(payment)
     found = trailing_dividend(paid, today)
     instruments.set_feed_dividend(conn, instrument_id, ticker, found, today)
+
+
+def _dividend_currencies(
+    quote: Quote, market_currency: str, today: dt.date
+) -> set[str]:
+    """The currencies, other than the market's, the last year's were paid in."""
+    paid = last_twelve_months(quote.dividends or (), today)
+    return {p.currency or quote.currency for p in paid} - {market_currency}
+
+
+def _held(conn: sqlite3.Connection, instrument_id: int) -> bool:
+    history = transactions.list_for_instrument(conn, instrument_id)
+    return bool(compute_position(history).units)
 
 
 def _older(conn: sqlite3.Connection, instrument_id: int, quote: Quote) -> bool:
