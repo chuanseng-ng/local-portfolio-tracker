@@ -6,7 +6,6 @@ Values are only ever rounded here (half up), never while being calculated.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from decimal import (
     MAX_EMAX,
     MAX_PREC,
@@ -23,6 +22,8 @@ MINUS = "−"
 
 # Keeps products of two inputs well inside what Decimal holds exactly.
 MAX_INTEGER_DIGITS = 12
+
+TOO_FINE_FOR_CENTS = "Enter at most 2 decimal places."
 
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
 # A number with its thousands in threes.
@@ -65,7 +66,10 @@ def parse_decimal(text: str, *, max_dp: int, allow_zero: bool = False) -> Decima
     if len(whole.lstrip("0")) > MAX_INTEGER_DIGITS:
         raise ValueError("Number is too large")
     if len(fraction.rstrip("0")) > max_dp:
-        raise ValueError(f"At most {max_dp} decimal places")
+        # Money typed to the cent has a sentence of its own.
+        raise ValueError(
+            TOO_FINE_FOR_CENTS if max_dp == 2 else f"At most {max_dp} decimal places"
+        )
     return number
 
 
@@ -112,14 +116,6 @@ def shown_gain(value: Decimal, cost: Decimal) -> Decimal:
     """
     with localcontext(_WIDE):
         return _round(value, 2) - _round(cost, 2)
-
-
-def shown_sum(amounts: Iterable[Decimal]) -> Decimal:
-    """The total to show under figures: the sum of them as they are shown, so
-    that a column adds up to the cent.
-    """
-    with localcontext(_WIDE):
-        return sum((_round(amount, 2) for amount in amounts), Decimal(0))
 
 
 def trend(amount: Decimal) -> Literal["gain", "loss", "flat"]:

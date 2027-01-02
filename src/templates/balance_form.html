@@ -45,7 +45,10 @@
         <form class="note-fields balance-form" method="post" novalidate>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="submission_id" value="{{ submission_id }}">
-          {% if editing %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+          {% if editing %}
+            <input type="hidden" name="version" value="{{ version }}">
+            <input type="hidden" name="as_of_was" value="{{ form.get('as_of_was', '') }}">
+          {% endif %}
 
           <div>
             <label class="form-label" for="account">Account</label>
@@ -78,8 +81,10 @@
           <div>
             <label class="form-label" for="as_of">As of</label>
             <input type="date" class="form-control{{ invalid('as_of') }}" id="as_of" name="as_of"
-                   value="{{ form.get('as_of', '') }}" max="{{ latest_date }}"{{ state("as_of") }}>
+                   value="{{ form.get('as_of', '') }}" max="{{ latest_date }}"
+                   {%- if editing and not errors.as_of %} aria-describedby="as_of-hint"{% endif %}{{ state("as_of") }}>
             {{ error("as_of") }}
+            {% if editing %}<div class="form-text" id="as_of-hint">Moves to today when you change the amount.</div>{% endif %}
           </div>
 
           <div>

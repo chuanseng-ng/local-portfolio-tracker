@@ -4,7 +4,8 @@ from contextlib import closing
 from datetime import date, timedelta
 from decimal import Decimal
 
-from playwright.sync_api import Page, expect
+import pytest
+from playwright.sync_api import Browser, Page, expect
 from tests.conftest import today
 from tests.e2e.conftest import DESKTOP, NARROW, Site, log_in
 
@@ -112,6 +113,39 @@ def test_update_a_funds_value_on_a_phone(page: Page, site: Site) -> None:
         "Harbour Growth Fund"
     )
     assert errors == []
+
+
+@pytest.mark.parametrize("scripts", [True, False])
+def test_the_date_moves_only_with_a_new_amount(
+    browser: Browser, site: Site, scripts: bool
+) -> None:
+    old = today() - timedelta(days=200)
+    theirs = today() - timedelta(days=5)
+    with closing(connect(site.database)) as conn:
+        other_assets.add_balance(
+            conn, RetirementBalance(None, "SRS", Decimal("100"), None, old)
+        )
+        conn.commit()
+    context = browser.new_context(java_script_enabled=scripts, viewport=NARROW)
+    page = context.new_page()
+    log_in(page, site)
+
+    def save(label: str, typed: str) -> date:
+        page.goto(f"{site.url}/other-assets/balances/1/edit")
+        expect(
+            page.get_by_text("Moves to today when you change the amount.")
+        ).to_be_visible()
+        page.get_by_label(label).fill(typed)
+        page.get_by_role("button", name="Save balance").click()
+        expect(page.get_by_text("Balance updated.")).to_be_visible()
+        with closing(connect(site.database)) as conn:
+            [balance] = other_assets.balances(conn)
+        return balance.as_of
+
+    assert save("Remarks", "moved") == old
+    assert save("As of", theirs.isoformat()) == theirs
+    assert save("Amount (S$)", "200") == today()
+    context.close()
 
 
 def test_long_names_and_large_amounts_fit(page: Page, site: Site) -> None:

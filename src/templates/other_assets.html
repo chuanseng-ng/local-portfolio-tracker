@@ -28,7 +28,11 @@
   {% else %}
     <div class="part">
       <p class="statement">Outside the market you have
-        {%- if funds %} <strong>{{ money(worth.unlisted.value, "S$") }}</strong> in unlisted funds
+        {%- if funds and worth.left_out|length == funds|length %}
+          {%- if funds|length == 1 %} 1 unlisted fund, left out because it has no exchange rate
+          {%- else %} {{ funds|length }} unlisted funds, left out because they have no exchange rate{% endif %}
+          {%- if balances %}, and{% endif %}
+        {%- elif funds %} <strong>{{ money(worth.unlisted.value, "S$") }}</strong> in unlisted funds
           {%- if balances %}, and{% endif %}{% endif %}
         {%- if balances %} <strong>{{ money(worth.retirement, "S$") }}</strong> in CPF and SRS{% endif %}.</p>
     </div>

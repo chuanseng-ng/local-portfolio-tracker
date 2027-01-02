@@ -72,7 +72,12 @@ def net_worth(
     rates: Mapping[str, Decimal],
     today: date,
 ) -> NetWorth:
-    """``rates`` is what one of each foreign currency is worth in the base one."""
+    """``rates`` is what one of each foreign currency is worth in the base one.
+
+    Every figure is taken to cents before it is added to another, so that each
+    total is that of the figures as they are shown, on every page and in the
+    history.
+    """
     found = [(fund, converted(fund, rates)) for fund in funds]
     buckets = [made[0] for _, made in found if made]
     unlisted = Bucket(
@@ -82,10 +87,10 @@ def net_worth(
     dated = [(f.name, f.as_of) for f in funds]
     dated += [(b.account, b.as_of) for b in balances]
     return NetWorth(
-        listed=listed,
+        listed=Bucket(cents(listed.cost), cents(listed.value)),
         unlisted=unlisted,
-        cash=cash,
-        retirement=sum((b.amount for b in balances), Decimal(0)),
+        cash=cents(cash),
+        retirement=sum((cents(b.amount) for b in balances), Decimal(0)),
         left_out=tuple(fund.name for fund, made in found if not made),
         stale=tuple(name for name, as_of in dated if is_stale(as_of, today)),
     )

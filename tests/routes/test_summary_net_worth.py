@@ -89,7 +89,7 @@ def test_balances_alone_have_no_first_total(
 ) -> None:
     add_balance(portfolio, amount="10")
     page = summary(auth_client)
-    assert "Nothing recorded yet." in page
+    assert "You hold no listed investments yet." in page
     assert block(page) == [
         "CPF and SRS S$ 10.00",
         "Total with CPF and SRS S$ 10.00",
@@ -158,8 +158,14 @@ def test_stale_figures_are_said_with_the_oldest_date(
     seen = visible_text(summary(auth_client))
     fund_day = long_date(today() - timedelta(days=200))
     cpf_day = long_date(today() - timedelta(days=300))
-    assert f"Unlisted funds were last updated on {fund_day}." in seen
-    assert f"CPF and SRS were last updated on {cpf_day}." in seen
+    assert (
+        "2 unlisted funds have not been updated lately. "
+        f"The oldest figure is from {fund_day}." in seen
+    )
+    assert (
+        "2 CPF or SRS balances have not been updated lately. "
+        f"The oldest figure is from {cpf_day}." in seen
+    )
 
 
 def test_nothing_is_said_of_figures_up_to_date(
@@ -167,7 +173,7 @@ def test_nothing_is_said_of_figures_up_to_date(
 ) -> None:
     add_fund(portfolio, age=90)
     add_balance(portfolio, age=90)
-    assert "last updated" not in summary(auth_client)
+    assert "been updated" not in summary(auth_client)
 
 
 def test_a_funds_rate_is_noted(auth_client: FlaskClient, portfolio: Portfolio) -> None:

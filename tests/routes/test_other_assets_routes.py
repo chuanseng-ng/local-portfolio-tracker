@@ -341,7 +341,7 @@ def test_add_an_account_of_another_name(
 ) -> None:
     sent = balance_form(account="Other", account_name=" Rainy   day pot ")
     assert auth_client.post("/other-assets/balances/new", data=sent).status_code == 302
-    sent = balance_form(account="Other", account_name="special")
+    sent = balance_form(account="Special")
     assert auth_client.post("/other-assets/balances/new", data=sent).status_code == 302
     assert [b.account for b in balances(portfolio)] == ["Special", "Rainy day pot"]
 
@@ -355,7 +355,7 @@ def test_add_an_account_of_another_name(
         ({"currency": "EUR"}, "Choose a currency."),
         ({"cost": "lots"}, NOT_A_NUMBER),
         ({"value": ""}, NOT_A_NUMBER),
-        ({"cost": "1.005"}, NOT_A_NUMBER),
+        ({"cost": "1.005"}, "Enter at most 2 decimal places."),
         ({"value": "-1"}, "Enter an amount of 0 or more."),
         ({"value": "1" * 13}, "Number is too large"),
         ({"as_of": FUTURE}, "Dates in the future are not allowed."),
@@ -428,9 +428,11 @@ def test_update_a_fund(auth_client: FlaskClient, portfolio: Portfolio) -> None:
     page = auth_client.get(path).text
     assert field(page, "name") == "Harbour Growth Fund"
     assert field(page, "value") == "1200"
-    # A new figure is of today unless the owner says otherwise.
-    assert field(page, "as_of") == TODAY
-    sent = fund_form(value="1,300", remarks="at bank") | stamp(auth_client, path)
+    # The stored date, which moves to today with a new figure.
+    was = field(page, "as_of")
+    assert was == (today() - timedelta(days=200)).isoformat()
+    sent = fund_form(value="1,300", remarks="at bank", as_of=was, as_of_was=was)
+    sent |= stamp(auth_client, path)
     response = auth_client.post(path, data=sent)
     assert response.status_code == 302
     [fund] = funds(portfolio)

@@ -271,7 +271,7 @@ def test_add_an_entry(auth_client: FlaskClient, portfolio: Portfolio) -> None:
     [
         ({"amount": ""}, "Enter the amount as a number, such as 1000.50."),
         ({"amount": "0"}, "Enter an amount above 0."),
-        ({"amount": "0.004"}, "Enter the amount as a number, such as 1000.50."),
+        ({"amount": "0.004"}, "Enter at most 2 decimal places."),
         ({"amount": "-5"}, "Enter an amount above 0."),
         ({"amount": "ten"}, "Enter the amount as a number, such as 1000.50."),
         ({"amount": "1" * 13}, "Number is too large"),

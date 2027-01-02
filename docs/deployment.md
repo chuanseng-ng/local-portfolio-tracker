@@ -120,6 +120,11 @@ replace the container with one that has the same port, folder and environment.
 Until the first release, the database layout may change without an upgrade
 step: after updating such a version, an older database may not work.
 
+Daily history rows written by the app before it kept unlisted funds, CPF and SRS
+counted listed holdings only. From that version they also count unlisted funds
+and cash, so the history shows a step on the upgrade day. Rows imported from the
+spreadsheet already counted all three. Stored rows are not changed.
+
 ## Importing the spreadsheet
 
 The steps are in the [README](../README.md#coming-from-the-spreadsheet). Make
@@ -167,10 +172,10 @@ A day's cost and value are those of your listed holdings, unlisted funds and
 cash together, as the spreadsheet's history rows have them. CPF and SRS are not
 part of them.
 
-If a market you hold has no exchange rate at all, the day's totals are not
-recorded, since they would leave that market out. The summary says so until a
-later day is recorded; the backup is still made. An unlisted fund in a currency
-with no rate is left out of the day's totals instead, and the app's log notes it.
+If a market you hold, or the currency of an unlisted fund, has no exchange rate
+at all, the day's totals are not recorded, since they would leave that part out.
+The summary says so until a later day is recorded, and the day is tried again
+like any day not recorded; the backup is still made.
 
 Backups are `backups/portfolio-YYYY-MM-DD.sqlite3` inside the data folder, e.g.
 `/volume1/docker/portfolio/data/backups/`. The newest 30 are kept; files with

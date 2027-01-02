@@ -239,8 +239,12 @@ def _change(kind: Kind, item_id: int, *, deleting: bool) -> ResponseReturnValue:
         return _refuse_stale(kind)
     back = url_for("other_assets.index")
     if deleting:
+        undo = {
+            "action": kind.deleted,
+            "item": forms.snapshot(row),
+            "twins": forms.namesakes(conn, row),
+        }
         kind.delete(conn, item_id)
-        undo = {"action": kind.deleted, "item": forms.snapshot(row)}
         return saving.finish(conn, back, f"{kind.noun} deleted.", undo)
     item, errors = kind.evaluate(conn, request.form, row)
     if item is None:

@@ -392,11 +392,13 @@ def undo() -> ResponseReturnValue:
         cash_form.put_back(conn, cash_form.restored(data["entry"]))
         problem, back = None, url_for("cash.index")
     elif data["action"] == other_assets_form.DELETED_FUND:
-        other_assets_form.put_fund_back(conn, data["item"])
-        problem, back = None, url_for("other_assets.index")
+        twins = data.get("twins", 0)
+        problem = other_assets_form.put_fund_back(conn, data["item"], twins)
+        back = url_for("other_assets.index")
     elif data["action"] == other_assets_form.DELETED_BALANCE:
-        other_assets_form.put_balance_back(conn, data["item"])
-        problem, back = None, url_for("other_assets.index")
+        twins = data.get("twins", 0)
+        problem = other_assets_form.put_balance_back(conn, data["item"], twins)
+        back = url_for("other_assets.index")
     else:
         problem = _take_back(conn, data)  # writes only if it can
         back = url_for("transaction.index")

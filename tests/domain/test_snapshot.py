@@ -11,8 +11,10 @@ import pytest
 from flask import Flask, template_rendered
 from tests.conftest import PASSWORD, USERNAME, today
 
+from domain.cash import cents
 from domain.snapshot import take_snapshot
 from main import create_app
+from repository import prices, snapshots
 from setup.config import Config
 from setup.db import DB_FILENAME, connect
 
@@ -56,10 +58,11 @@ def test_it_holds_the_summarys_totals(seeded: Flask, config: Config) -> None:
     [row] = stored(config)
     assert row["date"] == today().isoformat()
     assert {key: Decimal(value) for key, value in row.items() if key != "date"} == {
-        "cost": total.cost,
-        "value": total.value,
+        # Cost and value are stored to cents, as the summary shows them.
+        "cost": cents(total.cost),
+        "value": cents(total.value),
         "cash": Decimal(0),
-        "unrealised": total.unrealised,
+        "unrealised": cents(total.value) - cents(total.cost),
         "realised": total.realised,
         "dividends_collected": total.dividends,
         "expected_annual_dividends": total.expected_annual_dividends,
@@ -110,7 +113,7 @@ def test_cost_value_and_unrealised_are_the_invested_figures(
             "INSERT INTO manual_holdings (name, cost, current_value, currency, "
             "as_of_date) VALUES ('Harbour Growth Fund', '500', '650', 'SGD', "
             "'2024-01-02'), ('Maple Note', '100', '200', 'USD', '2024-01-02'), "
-            "('Lantern Income Plan', '1000', '900', 'TWD', '2024-01-02');"
+            "('Lantern Income Plan', '1000', '900', 'SGD', '2024-01-02');"
             "INSERT INTO retirement_balances (account, amount, as_of_date) "
             "VALUES ('Ordinary', '9999', '2024-01-02');"
             "DELETE FROM fx_rates WHERE pair = 'TWD-SGD';"
@@ -121,16 +124,39 @@ def test_cost_value_and_unrealised_are_the_invested_figures(
     listed = summary_total(seeded)
     take(config, today())
     [row] = stored(config)
-    # Listed, then 500 + 100 x 1.5 of funds (the TWD one has no rate and is left
-    # out), then the cash; CPF is no part of it.
-    cost = listed.cost + Decimal(650) + Decimal("250.25")
-    value = listed.value + Decimal(950) + Decimal("250.25")
+    # Listed, then 500 + 100 x 1.5 + 1000 of funds, then the cash; CPF is no
+    # part of it.
+    cost = cents(listed.cost) + Decimal(1650) + Decimal("250.25")
+    value = cents(listed.value) + Decimal(1850) + Decimal("250.25")
     assert Decimal(row["cost"]) == cost
     assert Decimal(row["value"]) == value
     assert Decimal(row["cash"]) == Decimal("250.25")
-    # Converted listed figures run to more places than are added exactly.
-    assert round(Decimal(row["unrealised"]), 12) == round(value - cost, 12)
+    assert Decimal(row["unrealised"]) == value - cost
     assert Decimal(row["realised"]) == listed.realised
+
+
+def test_a_fund_without_a_rate_skips_the_day(app: Flask, config: Config) -> None:
+    with closing(connect(config.data_dir / DB_FILENAME)) as conn:
+        conn.executescript(
+            "INSERT INTO manual_holdings (name, cost, current_value, currency, "
+            "as_of_date) VALUES ('Harbour Growth Fund', '5', '6', 'SGD', "
+            "'2024-01-02'), ('Maple Note', '1', '2', 'USD', '2024-01-02'), "
+            "('Lantern Income Plan', '1', '2', 'TWD', '2024-01-02'), "
+            "('Quill Note', '1', '2', 'USD', '2024-01-02');"
+        )
+        assert take_snapshot(conn, today()) == ("TWD", "USD")
+        assert not conn.in_transaction
+        assert not snapshots.exists(conn, today())
+        skip = snapshots.latest_skip(conn)
+        assert skip is not None
+        assert (skip.day, skip.currencies) == (today(), ("TWD", "USD"))
+        # Tried again once the rates are there.
+        for pair in ("TWD-SGD", "USD-SGD"):
+            prices.set_rate(conn, pair, today(), Decimal(2))
+        assert take_snapshot(conn, today()) == ()
+        assert snapshots.latest_skip(conn) is None
+    [row] = stored(config)
+    assert Decimal(row["value"]) == Decimal(18)  # 6 + 3 x (2 x 2)
 
 
 def test_an_empty_portfolio_is_a_row_of_noughts(app: Flask, config: Config) -> None:

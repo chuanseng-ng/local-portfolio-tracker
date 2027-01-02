@@ -101,6 +101,22 @@ def test_empty_sections() -> None:
     assert found.with_retirement == D(0)
 
 
+def test_every_figure_is_rounded_before_it_is_added() -> None:
+    found = net_worth(
+        Bucket(cost=D("10.004"), value=D("10.005")),
+        [fund("A", "1.005", "1.005"), fund("B", "1.005", "1.005")],
+        [balance("Ordinary", "1.005"), balance("SRS", "1.005")],
+        D("1.004"),
+        {},
+        TODAY,
+    )
+    assert found.listed == Bucket(cost=D("10.00"), value=D("10.01"))
+    assert found.unlisted == Bucket(cost=D("2.02"), value=D("2.02"))
+    assert found.cash == D("1.00")
+    assert found.retirement == D("2.02")
+    assert found.invested_value == D("13.03")
+
+
 def test_overdrawn_cash_takes_away() -> None:
     found = net_worth(LISTED, [], [balance("SRS", "10")], D("-1500"), {}, TODAY)
     assert found.invested_value == D("-300")

@@ -89,8 +89,10 @@ Other assets is in More. It holds unlisted funds (a name, currency, cost,
 current value, date and remarks) and CPF and SRS balances. Rows that came from
 the spreadsheet are there already. Entries can be added, changed and deleted,
 and a deletion undone. A figure more than 90 days old is tagged as not updated
-lately, and still counts. A fund in a currency with no exchange rate on file is
-left out of every total, and said so.
+lately, and still counts. Changing an amount moves the date to today unless you
+set the date yourself. A fund in a currency with no exchange rate on file is
+left out of the totals on screen, and said so, and no day of history is recorded
+until there is a rate. Refreshing prices fetches the rates of funds too.
 
 The summary opens with your listed holdings alone. Once there is cash, a fund or
 a balance, "Everything together" adds them up in S$: listed holdings, unlisted
@@ -119,8 +121,10 @@ funds and cash make the total, and CPF and SRS make a second total with it.
 - Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
   demand; a manual price per instrument
 - A daily record of the totals (listed holdings, unlisted funds and cash) and
-  the cash balance (skipped, and said so, while a market has no exchange rate),
-  and daily backups
+  the cash balance (skipped, and said so, while a market or an unlisted fund has
+  no exchange rate), and daily backups. Rows the app wrote before it kept
+  unlisted funds counted listed holdings only, so the history shows a step on the
+  upgrade day; rows imported from the spreadsheet counted funds and cash already
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report
 - Demo data, Docker image

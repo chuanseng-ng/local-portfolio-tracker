@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -10,6 +11,7 @@ from flask import Blueprint, render_template, url_for
 from flask.typing import ResponseReturnValue
 
 from domain.bars import Bar, layout
+from domain.conversion import BASE_CURRENCY
 from domain.holdings import OLD_AFTER, load_market, rate_to_base, rates_to_base
 from domain.net_worth import Bucket as NetBucket
 from domain.net_worth import NetWorth, is_stale, net_worth
@@ -20,7 +22,6 @@ from repository.markets import Market
 from routes.portfolio import MARKET_LABELS, Rate, refresh_panel, today
 from setup.auth import login_required
 from setup.db import get_db
-from setup.money import shown_sum
 
 bp = Blueprint("summary", __name__)
 
@@ -59,8 +60,8 @@ class Line:
 def _lines(
     worth: NetWorth, *, listed: bool, unlisted: bool, cash: bool, retirement: bool
 ) -> list[Line]:
-    """The block's rows, those of empty sections left out. Each total is of the
-    figures as they are shown, so that the block adds up to the cent.
+    """The block's rows, those of empty sections left out, which hold nothing.
+    ``worth`` is in cents throughout, so the block adds up to the cent.
     """
     holdings = url_for("holdings.holdings", market_code="SGD")
     others = url_for("other_assets.index", _anchor="unlisted")
@@ -71,15 +72,26 @@ def _lines(
     ]
     present = (listed, unlisted, cash)
     lines = [line for line, there in zip(parts, present, strict=True) if there]
-    total = shown_sum(line.amount for line in lines)
     if lines:
-        lines.append(Line("Total", total))
+        lines.append(Line("Total", worth.invested_value))
     if retirement:
         href = url_for("other_assets.index", _anchor="cpf")
         lines.append(Line("CPF and SRS", worth.retirement, href))
-        both = shown_sum((total, worth.retirement))
-        lines.append(Line("Total with CPF and SRS", both))
+        lines.append(Line("Total with CPF and SRS", worth.with_retirement))
     return lines
+
+
+@dataclass(frozen=True)
+class Stale:
+    """Figures of one sort not updated lately: how many, and the oldest date."""
+
+    count: int
+    since: date
+
+
+def _stale(dates: Iterable[date], day_now: date) -> Stale | None:
+    old = [day for day in dates if is_stale(day, day_now)]
+    return Stale(len(old), min(old)) if old else None
 
 
 @bp.get("/")
@@ -174,12 +186,9 @@ def summary() -> ResponseReturnValue:
         offer_import=not rows and database_is_empty(conn),
         together=together,
         left_out=len(worth.left_out),
-        funds_since=min(
-            (f.as_of for f in funds if is_stale(f.as_of, day_now)), default=None
-        ),
-        balances_since=min(
-            (b.as_of for b in balances if is_stale(b.as_of, day_now)), default=None
-        ),
+        stale_funds=_stale((f.as_of for f in funds), day_now),
+        stale_balances=_stale((b.as_of for b in balances), day_now),
+        foreign_funds=any(f.currency != BASE_CURRENCY for f in funds),
         rows=rows,
         labels=MARKET_LABELS,
         total=total,

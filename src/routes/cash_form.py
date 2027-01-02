@@ -15,7 +15,7 @@ from domain.cash import FLOWS, CashEntry, cents
 from repository import cash_entries
 from routes.portfolio import plain, today
 from routes.transaction_form import parse_date
-from setup.money import as_typed, parse_decimal
+from setup.money import TOO_FINE_FOR_CENTS, as_typed, parse_decimal
 
 # What the undo entry of a deleted cash entry is marked with.
 DELETED = "cash_delete"
@@ -44,6 +44,7 @@ def _amount(text: str, errors: dict[str, str]) -> Decimal:
         said = {
             "Must be more than 0": _AMOUNT,
             "Number is too large": str(error),
+            TOO_FINE_FOR_CENTS: TOO_FINE_FOR_CENTS,
         }
         errors["amount"] = said.get(str(error), _NOT_A_NUMBER)
         return Decimal(0)

@@ -23,14 +23,23 @@
     {% elif left_out %}
       <p class="warning">{{ left_out }} unlisted funds have no exchange rate and are left out.</p>
     {% endif %}
-    {% if funds_since %}
-      <p class="warning">Unlisted funds were last updated on {{ fmt_date(funds_since) }}.</p>
-    {% endif %}
-    {% if balances_since %}
-      <p class="warning">CPF and SRS were last updated on {{ fmt_date(balances_since) }}.</p>
-    {% endif %}
+    {{ stale_warning(stale_funds, "unlisted fund") }}
+    {{ stale_warning(stale_balances, "CPF or SRS balance") }}
   </section>
 {% endmacro %}
+
+{% macro stale_warning(stale, noun) %}
+  {% if stale and stale.count == 1 %}
+    <p class="warning">1 {{ noun }} has not been updated since {{ fmt_date(stale.since) }}.</p>
+  {% elif stale %}
+    <p class="warning">{{ stale.count }} {{ noun }}s have not been updated lately. The oldest figure is from {{ fmt_date(stale.since) }}.</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro skipped_words() -%}
+  {%- set whose = "Today's history snapshot" if skipped.day == today else "The history snapshot for " ~ fmt_date(skipped.day) -%}
+  {{ whose }} was skipped: no exchange rate for {{ skipped.currencies|join(", ") }}.
+{%- endmacro %}
 
 {% macro rates_note() %}
   {% if rates %}
@@ -44,23 +53,31 @@
 
 {% block content %}
   <h1 class="visually-hidden">Summary</h1>
-  {% if not rows %}
+  {% if not rows and not together %}
     {{ empty_sheet("Nothing recorded yet. Add your first buy to start the ledger.",
                    after=(url_for("imports.show"), "Coming from the spreadsheet? Import it.") if offer_import else none) }}
-    {% if together %}
-      <div class="sheet">
-        {{ everything_together() }}
-        {% set old_rates = rates|selectattr("old")|list %}
-        {% if rates %}
-          <div class="part">
-            {% for rate in old_rates %}
-              <p class="warning">The exchange rate for {{ rate.symbol }} is from {{ fmt_date(rate.day) }}.</p>
-            {% endfor %}
-            {{ rates_note() }}
-          </div>
-        {% endif %}
+  {% elif not rows %}
+    <div class="sheet">
+      <div class="part">
+        <p class="statement">You hold no listed investments yet.</p>
+        <a class="btn btn-primary" href="/transactions/new">Add your first buy</a>
+        {#- A foreign fund needs a rate, which this fetches. #}
+        {% if foreign_funds %}{{ refresh_button(refresh) }}{% endif %}
       </div>
-    {% endif %}
+      {% set old_rates = rates|selectattr("old")|list %}
+      {% if skipped or old_rates %}
+        <div class="part warnings">
+          {% if skipped %}<p>{{ skipped_words() }}</p>{% endif %}
+          {% for rate in old_rates %}
+            <p>The exchange rate for {{ rate.symbol }} is from {{ fmt_date(rate.day) }}.</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {{ everything_together() }}
+      {% if rates %}
+        <div class="part">{{ rates_note() }}</div>
+      {% endif %}
+    </div>
   {% else %}
   <div class="sheet">
     <div class="part">
@@ -113,10 +130,7 @@
     {% set missing = rows|rejectattr("bucket")|list %}
     {% if stale_count or old_count or unpriced or old_rates or missing or skipped %}
       <div class="part warnings">
-        {% if skipped %}
-          {% set whose = "Today's history snapshot" if skipped.day == today else "The history snapshot for " ~ fmt_date(skipped.day) %}
-          <p>{{ whose }} was skipped: no exchange rate for {{ skipped.currencies|join(", ") }}.</p>
-        {% endif %}
+        {% if skipped %}<p>{{ skipped_words() }}</p>{% endif %}
         {% if stale_count == 1 %}
           <p>1 price is stale since {{ fmt_date(stale_since) }}.</p>
         {% elif stale_count %}
