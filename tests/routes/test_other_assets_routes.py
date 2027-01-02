@@ -277,8 +277,13 @@ def test_it_is_in_the_more_menu_of_both_navigations(
     top = page.split('class="top-nav', 1)[1].split("</nav>", 1)[0]
     bottom = page.split('class="bottom-nav', 1)[1].split("</nav>", 1)[0]
     items = r'class="dropdown-item[^"]*"[^>]*>([^<]+)<'
-    assert re.findall(items, top)[:2] == ["History", "Other assets"]
-    assert re.findall(items, bottom)[:3] == ["Cash", "History", "Other assets"]
+    assert re.findall(items, top)[:3] == ["History", "Yearly", "Other assets"]
+    assert re.findall(items, bottom)[:4] == [
+        "Cash",
+        "History",
+        "Yearly",
+        "Other assets",
+    ]
     for menu in (top, bottom):
         assert "dropdown-item active" in menu
         assert re.search(r'dropdown-toggle active"', menu)

@@ -75,6 +75,18 @@
   </span>
 {%- endmacro %}
 
+{#- One figure of a year, drawn from zero on the page's shared scale: "ink" for
+    dividends, "gain", or "loss", which is hatched. The figure beside it says it
+    in words. -#}
+{% macro year_bar(width, kind) -%}
+  <svg class="year-bar" aria-hidden="true" focusable="false">
+    <g class="bar-grow">
+      <rect class="bar-{{ kind }}" x="0" y="10%" width="{{ width }}" height="80%"
+            {%- if kind == "loss" and width != "0.00%" %} fill="url(#hatch)"{% endif %}/>
+    </g>
+  </svg>
+{%- endmacro %}
+
 {#- What the parts of the bars below mean; only the parts some bar has are
     named. -#}
 {% macro bar_key(bars, extra="") -%}
@@ -254,8 +266,9 @@
   {% endif %}
   {% set on_other = path == "/other-assets" or path.startswith("/other-assets/") %}
   {% set on_history = path == "/history" %}
+  {% set on_yearly = path == "/yearly" %}
   <li class="nav-item {{ menu }}">
-    <button class="nav-link dropdown-toggle{% if on_history or on_other or (in_more and on_cash) %} active{% endif %}" type="button" data-bs-toggle="dropdown"
+    <button class="nav-link dropdown-toggle{% if on_history or on_yearly or on_other or (in_more and on_cash) %} active{% endif %}" type="button" data-bs-toggle="dropdown"
             data-bs-display="static" aria-expanded="false">More</button>
     <ul class="dropdown-menu dropdown-menu-end">
       {% if in_more %}
@@ -264,6 +277,8 @@
       {% endif %}
       <li><a class="dropdown-item{% if on_history %} active{% endif %}" href="{{ url_for('history.index') }}"
              {% if on_history %}aria-current="page"{% endif %}>History</a></li>
+      <li><a class="dropdown-item{% if on_yearly %} active{% endif %}" href="{{ url_for('yearly.index') }}"
+             {% if on_yearly %}aria-current="page"{% endif %}>Yearly</a></li>
       <li><a class="dropdown-item{% if on_other %} active{% endif %}" href="{{ url_for('other_assets.index') }}"
              {% if on_other %}aria-current="page"{% endif %}>Other assets</a></li>
       <li><a class="dropdown-item" href="{{ url_for('imports.show') }}">Import from spreadsheet</a></li>
