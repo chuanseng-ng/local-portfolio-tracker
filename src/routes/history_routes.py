@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, current_app, render_template, request
 from flask.typing import ResponseReturnValue
 
 from domain import history
 from domain.holdings import rates_to_base
+from domain.snapshot_scope import unsure_day
 from importer.service import database_is_empty
 from repository import markets, snapshots, transactions
 from setup.auth import login_required
@@ -71,6 +72,8 @@ def index() -> ResponseReturnValue:
         last.date,
     )
     symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
+    config = current_app.extensions["portfolio_config"]
+    unsure = unsure_day(conn, config.timezone, config.daily_job_time)
     return render_template(
         "history.html",
         first=first,
@@ -88,6 +91,7 @@ def index() -> ResponseReturnValue:
         - sum(first.date <= d.date <= last.date for d in listed),
         holdings_only=[d.date for d in listed if not d.whole],
         listed=len(listed),
+        unsure=unsure if any(d.date == unsure for d in listed) else None,
         chart=history.chart(history.sample(rows)),
         income=income,
         left_out_symbols=[symbols[currency] for currency in income.left_out],

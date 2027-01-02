@@ -3,7 +3,7 @@ invented."""
 
 import re
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from flask.testing import FlaskClient
@@ -15,7 +15,7 @@ from tests.routes.test_summary_routes import visible_text
 from domain.cash import CashEntry
 from domain.history import Day, comparable
 from main import create_app
-from repository import cash_entries, snapshots
+from repository import cash_entries, imports, snapshots
 from setup.config import Config
 
 LAST = date(2027, 1, 2)
@@ -238,3 +238,41 @@ def test_the_app_marks_the_rows_when_it_starts(
     conn.commit()
     create_app(config)
     assert [d.whole for d in snapshots.days(conn)] == [False]
+
+
+def test_a_row_that_cannot_be_told_is_said(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    conn = portfolio.conn
+    conn.execute(
+        "UPDATE schema_migrations SET applied_at = '2026-01-01 00:00:00' "
+        "WHERE name LIKE '0001_%'"
+    )
+    conn.execute(
+        "UPDATE schema_migrations SET applied_at = '2027-01-02 12:00:00' "
+        "WHERE name LIKE '0008_%'"
+    )
+    imports.create_run(
+        conn,
+        datetime(2026, 12, 30, 12, tzinfo=UTC),
+        "invented.xlsx",
+        {},
+        [],
+        [],
+    )
+    row(portfolio, "2026-12-30", "100", "90")
+    row(portfolio, LAST, "1100", "900")
+    said = (
+        "Each row counts holdings, other holdings and cash, except perhaps that of "
+        "30 Dec 2026, the day of the import: the app cannot tell whether it or the "
+        "spreadsheet wrote that row, and one it wrote itself before the upgrade "
+        "counts holdings only. CPF and SRS are not in any row."
+    )
+    assert said in visible_text(page(auth_client))
+
+    holdings_only(portfolio, "2026-12-29")
+    text = visible_text(page(auth_client))
+    assert (
+        "Each row without that mark counts holdings, other holdings and cash, "
+        "except perhaps that of 30 Dec 2026, " in text
+    )

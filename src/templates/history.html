@@ -183,11 +183,8 @@
             {% else %}<span></span>{% endif %}
           </nav>
         {% endif %}
-        {% if holdings_only %}
-          <p class="footnote days-note">Each row without that mark counts holdings, other holdings and cash. CPF and SRS are not in any row.</p>
-        {% else %}
-          <p class="footnote days-note">Each row counts holdings, other holdings and cash. CPF and SRS are not in it.</p>
-        {% endif %}
+        <p class="footnote days-note">Each row{% if holdings_only %} without that mark{% endif %} counts holdings, other holdings and cash
+          {%- if unsure %}, except perhaps that of {{ fmt_date(unsure) }}, the day of the import: the app cannot tell whether it or the spreadsheet wrote that row, and one it wrote itself before the upgrade counts holdings only{% endif %}. CPF and SRS are not in {{ "any row" if holdings_only or unsure else "it" }}.</p>
       </section>
     </div>
   {% endif %}

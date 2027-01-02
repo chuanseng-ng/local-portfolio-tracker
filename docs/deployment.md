@@ -176,9 +176,19 @@ Things to know:
   changed. Rows imported from the spreadsheet already counted all three and are
   not marked.
   - Which rows they are is worked out from when the database was upgraded, in
-    `PORTFOLIO_TIMEZONE` and against `PORTFOLIO_DAILY_JOB_TIME`. If the app was
-    stopped on the upgrade day and first started again after the job time, that
-    day's row, if it has one, is marked too.
+    `PORTFOLIO_TIMEZONE` and against `PORTFOLIO_DAILY_JOB_TIME`. The upgrade day's
+    row, if it has one, can be marked although it counted all three: if the app
+    was stopped and first started again after the job time, or if the old version
+    skipped the day for want of an exchange rate and the new one wrote it later.
+  - A row of the day of an import made before the upgrade is marked only where its
+    figures show it: all of them nothing, or a cost below its cash. A row of
+    nothing from before that day, after rows that held something, is marked too.
+    Otherwise the app cannot tell whether the spreadsheet or the app wrote the
+    import day's row, so it is not marked, and History says that it may count
+    holdings only.
+  - If the times of the upgrade or of the import cannot be read from the database,
+    nothing is marked and the log says so; earlier rows may then count holdings
+    only.
 - **Unlisted instruments.** The upgrade that added the "Not listed on an exchange"
   mark set it on every instrument that had no ticker; untick it where that is
   wrong.
