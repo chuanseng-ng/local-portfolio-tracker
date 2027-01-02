@@ -14,7 +14,7 @@ the app (or recreate the container) after changing one. There is no config file.
 | `PORTFOLIO_PORT` | `7171` | `PORTFOLIO_PORT` applies when running `python src/main.py` directly; the container image always listens on 7171 inside the container, and the host port is chosen by the port mapping (e.g. `-p 8000:7171`). |
 | `PORTFOLIO_TIMEZONE` | `Asia/Singapore` | The IANA name of your time zone, e.g. `Europe/London`. It decides what "today" is: the latest date a transaction can have, the date of a manual price and when prices and rates are old. The server's and the browser's own zones are not used. |
 | `PORTFOLIO_DEMO` | `false` | `true` fills a database that holds nothing yet (no instruments, transactions, cash, other holdings, balances or history) with invented data: holdings, cash, other holdings and about 13 months of daily history. Use a data directory of its own: demo rows are not marked, so they cannot be told from yours afterwards. Demo mode uses a stand-in price feed and never calls Yahoo. |
-| `PORTFOLIO_FEED` | `yahoo` | Where prices and exchange rates come from. `yahoo` asks Yahoo Finance's unofficial interface, which may stop working; only the ticker or currency pair is sent (with the dates of a year, for past exchange rates). `off` fetches nothing. The price of a holding marked as expired is not asked for. |
+| `PORTFOLIO_FEED` | `yahoo` | Where prices and exchange rates come from. `yahoo` asks Yahoo Finance's unofficial interface, which may stop working; only the ticker or currency pair is sent (with a span of dates, for past exchange rates). `off` fetches nothing. The price of a holding marked as expired is not asked for. |
 | `PORTFOLIO_DAILY_JOB_TIME` | `00:05` | The time of day, 24-hour `HH:MM` in `PORTFOLIO_TIMEZONE`, of the daily job: price fetch, the day's totals and a backup (see [deployment](deployment.md#the-daily-job-and-backups)). |
 
 With `yahoo`, the same request for a ticker also brings its dividends. The
@@ -29,6 +29,10 @@ read unless the feed names the dividend's currency. Real feed answers have not
 been checked from the development environment, so look over the first refresh.
 If the feed refuses the request that includes dividends, the price alone is
 asked for.
+
+Demo data is added only to a database that holds nothing yet: to get what is new
+in a demo made earlier with `make demo`, delete `data/demo`. `make run` keeps your
+own records in `data/`.
 
 A true/false setting accepts `true`, `false`, `1`, `0`, `yes`, `no`, `on`, `off`.
 

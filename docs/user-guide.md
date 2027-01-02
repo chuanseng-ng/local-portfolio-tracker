@@ -2,6 +2,7 @@
 
 ## Contents
 
+- [What the pages show](#what-the-pages-show)
 - [Find your way around](#find-your-way-around)
 - [Read a day off the charts](#read-a-day-off-the-charts)
 - [Add a buy](#add-a-buy)
@@ -20,6 +21,99 @@
 - [Restore from a backup](#restore-from-a-backup)
 - [Restore from an export](#restore-from-an-export)
 
+## What the pages show
+
+Every name and figure in the pictures is invented
+([how they were made](images/README.md)). Totals are in Singapore dollars (S$).
+Holdings are grouped into markets. The app starts with four: SGD, USD, UK
+(London-listed funds priced in US dollars) and TWD. You can add, hide or remove
+markets on the Markets page.
+
+### Summary
+
+The first page says what your holdings are worth and how that compares with what
+you paid, market by market. Once there is cash, an other holding or a CPF or SRS
+balance, "Everything together" adds them up. Below that are realised gain,
+dividends collected, expected yearly dividends and yield on cost, and a small
+chart of the last year. Warnings say what is old, missing or left out.
+
+![Lower half of the summary: everything together, realised gain and dividends, and a chart of value against cost](images/summary-together.png)
+
+### Holdings
+
+One page per market: units, average cost, last price, value and unrealised gain,
+with a bar drawing cost against value. Holdings can be sorted, and closed ones
+shown. Each has its own page with its transactions, its details and the price in
+use.
+
+![Holdings page for the SGD market, listing five invented companies with their units, cost, value and gain](images/holdings.png)
+
+### Transactions
+
+Buy, Sell, Div and Split. The form shows the effect on your position before you
+save, and the latest change can be undone. The list can be filtered. A sale of
+more units than were held on the date chosen is refused, by the form and by the
+server.
+
+![List of transactions, newest first, with dividends, sales and purchases](images/transactions.png)
+
+### Cash
+
+A ledger in S$, each entry with the balance after it. A Buy, Sell or Div can
+write its own entry here.
+
+![Cash ledger with money paid in, purchases, dividends and a running balance](images/cash.png)
+
+### History and Yearly
+
+History draws value against cost over one month, six months, a year or all of it,
+with dividends by week, month or year. The line is built from one row a day,
+written by the daily job or imported from the spreadsheet. Yearly shows
+dividends and realised gain for each year, by market.
+
+![History page: a line chart of value above cost over twelve months](images/history.png)
+
+![Yearly page: bars and a table of dividends and realised gain for 2026 and 2025](images/yearly.png)
+
+### Other assets and unlisted things
+
+"Other assets" records things as a cost and a current value (fund, private
+shares, property, fixed deposit, insurance policy, crypto or other), and holds
+CPF and SRS balances. An instrument marked "Not listed on an exchange" records
+buys and dividends as for a share, with a price you type
+([which to use](#add-something-that-is-not-listed)).
+
+![Other assets page with holdings grouped by type, each with cost, value and the date it was updated](images/other-assets.png)
+
+![Page of an unlisted fund, valued at a price typed by the owner](images/instrument-unlisted.png)
+
+### Import, export and restore
+
+The [import](#import-the-spreadsheet) reads the old spreadsheet from an .xlsx
+download and writes nothing until you confirm. The [export](#export-your-data)
+holds everything you have recorded, as one workbook or as CSV files in a .zip,
+and the .zip can be [restored](#restore-from-an-export).
+
+![Export page with buttons for a workbook and for CSV files](images/export.png)
+
+### Prices
+
+Prices, exchange rates and dividends come from Yahoo Finance's unofficial
+interface, once a day and when you press "Refresh prices" (at most once a
+minute). You can type a price for any instrument. The feed can be switched off.
+
+### Dark theme, hidden amounts and phones
+
+The theme follows your device until you press the moon button. "Hide" replaces
+every money amount with dots, for looking in public; percentages and units stay.
+On a narrow screen the menu moves to the bottom.
+
+![Summary page in the dark theme](images/summary-dark.png)
+
+| Summary | Holdings | Amounts hidden |
+| --- | --- | --- |
+| ![Summary on a phone](images/phone-summary.png) | ![SGD holdings on a phone](images/phone-holdings.png) | ![Summary on a phone with amounts replaced by dots](images/phone-hidden.png) |
+
 ## Find your way around
 
 On a wide screen the top bar has Summary, Holdings, Transactions, Cash and More.
@@ -33,7 +127,8 @@ button switches the theme; both are remembered on that device.
 On History and on the summary's chart, point at the chart or drag across it to
 see the date, value, cost and gain or loss of the day nearest that place. From
 the keyboard, reach the chart with Tab, move with Left, Right, Home and End, and
-press Escape to clear.
+press Escape to clear. The summary's chart is also a link: a click or tap on it
+opens History, while a drag only reads.
 
 Every day that has a row can be read, on the summary and in any range of History
 that holds up to 800 rows, which is more than two years. A longer range is drawn
@@ -235,6 +330,8 @@ Do not import into a demo database: demo data counts as data.
    maintains the app.
 
 ![Import check showing what would be imported](images/import-check.png)
+
+![Import report saying the app's figures match the spreadsheet's](images/import-report.png)
 
 The spreadsheet's other holdings arrive under Other assets with the type "fund";
 open one to change it.
