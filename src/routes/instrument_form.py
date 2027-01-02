@@ -38,11 +38,13 @@ FIELDS = (
     "market",
     "category",
     "sector",
+    "unlisted",
     "ticker",
     "manual_price",
     "annual_dividend_per_unit",
 )
 _PRICE_DP = 6
+NO_PRICE_NO_TICKER = "Enter a price, since this has no ticker."
 UNKNOWN_TICKER = (
     "No instrument was found for {}. Check the symbol and its exchange suffix, "
     "such as .SI for Singapore."
@@ -58,6 +60,7 @@ class Details:
     ticker: str | None
     manual_price: Decimal | None
     annual_dividend_per_unit: Decimal | None
+    unlisted: bool = False
     use_own_dividend: bool = False  # over the price feed's
 
 
@@ -158,13 +161,22 @@ def _read(
     if len(sector) > MAX_LENGTHS["sector"]:
         errors["sector"] = f"At most {MAX_LENGTHS['sector']} characters"
 
-    ticker = _typed_ticker(form.get("ticker", ""))
+    unlisted = form.get("unlisted") == "1"
+    # Whatever was sent with the box ticked: without script the field still is.
+    ticker = "" if unlisted else _typed_ticker(form.get("ticker", ""))
     if len(ticker) > MAX_LENGTHS["ticker"]:
         errors["ticker"] = f"At most {MAX_LENGTHS['ticker']} characters"
     # Which rules out "." and "..", that a URL would read as a folder.
     elif ticker and not any(c.isalnum() for c in ticker):
         errors["ticker"] = "A ticker needs at least one letter or number"
 
+    # An unlisted one may have no price, as the upgrade leaves some, and stay
+    # so; one that has a price cannot be left without.
+    needs_price = unlisted and (
+        instrument is None
+        or not instrument.unlisted
+        or instrument.manual_price is not None
+    )
     numbers: dict[str, Decimal | None] = {}
     for key, allow_zero in (
         ("manual_price", False),
@@ -179,7 +191,10 @@ def _read(
                 )
             except ValueError as error:
                 errors[key] = str(error)
-    use_own = bool(form.get("use_my_dividend"))
+        elif needs_price and key == "manual_price":
+            errors[key] = NO_PRICE_NO_TICKER
+    # There is no figure of the feed's to set aside for an unlisted one.
+    use_own = not unlisted and bool(form.get("use_my_dividend"))
     if use_own and not form.get("annual_dividend_per_unit", "").strip():
         errors["annual_dividend_per_unit"] = "Enter your yearly dividend figure."
 
@@ -193,6 +208,7 @@ def _read(
         ticker or None,
         numbers["manual_price"],
         numbers["annual_dividend_per_unit"],
+        unlisted,
         use_own,
     ), errors
 
@@ -300,6 +316,7 @@ def _write(
         manual_price=details.manual_price,
         annual_dividend_per_unit=details.annual_dividend_per_unit,
         today=today,
+        unlisted=details.unlisted,
         use_own_dividend=details.use_own_dividend,
     )
     return instrument_id, ticker

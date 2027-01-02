@@ -981,6 +981,12 @@ main.page {
     font-size: var(--text-small);
 }
 
+/* "Not listed on an exchange" swaps what is asked for, with or without script. */
+.instrument-form:has(#unlisted:checked) .listed-only,
+.instrument-form:not(:has(#unlisted:checked)) .unlisted-only {
+    display: none;
+}
+
 /* --- components: the bars -------------------------------------------------- */
 
 .svg-defs {
@@ -1232,6 +1238,41 @@ a.ledger-row:hover .entry,
     list-style: none;
 }
 
+/* A type's heading, its holdings and what they come to. */
+.asset-kind {
+    margin: 0;
+    padding: 0.75rem var(--pad) 0.375rem;
+    border-top: 1px solid var(--ink-soft);
+    font-size: var(--text-large);
+    font-weight: 700;
+}
+
+.asset-subtotal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding: 0.5rem var(--pad) 0.625rem;
+    border-top: 1px solid var(--rule);
+    font-weight: 600;
+}
+
+.asset-subtotal .row-figure {
+    margin-left: auto;
+    font-weight: 600;
+}
+
+.asset-subtotal-cost {
+    flex-basis: 100%;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    font-stretch: var(--narrow);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+    text-align: right;
+}
+
 /* The name and what it is worth; under them, across the whole width, what it
    cost, then the dates and remarks, with "Update" at the foot. */
 .asset-row {
@@ -1370,6 +1411,35 @@ a.ledger-row:hover .entry,
 .together-total .together-row,
 .together-total .row-figure {
     font-weight: 700;
+}
+
+/* A type of other holding: indented under their line, which counts it. */
+.together-list > li.together-part {
+    border-bottom: 0;
+}
+
+.together-list > li:has(+ .together-part) {
+    border-bottom: 0;
+}
+
+.together-list > li.together-part:not(:has(+ .together-part)) {
+    border-bottom: 1px solid var(--rule);
+}
+
+.together-part .together-row {
+    min-height: 0;
+    margin: 0;
+    padding: 0.125rem 0 0.125rem 1.25rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+}
+
+.together-part .row-figure {
+    font-size: var(--text-small);
+}
+
+.together-list > li.together-part:not(:has(+ .together-part)) .together-row {
+    padding-bottom: 0.5rem;
 }
 
 .bar-key {

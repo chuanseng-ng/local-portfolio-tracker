@@ -96,6 +96,17 @@ def test_everything_is_written(
     assert imports.get_run(conn, run_id + 1) is None
 
 
+def test_an_instrument_without_a_ticker_is_unlisted(
+    conn: sqlite3.Connection, parsed: ParsedWorkbook
+) -> None:
+    run_import(conn, parsed, "a.xlsx", NOW)
+    rows = conn.execute("SELECT ticker, unlisted FROM instruments").fetchall()
+    assert {bool(row["unlisted"]) for row in rows} == {True, False}
+    assert all(bool(row["unlisted"]) == (row["ticker"] is None) for row in rows)
+    kinds = conn.execute("SELECT DISTINCT kind FROM manual_holdings").fetchall()
+    assert [row["kind"] for row in kinds] == ["fund"]
+
+
 def test_what_is_written(conn: sqlite3.Connection, parsed: ParsedWorkbook) -> None:
     run_import(conn, parsed, "a.xlsx", NOW)
     orchid = instruments.find_by_name(conn, "SGD", "Orchid Bank")

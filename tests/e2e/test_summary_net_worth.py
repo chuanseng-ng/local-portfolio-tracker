@@ -74,7 +74,7 @@ def test_the_block_fits_and_its_rows_lead_to_their_pages(
     page.set_viewport_size(NARROW)
     for label, path in (
         ("Listed holdings", "/holdings/SGD"),
-        ("Unlisted funds", "/other-assets#unlisted"),
+        ("Other holdings", "/other-assets#unlisted"),
         ("Cash", "/cash"),
         ("CPF and SRS", "/other-assets#cpf"),
     ):

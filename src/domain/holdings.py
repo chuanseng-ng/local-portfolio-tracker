@@ -66,7 +66,9 @@ def load_holding(
         return Price(source, amount, day, adjusted)
 
     manual = instrument.manual_price
-    feed = prices.latest_feed_price(conn, instrument.id)
+    feed = (
+        None if instrument.unlisted else prices.latest_feed_price(conn, instrument.id)
+    )
     used, unused = choose_price(
         None
         if manual is None
@@ -75,8 +77,9 @@ def load_holding(
     )
     source = used.source if used else None
     # Per present-day unit, as a price is: a split since the feed was asked.
-    feed_dividend = instrument.feed_dividend
-    checked = instrument.feed_dividend_checked
+    # An unlisted one's yearly dividend is only ever the owner's figure.
+    feed_dividend = None if instrument.unlisted else instrument.feed_dividend
+    checked = None if instrument.unlisted else instrument.feed_dividend_checked
     dividend_split = False
     if feed_dividend and feed_dividend.per_unit is not None:
         amount, dividend_split = adjust_price_for_splits(

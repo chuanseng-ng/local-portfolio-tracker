@@ -101,7 +101,7 @@ def add_cash_entry(conn: sqlite3.Connection, entry: CashEntry) -> None:
 
 
 def add_unlisted(conn: sqlite3.Connection, item: Unlisted, as_of: dt.date) -> None:
-    """The spreadsheet's unlisted funds are in the base currency."""
+    """The spreadsheet's unlisted funds, which are in the base currency."""
     other_assets.add_fund(
         conn,
         other_assets.UnlistedFund(

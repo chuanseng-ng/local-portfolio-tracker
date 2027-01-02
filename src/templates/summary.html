@@ -9,9 +9,11 @@
     <ul class="together-list">
       {% for line in together %}
         {% set figure %}<span class="row-figure{% if trend(line.amount) == 'loss' %} loss{% endif %}">{{ money(line.amount, "S$") }}</span>{% endset %}
-        <li{% if not line.href %} class="together-total"{% endif %}>
+        <li{% if line.part %} class="together-part"{% elif not line.href %} class="together-total"{% endif %}>
           {% if line.href %}
             <a class="together-row" href="{{ line.href }}"><span class="together-label">{{ line.label }}</span> {{ figure }}</a>
+          {% elif line.part %}
+            <p class="together-row"><span><span class="visually-hidden">of which </span>{{ line.label }}</span> {{ figure }}</p>
           {% else %}
             <p class="together-row"><span>{{ line.label }}</span> {{ figure }}</p>
           {% endif %}
@@ -19,11 +21,11 @@
       {% endfor %}
     </ul>
     {% if left_out == 1 %}
-      <p class="warning">1 unlisted fund has no exchange rate and is left out.</p>
+      <p class="warning">1 other holding has no exchange rate and is left out.</p>
     {% elif left_out %}
-      <p class="warning">{{ left_out }} unlisted funds have no exchange rate and are left out.</p>
+      <p class="warning">{{ left_out }} other holdings have no exchange rate and are left out.</p>
     {% endif %}
-    {{ stale_warning(stale_funds, "unlisted fund") }}
+    {{ stale_warning(stale_funds, "other holding") }}
     {{ stale_warning(stale_balances, "CPF or SRS balance") }}
   </section>
 {% endmacro %}

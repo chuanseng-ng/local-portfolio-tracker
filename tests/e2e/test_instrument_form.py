@@ -77,7 +77,7 @@ def test_an_unknown_ticker_and_another_currency(
     expect(page.locator(".ticker-check")).to_contain_text(
         "This ticker trades in USD, but SGD holdings are in SGD."
     )
-    tall_enough(page, ".check-line")
+    tall_enough(page, ".ticker-check .check-line")
     assert width_of(page) <= NARROW["width"]
     assert low_contrast(page) == []
     # The box is required: the browser holds the form back until it is ticked.

@@ -19,6 +19,7 @@ from domain.summary import Bucket, bucket_for_market, totals
 from importer.service import database_is_empty
 from repository import cash_entries, markets, other_assets, snapshots
 from repository.markets import Market
+from repository.other_assets import KINDS
 from routes.portfolio import MARKET_LABELS, Rate, refresh_panel, today
 from setup.auth import login_required
 from setup.db import get_db
@@ -55,23 +56,31 @@ class Line:
     label: str
     amount: Decimal
     href: str | None = None
+    part: bool = False  # part of the row above, already counted in it
 
 
 def _lines(
-    worth: NetWorth, *, listed: bool, unlisted: bool, cash: bool, retirement: bool
+    worth: NetWorth, *, listed: bool, kinds: set[str], cash: bool, retirement: bool
 ) -> list[Line]:
     """The block's rows, those of empty sections left out, which hold nothing.
     ``worth`` is in cents throughout, so the block adds up to the cent.
+
+    ``kinds`` are the types of the other holdings there are; with more than one,
+    each that has something counted is listed under their line.
     """
     holdings = url_for("holdings.holdings", market_code="SGD")
     others = url_for("other_assets.index", _anchor="unlisted")
-    parts = [
-        Line("Listed holdings", worth.listed.value, holdings),
-        Line("Unlisted funds", worth.unlisted.value, others),
-        Line("Cash", worth.cash, url_for("cash.index")),
-    ]
-    present = (listed, unlisted, cash)
-    lines = [line for line, there in zip(parts, present, strict=True) if there]
+    lines = []
+    if listed:
+        lines.append(Line("Listed holdings", worth.listed.value, holdings))
+    if kinds:
+        lines.append(Line("Other holdings", worth.unlisted.value, others))
+    if len(kinds) > 1:
+        lines += [
+            Line(KINDS[kind], bucket.value, part=True) for kind, bucket in worth.kinds
+        ]
+    if cash:
+        lines.append(Line("Cash", worth.cash, url_for("cash.index")))
     if lines:
         lines.append(Line("Total", worth.invested_value))
     if retirement:
@@ -174,7 +183,7 @@ def summary() -> ResponseReturnValue:
         _lines(
             worth,
             listed=bool(rows),
-            unlisted=bool(funds),
+            kinds={fund.kind for fund in funds},
             cash=has_cash,
             retirement=bool(balances),
         )

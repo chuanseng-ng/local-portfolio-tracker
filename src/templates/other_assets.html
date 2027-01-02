@@ -19,9 +19,9 @@
   {% if not funds and not balances %}
     <div class="part">
       <p class="statement">Nothing here yet.</p>
-      <p class="aside">Keep unlisted funds, CPF accounts and SRS here, and the summary counts them.</p>
+      <p class="aside">Keep other holdings, CPF accounts and SRS here, and the summary counts them.</p>
       <div class="asset-adds">
-        <a class="btn btn-primary" href="{{ url_for('other_assets.new_fund') }}">Add a fund</a>
+        <a class="btn btn-primary" href="{{ url_for('other_assets.new_fund') }}">Add a holding</a>
         <a class="btn btn-secondary" href="{{ url_for('other_assets.new_balance') }}">Add a balance</a>
       </div>
     </div>
@@ -29,24 +29,26 @@
     <div class="part">
       <p class="statement">Outside the market you have
         {%- if funds and worth.left_out|length == funds|length %}
-          {%- if funds|length == 1 %} 1 unlisted fund, left out because it has no exchange rate
-          {%- else %} {{ funds|length }} unlisted funds, left out because they have no exchange rate{% endif %}
+          {%- if funds|length == 1 %} 1 other holding, left out because it has no exchange rate
+          {%- else %} {{ funds|length }} other holdings, left out because they have no exchange rate{% endif %}
           {%- if balances %}, and{% endif %}
-        {%- elif funds %} <strong>{{ money(worth.unlisted.value, "S$") }}</strong> in unlisted funds
+        {%- elif funds %} <strong>{{ money(worth.unlisted.value, "S$") }}</strong> in other holdings
           {%- if balances %}, and{% endif %}{% endif %}
         {%- if balances %} <strong>{{ money(worth.retirement, "S$") }}</strong> in CPF and SRS{% endif %}.</p>
     </div>
 
     <section class="assets" aria-labelledby="unlisted">
       <div class="assets-head">
-        <h2 id="unlisted">Unlisted funds</h2>
-        <a class="btn btn-secondary" href="{{ url_for('other_assets.new_fund') }}">Add a fund</a>
+        <h2 id="unlisted">Other holdings</h2>
+        <a class="btn btn-secondary" href="{{ url_for('other_assets.new_fund') }}">Add a holding</a>
       </div>
       {% if not funds %}
-        <p class="assets-empty">No unlisted funds yet.</p>
+        <p class="assets-empty">No other holdings yet.</p>
       {% else %}
+        {% for group in groups %}
+        <h3 class="asset-kind">{{ group.label }}</h3>
         <ul class="asset-list">
-          {% for row in funds %}
+          {% for row in group.rows %}
             {% set fund = row.fund %}
             <li class="asset-row">
               <span class="row-name">{{ fund.name }}</span>
@@ -68,7 +70,16 @@
             </li>
           {% endfor %}
         </ul>
-        <p class="asset-total"><span>Total in unlisted funds</span> <span class="row-figure">{{ money(worth.unlisted.value, "S$") }}</span></p>
+        {#- With one type the section's total says it. #}
+        {% if groups|length > 1 and group.total %}
+          <p class="asset-subtotal">
+            <span>{{ group.label }} subtotal</span>
+            <span class="row-figure">{{ money(group.total.value, "S$") }}</span>
+            <span class="asset-subtotal-cost">cost {{ money(group.total.cost, "S$") }}</span>
+          </p>
+        {% endif %}
+        {% endfor %}
+        <p class="asset-total"><span>Total in other holdings</span> <span class="row-figure">{{ money(worth.unlisted.value, "S$") }}</span></p>
         {% set old_rates = rates|selectattr("old")|list %}
         {% if worth.left_out or old_rates or rates %}
           <div class="assets-notes">

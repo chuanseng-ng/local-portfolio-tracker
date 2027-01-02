@@ -88,13 +88,15 @@
 {%- endmacro %}
 
 {#- Which price is in use on the instrument page, and why not the other. -#}
-{% macro price_in_use(used, unused, symbol) -%}
+{% macro price_in_use(used, unused, symbol, unlisted=false) -%}
   {%- macro figure(which) -%}
     {{ price(which.amount, symbol) }}{% if which.split_adjusted %} (split-adjusted){% endif %}
   {%- endmacro -%}
-  <p class="soft mt-2 price-in-use">Using {{ "your manual price of" if used.source == "manual" else "the price feed's" }}
+  <p class="soft mt-2 price-in-use">Using {{ "your price of" if unlisted else "your manual price of" if used.source == "manual" else "the price feed's" }}
     {{ figure(used) }}{% if used.date %} from {{ fmt_date(used.date) }}{% endif %}.
-    {%- if unused and unused.source == "manual" %}
+    {%- if unlisted %}
+    This is not listed, so the price feed is not asked.
+    {%- elif unused and unused.source == "manual" %}
     Your manual price of {{ figure(unused) }} from {{ fmt_date(unused.date) }} is older and is not used.
     {%- elif unused and unused.date == used.date %}
     The price feed's {{ figure(unused) }} is from {{ fmt_date(unused.date) }} too; on the same day yours is used.
@@ -132,12 +134,13 @@
 {%- endmacro %}
 
 {#- Where a held position's price comes from, and what is wrong with its ticker,
-    when that is worth saying. -#}
+    when that is worth saying. An unlisted one's price is always typed: the page
+    tags it "unlisted" itself. -#}
 {% macro price_tag(holding) -%}
   {%- set source = holding.valuation.price_source -%}
   {%- set day = holding.price_date -%}
   {%- if source is none %}<span class="tag">no price</span>
-  {%- elif source == "manual" %}<span class="tag">manual price</span>
+  {%- elif source == "manual" %}{% if not holding.instrument.unlisted %}<span class="tag">manual price</span>{% endif %}
   {%- elif holding.stale %}<span class="tag">stale since {{ day.day }} {{ day.strftime("%b") }}</span>
   {%- elif holding.old %}<span class="tag">price from {{ day.day }} {{ day.strftime("%b") }}</span>
   {%- endif -%}

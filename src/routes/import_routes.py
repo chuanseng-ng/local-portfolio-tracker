@@ -85,7 +85,7 @@ _KINDS = (
     ("transactions", "Transactions"),
     ("cash_entries", "Cash entries"),
     ("history", "History rows"),
-    ("unlisted", "Unlisted holdings"),
+    ("unlisted", "Other holdings"),
     ("retirement", "CPF and SRS balances"),
     ("rates", "Exchange rates"),
 )

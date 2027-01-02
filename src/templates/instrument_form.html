@@ -9,7 +9,7 @@
     <a class="back-link" href="{{ url_for('holdings.holdings', market_code=form.get('market') if form.get('market') in codes else 'SGD') }}">Back to holdings</a>
   {% endif %}
 
-  <form class="sheet sheet-form" method="post" action="{{ url_for('instrument.new') }}">
+  <form class="sheet sheet-form instrument-form" method="post" action="{{ url_for('instrument.new') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="submission_id" value="{{ submission_id }}">
     {% if then %}<input type="hidden" name="then" value="{{ then }}">{% endif %}
@@ -23,4 +23,8 @@
       <div class="form-save">{{ instrument_save(check, "Save instrument") }}</div>
     </div>
   </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/instrument_form.js') }}"></script>
 {% endblock %}

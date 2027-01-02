@@ -1,4 +1,8 @@
-"""Unlisted funds, CPF and SRS balances. Writes are left for the caller to commit."""
+"""Other holdings, CPF and SRS balances. Writes are left for the caller to commit.
+
+An "other holding" was once only ever an unlisted fund, and the table and the
+names here still say fund.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +13,16 @@ from decimal import Decimal
 
 # The order the accounts are listed in; any other comes after, by name.
 ACCOUNTS = ("Ordinary", "OA - Invest", "Special", "Medisave", "Retirement", "SRS")
+# What an other holding may be, with its label, in the order they are listed.
+KINDS = {
+    "fund": "Fund",
+    "private_shares": "Private shares",
+    "property": "Property",
+    "fixed_deposit": "Fixed deposit",
+    "insurance": "Insurance policy",
+    "crypto": "Crypto",
+    "other": "Other",
+}
 
 
 class DuplicateAccount(ValueError):
@@ -24,6 +38,7 @@ class UnlistedFund:
     value: Decimal
     remarks: str | None
     as_of: date
+    kind: str = "fund"  # one of ``KINDS``
 
 
 @dataclass(frozen=True)
@@ -44,6 +59,7 @@ def _fund(row: sqlite3.Row) -> UnlistedFund:
         value=Decimal(row["current_value"]),
         remarks=row["remarks"],
         as_of=date.fromisoformat(row["as_of_date"]),
+        kind=row["kind"],
     )
 
 
@@ -65,6 +81,7 @@ def _fund_values(fund: UnlistedFund) -> tuple[str | None, ...]:
         str(fund.value),
         fund.remarks,
         fund.as_of.isoformat(),
+        fund.kind,
     )
 
 
@@ -107,7 +124,7 @@ def add_fund(conn: sqlite3.Connection, fund: UnlistedFund) -> int:
     cursor = conn.execute(
         # A NULL id makes SQLite choose one.
         "INSERT INTO manual_holdings (id, name, currency, cost, current_value, "
-        "remarks, as_of_date) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "remarks, as_of_date, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (fund.id, *_fund_values(fund)),
     )
     assert cursor.lastrowid is not None  # noqa: S101 - always set by an INSERT
@@ -117,11 +134,11 @@ def add_fund(conn: sqlite3.Connection, fund: UnlistedFund) -> int:
 def update_fund(conn: sqlite3.Connection, fund: UnlistedFund) -> None:
     cursor = conn.execute(
         "UPDATE manual_holdings SET name = ?, currency = ?, cost = ?, "
-        "current_value = ?, remarks = ?, as_of_date = ? WHERE id = ?",
+        "current_value = ?, remarks = ?, as_of_date = ?, kind = ? WHERE id = ?",
         (*_fund_values(fund), fund.id),
     )
     if not cursor.rowcount:
-        raise LookupError(f"No unlisted fund {fund.id}")
+        raise LookupError(f"No other holding {fund.id}")
 
 
 def delete_fund(conn: sqlite3.Connection, id: int) -> None:

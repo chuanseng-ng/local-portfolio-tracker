@@ -1,6 +1,6 @@
 """Everything the owner has, in the base currency, added up.
 
-``invested`` is the listed holdings, the unlisted funds and the cash: what the
+``invested`` is the listed holdings, the other holdings and the cash: what the
 spreadsheet calls Total, and what a row of history records. CPF and SRS come on
 top of it in ``with_retirement``.
 """
@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from domain.cash import cents
 from domain.conversion import BASE_CURRENCY
-from repository.other_assets import RetirementBalance, UnlistedFund
+from repository.other_assets import KINDS, RetirementBalance, UnlistedFund
 
 # A figure older than this is "not updated lately".
 STALE_AFTER = timedelta(days=90)
@@ -32,8 +32,11 @@ class NetWorth:
     unlisted: Bucket
     cash: Decimal
     retirement: Decimal
-    left_out: tuple[str, ...]  # unlisted funds with no rate
+    left_out: tuple[str, ...]  # other holdings with no rate
     stale: tuple[str, ...]  # names not updated in over 90 days
+    # The parts of ``unlisted``, by type in the order of the labels; only types
+    # with something counted in them.
+    kinds: tuple[tuple[str, Bucket], ...] = ()
 
     @property
     def invested_cost(self) -> Decimal:
@@ -64,6 +67,13 @@ def converted(
     return Bucket(cents(fund.cost * rate), cents(fund.value * rate)), rate
 
 
+def _sum(buckets: Sequence[Bucket]) -> Bucket:
+    return Bucket(
+        sum((b.cost for b in buckets), Decimal(0)),
+        sum((b.value for b in buckets), Decimal(0)),
+    )
+
+
 def net_worth(
     listed: Bucket,
     funds: Sequence[UnlistedFund],
@@ -79,10 +89,12 @@ def net_worth(
     history.
     """
     found = [(fund, converted(fund, rates)) for fund in funds]
-    buckets = [made[0] for _, made in found if made]
-    unlisted = Bucket(
-        sum((b.cost for b in buckets), Decimal(0)),
-        sum((b.value for b in buckets), Decimal(0)),
+    counted = [(fund.kind, made[0]) for fund, made in found if made]
+    unlisted = _sum([bucket for _, bucket in counted])
+    kinds = tuple(
+        (kind, _sum(of_kind))
+        for kind in KINDS
+        if (of_kind := [bucket for k, bucket in counted if k == kind])
     )
     dated = [(f.name, f.as_of) for f in funds]
     dated += [(b.account, b.as_of) for b in balances]
@@ -93,4 +105,5 @@ def net_worth(
         retirement=sum((cents(b.amount) for b in balances), Decimal(0)),
         left_out=tuple(fund.name for fund, made in found if not made),
         stale=tuple(name for name, as_of in dated if is_stale(as_of, today)),
+        kinds=kinds,
     )

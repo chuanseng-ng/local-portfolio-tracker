@@ -26,6 +26,7 @@ class Instrument:
     ticker_checked: bool  # the feed has answered for it, or the owner said so
     last_fetch_failed_on: dt.date | None  # None while the last fetch worked
     ticker_currency: str | None  # accepted for this ticker, if any has been
+    unlisted: bool = False  # not on an exchange: no ticker, never fetched
     dividend_date: dt.date | None = None  # when the yearly dividend was typed
     feed_dividend: FeedDividend | None = None  # None until the feed has answered
     feed_dividend_checked: dt.date | None = None  # when it last did
@@ -78,6 +79,7 @@ def _instrument(row: sqlite3.Row) -> Instrument:
             else None
         ),
         ticker_currency=row["ticker_currency"],
+        unlisted=bool(row["unlisted"]),
         dividend_date=_date(row["dividend_date"]),
         feed_dividend=_feed_dividend(row),
         feed_dividend_checked=_date(row["feed_dividend_checked"]),
@@ -87,7 +89,7 @@ def _instrument(row: sqlite3.Row) -> Instrument:
 
 
 def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
-    """Those to fetch a price for: not archived or expired, with a ticker.
+    """Those to fetch a price for: listed, not archived or expired, with a ticker.
 
     The one longest without a price comes first, so that a run that is cut short
     does not leave the same ones out each time: never priced, then the oldest
@@ -95,7 +97,7 @@ def list_for_feed(conn: sqlite3.Connection) -> list[Instrument]:
     """
     rows = conn.execute(
         "SELECT * FROM instruments "
-        "WHERE archived = 0 AND expired_on IS NULL "
+        "WHERE archived = 0 AND unlisted = 0 AND expired_on IS NULL "
         "AND trim(ifnull(ticker, '')) <> '' "
         # NULL, for none, sorts first.
         "ORDER BY (SELECT max(date) FROM prices WHERE source = 'feed' "
@@ -190,10 +192,13 @@ def update_details(
     manual_price: Decimal | None,
     annual_dividend_per_unit: Decimal | None,
     today: dt.date,
+    unlisted: bool = False,
     dividend_typed: bool = True,
     use_own_dividend: bool = False,
 ) -> None:
     """Save the edit form.
+
+    An unlisted instrument keeps no ticker, feed price or feed dividend.
 
     A manual price or yearly dividend is dated ``today`` when it is new. Saving
     the same figure again keeps its date, so that changing some other detail
@@ -207,6 +212,9 @@ def update_details(
     if old is None:
         raise LookupError(f"No instrument {id}")
     price_date = old.manual_price_date
+    if unlisted:
+        ticker = None
+        prices.delete_feed_prices(conn, id)
     if manual_price != old.manual_price:
         price_date = None if manual_price is None else today
     dividend_date = old.dividend_date
@@ -215,7 +223,7 @@ def update_details(
         dividend_date = today if dated else None
     if use_own_dividend and annual_dividend_per_unit is not None:
         dividend_date = today
-    if ticker != old.ticker:
+    if unlisted or ticker != old.ticker:
         conn.execute(
             "UPDATE instruments SET ticker_checked = 0, last_fetch_failed_on = NULL, "
             "ticker_currency = NULL, feed_dividend = NULL, "
@@ -225,12 +233,12 @@ def update_details(
             (id,),
         )
         # Only a ticker can have brought prices that belong to another.
-        if old.ticker:
+        if ticker != old.ticker and old.ticker:
             prices.delete_feed_prices(conn, id)
     conn.execute(
         "UPDATE instruments SET category = ?, sector = ?, ticker = ?, "
         "manual_price = ?, manual_price_date = ?, annual_dividend_per_unit = ?, "
-        "dividend_date = ? WHERE id = ?",
+        "unlisted = ?, dividend_date = ? WHERE id = ?",
         (
             category,
             sector,
@@ -238,6 +246,7 @@ def update_details(
             _text(manual_price),
             None if price_date is None else price_date.isoformat(),
             _text(annual_dividend_per_unit),
+            unlisted,
             None if dividend_date is None else dividend_date.isoformat(),
             id,
         ),

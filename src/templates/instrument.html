@@ -13,7 +13,8 @@
     <div class="part">
       <h1>{{ instrument.name }}</h1>
       <p class="aside">{{ [instrument.ticker, instrument.category, instrument.sector]|select|join(", ") }}.
-        All amounts in {{ symbol }}.</p>
+        All amounts in {{ symbol }}.
+        {%- if instrument.unlisted %} <span class="tag">unlisted</span>{% endif %}</p>
       {% if instrument.expired_on %}
         <p><span class="tag">expired {{ fmt_date(instrument.expired_on) }}</span></p>
       {% elif instrument.ticker and not instrument.ticker_checked %}
@@ -44,7 +45,7 @@
               <dd>{{ price(v.last_price, symbol) }}</dd>
             </div>
           </dl>
-          {% if holding.used and not instrument.expired_on %}{{ price_in_use(holding.used, holding.unused, symbol) }}{% endif %}
+          {% if holding.used and not instrument.expired_on %}{{ price_in_use(holding.used, holding.unused, symbol, instrument.unlisted) }}{% endif %}
           {% if instrument.ticker_currency and instrument.ticker_currency != market.currency %}
             <p class="soft mt-2">Prices for this ticker arrive in {{ instrument.ticker_currency }} and are converted at the latest rate.</p>
           {% endif %}
@@ -61,18 +62,22 @@
             <div><dt>Expected yearly dividends</dt><dd>{{ money(v.expected_annual_dividends, symbol) }}</dd></div>
             <div><dt>Yield on cost</dt><dd>{{ fmt_share(v.yield_on_cost) }}</dd></div>
           </dl>
-          {% if not instrument.expired_on %}{{ dividend_in_use(holding, symbol) }}{% endif %}
+          {% if not instrument.expired_on and not instrument.unlisted %}{{ dividend_in_use(holding, symbol) }}{% endif %}
         </section>
 
         <details class="disclosure" {% if errors or check %}open{% endif %}>
           <summary>Edit details</summary>
-          <form class="disclosure-body" method="post"
+          <form class="disclosure-body instrument-form" method="post"
                 action="{{ url_for('instrument.edit', instrument_id=instrument.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="submission_id" value="{{ submission_id }}">
             {% if errors.form %}<div class="flash flash-error" role="alert">{{ errors.form }}</div>{% endif %}
+            {% set used = holding.used %}
             {{ instrument_fields(form, errors, check, [], labels, categories, max_lengths,
-                                 fixed_market=market, symbol=symbol,
+                                 fixed_market=market, symbol=symbol, stored_ticker=instrument.ticker,
+                                 stored_price="" if instrument.manual_price is none else "{:f}".format(instrument.manual_price),
+                                 kept_price=used if used and used.source == "manual" else holding.unused if holding.unused and holding.unused.source == "manual" else none,
+                                 price_optional=instrument.unlisted and instrument.manual_price is none,
                                  offer_own=holding.dividend.feed and holding.dividend.feed.per_unit is not none) }}
             <div class="form-save">{{ instrument_save(check, "Save details") }}</div>
           </form>
@@ -125,4 +130,8 @@
       </section>
     </div>
   </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/instrument_form.js') }}"></script>
 {% endblock %}

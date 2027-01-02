@@ -71,6 +71,8 @@ def _write(
             manual_price=item.manual_price,
             annual_dividend_per_unit=item.annual_dividend_per_unit,
             today=parsed.as_of,
+            # The spreadsheet has no such column: no ticker means not listed.
+            unlisted=item.ticker is None,
             dividend_typed=False,
         )
         ids[item.market_code, item.name] = instrument_id

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import money %}
-{% set title = "Delete fund" if deleting else "Edit fund" if editing else "Add a fund" %}
+{% set title = "Delete holding" if deleting else "Edit holding" if editing else "Add a holding" %}
 {% block title %}{{ title }} — Portfolio{% endblock %}
 
-{% set first_invalid = ["name", "currency", "cost", "value", "as_of", "remarks"]
+{% set first_invalid = ["name", "kind", "currency", "cost","value", "as_of", "remarks"]
     |select("in", errors)|first|default("") %}
 
 {% macro error(name) %}
@@ -46,12 +46,12 @@
           <span>{{ editing.name }}, as of {{ fmt_date(editing.as_of) }}</span>
           <span class="row-figure">{{ money(editing.value, symbol) }}</span>
         </p>
-        <p>Delete this fund? You can undo it straight afterwards.</p>
+        <p>Delete this holding? You can undo it straight afterwards.</p>
         <form class="form-save" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="submission_id" value="{{ submission_id }}">
           <input type="hidden" name="version" value="{{ version }}">
-          <button type="submit" class="btn btn-danger">Delete fund</button>
+          <button type="submit" class="btn btn-danger">Delete holding</button>
         </form>
       {% else %}
         <form class="note-fields" method="post" novalidate>
@@ -67,6 +67,16 @@
             <input type="text" class="form-control{{ invalid('name') }}" id="name" name="name"
                    value="{{ form.get('name', '') }}" maxlength="{{ max_name }}" autocomplete="off"{{ state("name") }}>
             {{ error("name") }}
+          </div>
+
+          <div>
+            <label class="form-label" for="kind">Type</label>
+            <select class="form-select{{ invalid('kind') }}" id="kind" name="kind" required{{ state("kind") }}>
+              {% for value, label in kinds.items() %}
+                <option value="{{ value }}" {% if form.get("kind") == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            {{ error("kind") }}
           </div>
 
           <div>
@@ -98,10 +108,10 @@
             {{ error("remarks") }}
           </div>
 
-          <button type="submit" class="btn btn-primary btn-save">Save fund</button>
+          <button type="submit" class="btn btn-primary btn-save">Save holding</button>
         </form>
         {% if editing %}
-          <a class="line-link" href="{{ url_for('other_assets.confirm_delete_fund', item_id=editing.id) }}">Delete this fund</a>
+          <a class="line-link" href="{{ url_for('other_assets.confirm_delete_fund', item_id=editing.id) }}">Delete this holding</a>
         {% endif %}
       {% endif %}
     </div>

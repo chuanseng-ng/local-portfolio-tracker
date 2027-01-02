@@ -210,7 +210,7 @@ def test_checking_says_what_would_be_imported_and_writes_nothing(
         "Transactions 10",
         "Cash entries 2",
         "History rows 2",
-        "Unlisted holdings 2",
+        "Other holdings 2",
         "CPF and SRS balances 3",
         "Exchange rates 2",
     ):

@@ -1,4 +1,4 @@
-"""Unlisted funds and CPF: the page that lists both, and their forms."""
+"""Other holdings and CPF: the page that lists both, and their forms."""
 
 from __future__ import annotations
 
@@ -16,7 +16,12 @@ from werkzeug.wrappers import Response
 from domain.holdings import OLD_AFTER, rates_to_base
 from domain.net_worth import Bucket, converted, is_stale, net_worth
 from repository import markets, other_assets
-from repository.other_assets import ACCOUNTS, RetirementBalance, UnlistedFund
+from repository.other_assets import (
+    ACCOUNTS,
+    KINDS,
+    RetirementBalance,
+    UnlistedFund,
+)
 from routes import other_assets_form as forms
 from routes import saving
 from routes.cash_form import finer_than_cents
@@ -46,6 +51,15 @@ class FundRow:
         """The gain against cost, in the fund's own currency."""
         fund = self.fund
         return (fund.value - fund.cost) / fund.cost if fund.cost else None
+
+
+@dataclass(frozen=True)
+class Group:
+    """The holdings of one type. ``total`` is None when none can be counted."""
+
+    label: str
+    rows: list[FundRow]
+    total: Bucket | None
 
 
 @dataclass(frozen=True)
@@ -82,8 +96,15 @@ def index() -> ResponseReturnValue:
         )
     nothing = Bucket(Decimal(0), Decimal(0))
     worth = net_worth(nothing, funds, balances, Decimal(0), rates, day_now)
+    totals = dict(worth.kinds)
+    groups = [
+        Group(label, rows, totals.get(kind))
+        for kind, label in KINDS.items()
+        if (rows := [row for row in fund_rows if row.fund.kind == kind])
+    ]
     return render_template(
         "other_assets.html",
+        groups=groups,
         funds=fund_rows,
         balances=[BalanceRow(b, is_stale(b.as_of, day_now)) for b in balances],
         worth=worth,
@@ -93,7 +114,7 @@ def index() -> ResponseReturnValue:
 
 @dataclass(frozen=True)
 class Kind:
-    """What the forms of a fund and of a balance do differently."""
+    """What the forms of an other holding and of a balance do differently."""
 
     noun: str
     template: str
@@ -109,7 +130,7 @@ class Kind:
 
 
 FUND = Kind(
-    "Fund",
+    "Holding",
     "fund_form.html",
     other_assets.get_fund,
     lambda conn, form, editing: forms.evaluate_fund(
@@ -121,7 +142,7 @@ FUND = Kind(
     other_assets.delete_fund,
     forms.DELETED_FUND,
     (("cost", "cost"), ("value", "value")),
-    {"currency": "SGD"},
+    {"currency": "SGD", "kind": "fund"},
 )
 BALANCE = Kind(
     "Balance",
@@ -170,6 +191,7 @@ def _form_page(
         held=held,
         symbol=symbol,
         symbols=symbols,
+        kinds=KINDS,
         accounts=(*ACCOUNTS, forms.OTHER),
         max_name=forms.longest(forms.MAX_NAME, stored_name),
         max_remarks=forms.longest(
