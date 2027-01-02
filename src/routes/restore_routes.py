@@ -145,7 +145,8 @@ def _token(submission_id: str, digest: str, issued: int) -> str:
 def _refusal(sent: str, digest: str, checked: str) -> str | None:
     """Why the confirm form does not allow the file of ``digest``, if it does not."""
     stamp = checked.partition(".")[0]
-    issued = int(stamp) if stamp.isascii() and stamp[:12].isdigit() else 0
+    whole = stamp.isascii() and stamp.isdigit() and len(stamp) <= 12
+    issued = int(stamp) if whole else 0
     wanted = _token(sent, digest, issued)
     if not hmac.compare_digest(checked.encode(), wanted.encode()):
         return ANOTHER_FILE

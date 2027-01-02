@@ -200,6 +200,17 @@ def test_the_time_of_a_check_cannot_be_changed(
     assert restore_routes.ANOTHER_FILE in send_confirm(auth_client, export, fields)
 
 
+@pytest.mark.parametrize("stamp", ["123456789012x", "9" * 5000, "", "١٢٣"])
+def test_a_time_that_is_no_number_is_refused_not_an_error(
+    auth_client: FlaskClient, tmp_path: Path, stamp: str
+) -> None:
+    export = source(tmp_path / "source.db")
+    fields = checked(auth_client, export)
+    mark = fields["checked"].partition(".")[2]
+    fields["checked"] = f"{stamp}.{mark}"
+    assert restore_routes.ANOTHER_FILE in send_confirm(auth_client, export, fields)
+
+
 def test_a_check_belongs_to_the_session_that_made_it(
     app: Flask, auth_client: FlaskClient, tmp_path: Path
 ) -> None:

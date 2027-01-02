@@ -73,6 +73,9 @@ def check(conn: sqlite3.Connection) -> None:
 
 def refuse_stale_form() -> ResponseReturnValue | None:
     """before_request hook, after the login's."""
+    # What needs no login saves nothing, and must answer without the database.
+    if request.endpoint in PUBLIC_ENDPOINTS:
+        return None
     # Read before the page's own figures, so that a page is never marked newer
     # than what it shows.
     g.generation = settings.generation(get_db())
