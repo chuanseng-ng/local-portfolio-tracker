@@ -1,11 +1,29 @@
 {% extends "base.html" %}
 {% from "_macros.html" import money, gain, change_pct, statement, cost_bar, empty_sheet, bar_key, refresh_button %}
 {% block title %}Summary — Portfolio{% endblock %}
+{#- The cash, after the holdings' sentence; the holdings' total is without it. #}
+{% macro cash_sentence(also) %}
+  {%- if cash is not none %}
+    <p class="cash-sentence">
+      {#- The words are one piece inside the link, which lays its pieces in a
+          row and would otherwise lose the spaces about the figure. #}
+      {%- if trend(cash) == "loss" %}
+        <a class="line-link loss" href="{{ url_for('cash.index') }}"><span>Your cash ledger is {{ money(cash|abs, "S$") }} overdrawn.</span></a>
+      {%- else %}
+        <a class="line-link" href="{{ url_for('cash.index') }}"><span>You {{ "also " if also }}have {{ money(cash|abs, "S$") }} in cash.</span></a>
+      {%- endif %}
+    </p>
+  {%- endif %}
+{%- endmacro %}
+
 {% block content %}
   <h1 class="visually-hidden">Summary</h1>
   {% if not rows %}
     {{ empty_sheet("Nothing recorded yet. Add your first buy to start the ledger.",
                    after=(url_for("imports.show"), "Coming from the spreadsheet? Import it.") if offer_import else none) }}
+    {% if cash is not none %}
+      <div class="sheet"><div class="part">{{ cash_sentence(false) }}</div></div>
+    {% endif %}
   {% else %}
   <div class="sheet">
     <div class="part">
@@ -18,6 +36,7 @@
       {% else %}
         <p class="statement">You hold nothing at the moment.</p>
       {% endif %}
+      {{ cash_sentence(true) }}
       {{ refresh_button(refresh) }}
     </div>
 

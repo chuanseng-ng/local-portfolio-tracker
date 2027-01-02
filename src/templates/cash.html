@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, cash_amount %}
+{% block title %}Cash — Portfolio{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <h1>Cash</h1>
+  </div>
+
+  {% if not rows %}
+    <div class="sheet">
+      <div class="part">
+        <p class="statement">No cash entries yet.</p>
+        <a class="btn btn-primary" href="{{ url_for('cash.new') }}">Add a cash entry</a>
+      </div>
+    </div>
+  {% else %}
+  <div class="sheet">
+    <div class="part">
+      {% if trend(balance) == "loss" %}
+        <p class="statement loss">Your cash ledger is <strong>{{ money(balance|abs, "S$") }}</strong> overdrawn.</p>
+      {% else %}
+        <p class="statement">You have <strong>{{ money(balance|abs, "S$") }}</strong> in cash.</p>
+      {% endif %}
+      <a class="btn btn-secondary" href="{{ url_for('cash.new') }}">Add a cash entry</a>
+    </div>
+
+    <ul class="ledger ledger-dates" id="cash-list">
+      {% for entry, total in rows %}
+        <li>
+          {#- A trade's entry is changed through the trade, so its line is not a
+              link to it. #}
+          {% if entry.transaction_id is none %}
+            <a class="ledger-row" href="{{ url_for('cash.edit', entry_id=entry.id) }}">
+          {% else %}
+            <div class="ledger-row">
+          {% endif %}
+              {% set day, year = fmt_date(entry.date).rsplit(" ", 1) %}
+              <span class="margin"><span class="date-day">{{ day }}</span> <span class="date-year">{{ year }}</span></span>
+              <span class="entry">{{ label(entry) }}{% if entry.related_asset %}, {{ entry.related_asset }}{% endif %}</span>
+              <span class="row-figure">{{ cash_amount(entry) }}</span>
+              <span class="row-detail">
+                {%- if entry.remarks %} <span class="note">{{ entry.remarks }}</span>{% endif %}
+                {%- if entry.transaction_id is not none %} <a class="line-link" href="{{ url_for('transaction.edit', txn_id=entry.transaction_id) }}">from a trade</a>{% endif %}
+                <span class="row-balance">Balance {{ money(total, "S$") }}</span>
+              </span>
+          {% if entry.transaction_id is none %}
+            </a>
+          {% else %}
+            </div>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+
+    {% if pages > 1 %}
+      <nav aria-label="Pages" class="tools">
+        {% if page > 1 %}
+          <a class="btn btn-secondary" href="{{ url_for('cash.index', page=page - 1) }}">Newer entries</a>
+        {% else %}<span></span>{% endif %}
+        {% if page < pages %}
+          <a class="btn btn-secondary" href="{{ url_for('cash.index', page=page + 1) }}">Older entries</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </div>
+  {% endif %}
+{% endblock %}

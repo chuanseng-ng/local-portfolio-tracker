@@ -86,6 +86,20 @@ def test_earlier_days_are_kept(seeded: Flask, config: Config) -> None:
     assert len(list(stored(config))) == 2
 
 
+def test_cash_is_the_ledgers_balance(app: Flask, config: Config) -> None:
+    with closing(connect(config.data_dir / DB_FILENAME)) as conn:
+        for flow, amount in [("Inflow", "0.1"), ("Inflow", "0.2"), ("Outflow", "5")]:
+            conn.execute(
+                "INSERT INTO cash_entries (date, flow, sub_flow, amount) "
+                "VALUES ('2024-01-02', ?, 'x', ?)",
+                (flow, amount),
+            )
+        conn.commit()
+    take(config, today())
+    [row] = stored(config)
+    assert Decimal(row["cash"]) == Decimal("-4.7")
+
+
 def test_an_empty_portfolio_is_a_row_of_noughts(app: Flask, config: Config) -> None:
     take(config, today())
     [row] = stored(config)

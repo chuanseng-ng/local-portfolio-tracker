@@ -10,20 +10,30 @@ import hashlib
 import json
 import re
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal, get_args
 
+from domain.cash import CashEntry, balance, trade_entries
+from domain.conversion import BASE_CURRENCY
+from domain.holdings import rate_to_base
 from domain.ledger import LedgerError, Position, Txn, apply, compute_position
-from repository import instruments, markets, transactions
+from repository import cash_entries, instruments, markets, transactions
 from repository.instruments import Instrument
 from repository.markets import Market
 from repository.transactions import TxnRow
 from routes.instrument_form import CATEGORIES
 from routes.portfolio import plain, today, trade_total
-from setup.money import fmt_money, fmt_price, fmt_units, parse_decimal, trend
+from setup.money import (
+    as_typed,
+    fmt_money,
+    fmt_price,
+    fmt_units,
+    parse_decimal,
+    trend,
+)
 
 TxnType = Literal["Buy", "Sell", "Div", "Split"]
 TYPES: tuple[TxnType, ...] = get_args(TxnType)
@@ -43,6 +53,13 @@ NOUNS: dict[TxnType, str] = {
     "Split": "split",
 }
 BREAKS_LATER = "This would break a later transaction."
+RATE_NEEDED = "Enter the exchange rate, or untick the cash ledger box."
+# Said instead once the rate on file has been filled in for the owner to see.
+RATE_OFFERED = "Check the exchange rate, then save again."
+# A rate from further off the trade's date than this is not that day's.
+_RATE_NEAR_DAYS = 7
+_RATE_DP = 8
+_BASE_SYMBOL = "S$"
 
 
 @dataclass(frozen=True)
@@ -67,6 +84,11 @@ class Change:
     before: Position | None = None
     after: Position | None = None
     realised: Decimal | None = None  # by this sale alone
+    # The trade's entries in the cash ledger, as they will be and as they are.
+    cash: list[CashEntry] = field(default_factory=list)
+    cash_before: list[CashEntry] = field(default_factory=list)
+    cash_nil: bool = False  # to be recorded, but it comes to nothing
+    editing: bool = False
 
 
 def find_row(conn: sqlite3.Connection, text: str) -> TxnRow | None:
@@ -99,9 +121,14 @@ def snapshot(row: TxnRow) -> dict[str, str | None]:
     }
 
 
-def row_version(row: TxnRow) -> str:
-    """Changes when anything stored about the transaction does."""
-    stored = [row.id, row.instrument_id, snapshot(row)]
+def row_version(row: TxnRow, linked: Sequence[CashEntry] = ()) -> str:
+    """Changes when anything stored about the transaction does, its cash
+    entries included."""
+    stored: list[object] = [row.id, row.instrument_id, snapshot(row)]
+    stored += [
+        [e.link_role, e.date.isoformat(), str(e.amount), str(e.conversion_ratio)]
+        for e in linked
+    ]
     return hashlib.sha256(json.dumps(stored).encode()).hexdigest()[:32]
 
 
@@ -123,7 +150,8 @@ def _number(
     allow_zero: bool = False,
 ) -> Decimal:
     try:
-        return parse_decimal(form.get(name, ""), max_dp=max_dp, allow_zero=allow_zero)
+        text = as_typed(form.get(name, ""))
+        return parse_decimal(text, max_dp=max_dp, allow_zero=allow_zero)
     except ValueError as error:
         change.errors[name] = str(error)
         return Decimal(0)
@@ -200,12 +228,99 @@ def _before_on_day(history: list[Txn], day: date, editing: TxnRow | None) -> lis
     return [t for t in history if (t.date, t.id or 0) < (day, editing.id)]
 
 
+def rate_on_file(
+    conn: sqlite3.Connection, currency: str
+) -> tuple[Decimal, date] | None:
+    """The latest rate to the base currency, to the places a form takes, and the
+    day it is from. The base currency itself has none.
+    """
+    rate, day = rate_to_base(conn, currency) or (Decimal(0), None)
+    if day is None:
+        return None
+    if -int(rate.as_tuple().exponent) > _RATE_DP:
+        rate = rate.quantize(Decimal(1).scaleb(-_RATE_DP), rounding=ROUND_HALF_UP)
+    return rate, day
+
+
+def rate_is_far(day: date | None, rate_day: date) -> bool:
+    """Whether the rate's day is too far from the trade's to be its rate."""
+    return day is not None and abs((day - rate_day).days) > _RATE_NEAR_DAYS
+
+
+def _read_rate(
+    conn: sqlite3.Connection, change: Change, form: Mapping[str, str]
+) -> Decimal | None:
+    """What one of the trade's currency is worth, as the form says.
+
+    Never taken from file unseen: a foreign trade needs it in the form.
+    """
+    assert change.market  # noqa: S101 - the caller has seen to it
+    currency = change.market.currency
+    if currency == BASE_CURRENCY:
+        return Decimal(1)
+    text = form.get("cash_rate", "").strip()
+    # A rate filled in for one currency, before another instrument was chosen.
+    if form.get("cash_rate_for") not in (None, "", currency):
+        text = ""
+    if not text:
+        change.errors["cash_rate"] = RATE_NEEDED
+        return None
+    try:
+        return parse_decimal(as_typed(text, _BASE_SYMBOL), max_dp=_RATE_DP)
+    except ValueError as error:
+        change.errors["cash_rate"] = str(error)
+        return None
+
+
+def _add_cash(
+    conn: sqlite3.Connection,
+    change: Change,
+    form: Mapping[str, str],
+    editing: TxnRow | None,
+) -> None:
+    """Fill in what the trade is to have in the cash ledger."""
+    if editing and editing.id is not None:
+        change.editing = True
+        change.cash_before = cash_entries.for_transaction(conn, editing.id)
+    kind = form.get("type")
+    if not form.get("cash_record") or kind == "Split" or change.market is None:
+        return
+    ratio = _read_rate(conn, change, form)
+    if ratio is None or change.txn is None:
+        return
+    if change.new_instrument:
+        asset = change.new_instrument.name
+    else:
+        assert change.instrument  # noqa: S101 - a trade has one
+        asset = change.instrument.name
+    change.cash = trade_entries(
+        change.txn.type,
+        trade_total(change.txn),
+        ratio,
+        bool(form.get("cash_new_money")),
+        date=change.txn.date,
+        asset=asset,
+        transaction_id=(editing and editing.id) or 0,  # set when saved
+    )
+    change.cash_nil = not change.cash
+
+
 def evaluate(
     conn: sqlite3.Connection,
     form: Mapping[str, str],
     editing: TxnRow | None = None,
 ) -> Change:
     """Check a submitted form against the instrument's whole history."""
+    change = _evaluate_trade(conn, form, editing)
+    _add_cash(conn, change, form, editing)
+    return change
+
+
+def _evaluate_trade(
+    conn: sqlite3.Connection,
+    form: Mapping[str, str],
+    editing: TxnRow | None,
+) -> Change:
     change = Change()
     code = _find_instrument(conn, change, form, editing)
     change.market = next(
@@ -312,13 +427,57 @@ def preview_payload(change: Change) -> dict[str, Any]:
         "realised_trend": realised_trend,
         "total": total,
         "total_label": total_label,
+        **_cash_figures(change),
     }
 
 
-def stored_form(row: TxnRow) -> dict[str, str]:
-    """A saved transaction as the form's fields."""
+def cash_change(amount: Decimal) -> tuple[str | None, str | None]:
+    """A change of the cash balance, as its size and which way it goes."""
+    way = trend(amount)
+    if way == "flat":
+        return None, None
+    return fmt_money(abs(amount), _BASE_SYMBOL), "up" if way == "gain" else "down"
+
+
+def removed_sentence(entries: int) -> str:
+    """That a trade's cash entries go, which the balance alone may not show."""
+    if entries == 1:
+        return "Its cash ledger entry is removed."
+    return f"Its {entries} cash ledger entries are removed."
+
+
+def _cash_figures(change: Change) -> dict[str, Any]:
+    """What saving would do to the cash ledger."""
+    found: dict[str, Any] = {"cash_in": None, "cash_out": None}
+    for entry in change.cash:
+        name = "cash_in" if entry.flow == "Inflow" else "cash_out"
+        found[name] = fmt_money(entry.amount, _BASE_SYMBOL)
+    amount = way = None
+    # Only a change to what is there already is worth saying.
+    if change.editing and change.txn and "cash_rate" not in change.errors:
+        amount, way = cash_change(balance(change.cash) - balance(change.cash_before))
+    removed = None
+    gone = change.cash_before and not change.cash  # only an edit has any before
+    if gone and change.txn and "cash_rate" not in change.errors:
+        removed = removed_sentence(len(change.cash_before))
+    return found | {
+        "cash_nil": change.cash_nil,
+        "cash_removed": removed,
+        "cash_change": amount,
+        "cash_way": way,
+    }
+
+
+def stored_form(row: TxnRow, linked: Sequence[CashEntry] = ()) -> dict[str, str]:
+    """A saved transaction as the form's fields, its cash entries included."""
     split = row.type == "Split"
+    ratio = linked[0].conversion_ratio if linked else None
+    injected = any(entry.link_role == "injection" for entry in linked)
     return {
+        "cash_record": "1" if linked else "",
+        "cash_new_money": "1" if injected else "",
+        # The rate that was used, not today's.
+        "cash_rate": "" if ratio is None else plain(ratio),
         "type": row.type,
         "instrument_id": str(row.instrument_id),
         "date": row.date.isoformat(),

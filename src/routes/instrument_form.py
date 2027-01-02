@@ -16,7 +16,14 @@ from decimal import Decimal
 
 from domain.conversion import convert, missing_rate, rate_pair
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol
-from repository import feed_state, instruments, markets, prices, submissions
+from repository import (
+    cash_entries,
+    feed_state,
+    instruments,
+    markets,
+    prices,
+    submissions,
+)
 from repository.instruments import Instrument
 from repository.markets import Market
 from routes.portfolio import MARKET_LABELS
@@ -270,6 +277,7 @@ def _write(
     if instrument:
         instrument_id = instrument.id
         instruments.rename(conn, instrument_id, details.name)
+        cash_entries.rename_asset(conn, instrument_id, details.name)
     else:
         instrument_id = instruments.create(
             conn,

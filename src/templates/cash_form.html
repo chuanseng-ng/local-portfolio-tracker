@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% from "_macros.html" import money, cash_amount %}
+{% set trade = editing and editing.transaction_id is not none %}
+{% set title = "Cash entry" if trade else "Delete entry" if deleting else "Edit cash entry" if editing else "Add cash entry" %}
+{% block title %}{{ title }} — Portfolio{% endblock %}
+
+{% set first_invalid = ["date", "sub_flow", "amount", "related_asset", "remarks"]
+    |select("in", errors)|first|default("") %}
+
+{% macro error(name) %}
+  {%- if errors[name] %}<div class="invalid-feedback d-block" id="{{ name }}-error" role="alert">{{ errors[name] }}</div>{% endif -%}
+{% endmacro %}
+
+{% macro state(name) -%}
+  {%- if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+  {%- if first_invalid == name %} autofocus{% endif %}
+{%- endmacro %}
+
+{% macro invalid(name) %}{% if errors[name] %} is-invalid{% endif %}{% endmacro %}
+
+{#- The entry as one line, where it is not there to be changed. #}
+{% macro line(entry) %}
+  <p class="cash-line">
+    <span>{{ fmt_date(entry.date) }}</span>
+    <span>{{ label(entry) }}{% if entry.related_asset %}, {{ entry.related_asset }}{% endif %}</span>
+    <span class="row-figure">{{ cash_amount(entry) }}</span>
+  </p>
+{% endmacro %}
+
+{% block content %}
+  <a class="back-link" href="{{ url_for('cash.index') }}">Back to cash</a>
+
+  <div class="sheet sheet-form">
+    <div class="part part-head">
+      <h1>{{ title }}</h1>
+    </div>
+    <div class="part">
+      {% if errors.form %}
+        <div class="flash flash-error" role="alert">{{ errors.form }}</div>
+      {% endif %}
+
+      {% if trade %}
+        {{ line(editing) }}
+        <p>This entry was written by a trade. Change or delete the trade, and its cash entries follow.</p>
+        <a class="line-link" href="{{ url_for('transaction.edit', txn_id=editing.transaction_id) }}">Open the trade</a>
+      {% elif deleting %}
+        {{ line(editing) }}
+        <p>Delete this entry? You can undo it straight afterwards.</p>
+        <form class="form-save" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="submission_id" value="{{ submission_id }}">
+          <input type="hidden" name="version" value="{{ version }}">
+          <button type="submit" class="btn btn-danger">Delete entry</button>
+        </form>
+      {% else %}
+        <form class="note-fields" method="post" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="submission_id" value="{{ submission_id }}">
+          {% if editing %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+
+          <div>
+            <label class="form-label" for="date">Date</label>
+            <input type="date" class="form-control{{ invalid('date') }}" id="date" name="date"
+                   value="{{ form.get('date', '') }}" max="{{ latest_date }}"{{ state("date") }}>
+            {{ error("date") }}
+          </div>
+
+          <fieldset>
+            <legend>Direction</legend>
+            <div class="type-picker type-picker-two">
+              {% for flow, words in directions.items() %}
+                <input type="radio" class="btn-check" name="flow" id="flow-{{ flow }}" value="{{ flow }}"
+                       {% if form.get("flow") == flow %}checked{% endif %}>
+                <label class="btn" for="flow-{{ flow }}">{{ words }}</label>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          <div>
+            <label class="form-label" for="sub_flow">What for</label>
+            {#- Without the script all are listed, each with its direction. #}
+            <select class="form-select{{ invalid('sub_flow') }}" id="sub_flow" name="sub_flow"{{ state("sub_flow") }}>
+              <option value="">Choose…</option>
+              {% for flow, names_for in flows.items() %}
+                {% for name in names_for %}
+                  <option value="{{ name }}" data-flow="{{ flow }}" data-short="{{ labels[name] }}"
+                          {% if form.get("sub_flow") == name %}selected{% endif %}>{{ directions[flow] }}: {{ labels[name] }}</option>
+                {% endfor %}
+              {% endfor %}
+            </select>
+            {{ error("sub_flow") }}
+          </div>
+
+          <div>
+            <label class="form-label" for="amount">Amount (S$)</label>
+            <input type="text" class="form-control amount-input{{ invalid('amount') }}" id="amount" name="amount"
+                   value="{{ form.get('amount', '') }}" inputmode="decimal" autocomplete="off"{{ state("amount") }}>
+            {{ error("amount") }}
+            {% if held %}
+              <div class="form-text">The spreadsheet held <span class="amount"><span class="amount-value">S$ {{ held[0] }}</span></span>; saving stores {{ money(held[1], "S$") }}.</div>
+            {% endif %}
+          </div>
+
+          <div>
+            <label class="form-label" for="related_asset">Related asset <span class="soft">(optional)</span></label>
+            <input type="text" class="form-control{{ invalid('related_asset') }}" id="related_asset" name="related_asset"
+                   value="{{ form.get('related_asset', '') }}" list="assets" autocomplete="off"
+                   maxlength="{{ max_name }}"{{ state("related_asset") }}>
+            <datalist id="assets">
+              {% for name in names %}<option value="{{ name }}"></option>{% endfor %}
+            </datalist>
+            {{ error("related_asset") }}
+          </div>
+
+          <div>
+            <label class="form-label" for="remarks">Remarks <span class="soft">(optional)</span></label>
+            <input type="text" class="form-control{{ invalid('remarks') }}" id="remarks" name="remarks"
+                   value="{{ form.get('remarks', '') }}" maxlength="{{ max_remarks }}"{{ state("remarks") }}>
+            {{ error("remarks") }}
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-save">Save entry</button>
+        </form>
+        {% if editing %}
+          <a class="line-link" href="{{ url_for('cash.confirm_delete', entry_id=editing.id) }}">Delete this entry</a>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/cash_form.js') }}"></script>
+{% endblock %}

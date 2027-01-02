@@ -95,10 +95,12 @@ _SMALL_TARGETS = """
 () => {
   const small = [];
   document.querySelectorAll(
-    "a[href], button, input:not([type=hidden]), select, textarea, summary, label.btn"
+    "a[href], button, input:not([type=hidden]), select, textarea, summary, label.btn, "
+    + "label.check-line"
   ).forEach((el) => {
-    // The skip link is off screen until focused; a btn-check is its label.
-    if (el.matches(".skip-link, .btn-check")) return;
+    // The skip link is off screen until focused; a btn-check is its label, and
+    // the whole of a check-line is its box's target.
+    if (el.matches(".skip-link, .btn-check, .check-line input")) return;
     if (!el.checkVisibility({ checkVisibilityCSS: true })) return;
     const box = el.getBoundingClientRect();
     if (box.width < 43.9 || box.height < 43.9) {

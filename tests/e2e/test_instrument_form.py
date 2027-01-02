@@ -97,8 +97,12 @@ def test_a_long_found_name_does_not_widen_the_page(page: Page, site: Site) -> No
     page.goto(f"{site.url}/instruments/new?market=SGD")
     fill(page, "N" * 200, "ORCB.DEMO")
     page.get_by_role("button", name="Save instrument").click()
+    # Measured once the answer is in, its stylesheets included.
+    confirm = page.get_by_role("button", name="Save with this ticker")
+    expect(confirm).to_be_visible()
+    page.wait_for_load_state()
     assert width_of(page) <= NARROW["width"]
-    page.get_by_role("button", name="Save with this ticker").click()
+    confirm.click()
     expect(page.get_by_role("status")).to_have_text("Instrument added.")
     assert width_of(page) <= NARROW["width"]
 

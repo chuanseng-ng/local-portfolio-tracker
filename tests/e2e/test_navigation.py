@@ -75,7 +75,8 @@ def test_the_current_page_marker_spans_its_item(
         # Nor is the label wider than the bar that stands over it.
         assert found["label"][0] >= left, path
         assert found["label"][1] <= right, path
-    assert marked == {"Summary", "Holdings", "Add", "Transactions"}
+    # "More" is marked on the cash pages, which are inside it.
+    assert marked == {"Summary", "Holdings", "Add", "Transactions", "More"}
 
 
 def test_add_in_the_bottom_bar_leads_to_the_form(page: Page, site: Site) -> None:

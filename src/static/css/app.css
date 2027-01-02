@@ -1052,7 +1052,7 @@ main.page {
     text-decoration: none;
 }
 
-.ledger-row:hover .entry,
+a.ledger-row:hover .entry,
 .market-row:hover .margin,
 .holding-row:hover .row-name {
     text-decoration: underline;
@@ -1155,6 +1155,41 @@ main.page {
     display: flex;
     flex-wrap: wrap;
     column-gap: 1rem;
+}
+
+/* --- pages: cash ----------------------------------------------------------- */
+
+/* The total after an entry stands under its amount, whatever else is there. */
+.row-balance {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+/* A trade's line holds its own link, and is not one itself. The link keeps its
+   height to be tapped without pushing the line apart. */
+#cash-list .row-detail {
+    align-items: center;
+}
+
+#cash-list .row-detail .line-link {
+    margin-block: -0.625rem;
+}
+
+.cash-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.75rem;
+    margin-bottom: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.cash-line .row-figure {
+    margin-left: auto;
+}
+
+.cash-sentence {
+    margin-top: 0.25rem;
 }
 
 /* --- pages: summary -------------------------------------------------------- */
@@ -1432,6 +1467,10 @@ main.page {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.type-picker-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .type-picker .btn {
     --bs-btn-border-color: var(--ink);
     --bs-btn-hover-border-color: var(--ink);
@@ -1466,6 +1505,44 @@ main.page {
 
 .txn-form:not(:has(#instrument_id option[value="new"]:checked)) .new-instrument {
     display: none;
+}
+
+/* The cash ledger's box: two ticks with the rate between them. */
+.cash-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+}
+
+.cash-rate {
+    align-self: stretch;
+    margin-bottom: 0.25rem;
+}
+
+/* The base currency needs no rate, and before an instrument is chosen there is
+   none to ask for; with or without script. */
+.txn-form:has(#instrument_id option[value=""]:checked) .cash-rate,
+.txn-form:has(#instrument_id option[data-currency="SGD"]:checked) .cash-rate,
+.txn-form:has(#instrument_id option[value="new"]:checked):has(#new_market option[data-currency="SGD"]:checked) .cash-rate {
+    display: none;
+}
+
+.rate-warning {
+    display: block;
+    color: var(--ochre);
+}
+
+.rate-warning[hidden] {
+    display: none;
+}
+
+.preview-cash {
+    padding-top: 0.25rem;
+}
+
+.delete-cash {
+    margin-bottom: 1rem;
 }
 
 .fixed-field {
@@ -1676,6 +1753,10 @@ main.page {
     .preview-line,
     .preview-money {
         font-size: var(--text);
+    }
+
+    .preview-cash {
+        font-size: var(--text-small);
     }
 
     .preview-line > * {
