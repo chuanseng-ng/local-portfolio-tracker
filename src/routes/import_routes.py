@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import io
 import re
 import secrets
 import sqlite3
@@ -19,11 +18,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
-from typing import IO
 
 from flask import (
     Blueprint,
-    Request,
     current_app,
     flash,
     redirect,
@@ -32,7 +29,6 @@ from flask import (
     url_for,
 )
 from flask.typing import ResponseReturnValue
-from werkzeug.exceptions import RequestEntityTooLarge
 
 from domain.reconcile import Difference, ReconcileReport, Total, reconcile
 from importer import service
@@ -42,18 +38,16 @@ from importer.parser import MAX_PROBLEMS, parse_workbook
 from jobs.backup import write_backup_before_import
 from repository import imports, markets, submissions
 from repository.markets import Market
+from routes import uploads
 from routes.portfolio import MARKET_LABELS, SUBMISSION_ID, UNSENDABLE, today
 from setup import clock
-from setup.auth import login_required, require_login
+from setup.auth import login_required
 from setup.config import Config
 from setup.db import database_path, get_db
 from setup.money import MINUS, fmt_price, fmt_units
 
 bp = Blueprint("imports", __name__)
 
-_UPLOAD = "imports.send"
-# The rest of the form, around a file of the largest size.
-_FORM_ROOM = 64 * 1024
 _MAX_FILE_NAME = 100
 # A problem may quote a cell, which can be as long as a cell can be.
 _MAX_MESSAGE = 300
@@ -102,44 +96,6 @@ _ROW_NOTES = {
     "realised": "The gain from that sale differs there.",
     "dividends": "The amount of that dividend differs there.",
 }
-
-
-class UploadRequest(Request):
-    """Holds an uploaded file in memory.
-
-    Werkzeug would put a large one in a temporary file. The size of a request is
-    limited, so this is bounded.
-    """
-
-    def _get_file_stream(
-        self,
-        total_content_length: int | None,
-        content_type: str | None,
-        filename: str | None = None,
-        content_length: int | None = None,
-    ) -> IO[bytes]:
-        return io.BytesIO()
-
-
-def admit_upload() -> ResponseReturnValue | None:
-    """before_request: let the upload be larger than other forms.
-
-    It must run before anything reads the form, CSRF protection included, and
-    so asks for the login itself: only the owner gets the larger limit.
-    """
-    if request.endpoint != _UPLOAD:
-        return None
-    if refused := require_login():
-        return refused
-    request.max_content_length = MAX_BYTES + _FORM_ROOM
-    return None
-
-
-def too_large(error: RequestEntityTooLarge) -> ResponseReturnValue:
-    """A sentence on the import page; other routes answer as they did."""
-    if request.endpoint != _UPLOAD:
-        return error
-    return _form_page(TOO_LARGE), 413
 
 
 @dataclass(frozen=True)
@@ -244,6 +200,9 @@ def _problems_page(
         imported=False,
         submission_id=secrets.token_urlsafe(16),
     )
+
+
+uploads.accept("imports.send", MAX_BYTES, lambda: _form_page(TOO_LARGE))
 
 
 def _span(days: Sequence[dt.date]) -> tuple[dt.date, dt.date] | None:

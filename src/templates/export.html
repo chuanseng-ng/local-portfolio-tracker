@@ -16,11 +16,12 @@
         <p>Nothing is recorded yet, so the files would hold little but their headings.</p>
       {% endif %}
       <p>Not in it: the app's short-lived undo and form records, the logs of the
-        price feed and the import, settings, and your login name and password.</p>
-      <p>It is your own copy, to keep or to open in a spreadsheet.
-        The app cannot read it back: to restore the app, use one of its database
-        backups, as described under "The daily job and backups" in docs/deployment.md.</p>
+        price feed, settings, and your login name and password.</p>
+      <p>It is your own copy, to keep or to open in a spreadsheet. The CSV download
+        can also be read back: see Restore from an export. The workbook cannot,
+        because a spreadsheet rounds long figures.</p>
       <p class="aside">The file holds real figures, even while amounts are hidden on screen.</p>
+      <a class="line-link" href="{{ url_for('restore.show') }}">Restore from an export</a>
     </div>
     <div class="part">
       <form method="post" action="{{ url_for('export.workbook') }}">

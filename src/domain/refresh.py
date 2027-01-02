@@ -11,6 +11,8 @@ import math
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 from domain.conversion import BASE_CURRENCY, convert, rate_pair
@@ -53,6 +55,21 @@ class RefreshTooSoon(Exception):
 
 def is_running() -> bool:
     return _RUNNING.locked()
+
+
+@contextmanager
+def paused() -> Iterator[None]:
+    """No refresh runs while this is held, since one that began before the
+    instruments were replaced would store its prices against others.
+
+    Raises RefreshRunning if one is going.
+    """
+    if not _RUNNING.acquire(blocking=False):
+        raise RefreshRunning
+    try:
+        yield
+    finally:
+        _RUNNING.release()
 
 
 def seconds_until_next_manual(conn: sqlite3.Connection, now: dt.datetime) -> int:

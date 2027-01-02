@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Restore from an export — Portfolio{% endblock %}
+
+{% block content %}
+  <div class="sheet sheet-form">
+    <div class="part">
+      <h1>Restore from an export</h1>
+      {% if stage == "demo" %}
+        <p>Restoring is switched off in demo mode, which holds only its invented portfolio.</p>
+      {% elif stage == "form" %}
+        {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+        <p>Choose an export downloaded as CSV files (.zip). Restoring deletes everything in
+          the app and puts back what the export holds.</p>
+        <p class="aside">Nothing changes until you confirm. Only the file restore.json inside
+          the .zip is read, so changes made to the CSV files have no effect.</p>
+        <p class="soft">An export made before restoring was added cannot be restored: use a
+          database backup. The log of price refreshes and the last undo are not in an export.
+          Your login name and password are not in one either, and stay as they are.</p>
+      {% endif %}
+      <a class="line-link" href="{{ url_for('export.show') }}">Back to Export</a>
+    </div>
+
+    {% if stage == "form" %}
+      <form class="part import-form" method="post" action="{{ url_for('restore.send') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_id" value="{{ submission_id }}">
+        <input type="hidden" name="step" value="check">
+        <div>
+          <label class="form-label" for="export">Export file (.zip, up to 10 MB)</label>
+          <input class="form-control" type="file" id="export" name="export" accept=".zip" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Check this file</button>
+      </form>
+    {% elif stage == "confirm" %}
+      <div class="part">
+        <p class="file-name">{{ checked.file_name }}</p>
+        <p class="aside">File fingerprint {{ checked.digest[:12] }}</p>
+      </div>
+      <div class="part">
+        <h2>What would be restored</h2>
+        <p>Exported on {{ fmt_date(checked.exported_at.date()) }} at {{ checked.exported_at.strftime("%H:%M") }}.
+          Everything in the right-hand column is deleted and replaced by what is in the file.</p>
+        <table class="table ledger-table">
+          <thead>
+            <tr>
+              <th scope="col"><span class="visually-hidden">Kind of record</span></th>
+              <th scope="col" class="num">In the file</th>
+              <th scope="col" class="num">In the app now</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for label, new, now in checked.counts %}
+              <tr>
+                <th scope="row">{{ label }}</th>
+                <td class="num">{{ "{:,}".format(new) }}</td>
+                <td class="num">{{ "{:,}".format(now) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="aside">The log of price refreshes and the last undo are not in an export.
+          Your login name and password stay as they are.</p>
+      </div>
+      <form class="part import-form" method="post" action="{{ url_for('restore.send') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_id" value="{{ submission_id }}">
+        <input type="hidden" name="step" value="confirm">
+        <input type="hidden" name="digest" value="{{ checked.digest }}">
+        <div>
+          <label class="form-label" for="export">Choose the same file again</label>
+          <input class="form-control" type="file" id="export" name="export" accept=".zip" required>
+        </div>
+        <div class="wipe">
+          <p class="warning">A backup is taken first, in the backups folder inside the data
+            folder. Its name starts with before-restore-.</p>
+          <label class="check-line">
+            <input type="checkbox" name="replace" value="yes" required>
+            <span>Delete everything in the app and restore this export</span>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary">{{ checked.button }}</button>
+        <a class="line-link" href="{{ url_for('restore.show') }}">Choose a different file</a>
+      </form>
+    {% endif %}
+  </div>
+{% endblock %}
