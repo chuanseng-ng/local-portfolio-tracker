@@ -54,8 +54,8 @@ def test_add_an_entry_on_a_phone(page: Page, site: Site) -> None:
     ).to_be_visible()
     _no_sideways_scroll(page)
 
-    # Each page is waited for: until its last stylesheet is in, it is only
-    # Bootstrap's, which is wider and asks for pictures the policy refuses.
+    # Each page is waited for: until its stylesheets are in it has none of
+    # them, and its long words may not yet wrap.
     page.locator("a.ledger-row").click()
     page.wait_for_url("**/edit")
     _no_sideways_scroll(page)
