@@ -77,7 +77,9 @@ When you record a Buy, Sell or Div, "Also record in the cash ledger" writes the
 matching entry. A foreign trade is converted at the exchange rate shown, which
 starts as the latest on file and can be changed to the rate you paid; with none
 on file you type one. "Paid with new money" (buys) also records the money put
-in. Those entries follow the trade: edit or delete the trade to change them.
+in. A sale whose fees are more than its proceeds records the difference as money
+out. Those entries follow the trade: edit or delete the trade to change them,
+and renaming an instrument renames it on them.
 Imported entries and ones you add yourself are never changed by a trade, and
 imported trades have none of their own.
 

@@ -16,6 +16,7 @@ from repository import cash_entries, instruments
 
 D = Decimal
 RATE_NEEDED = "Enter the exchange rate, or untick the cash ledger box."
+RATE_OFFERED = "Check the exchange rate, then save again."
 
 
 def cash(portfolio: Portfolio) -> list[CashEntry]:
@@ -99,8 +100,8 @@ def test_paid_with_new_money_writes_the_injection_too(
 ) -> None:
     auth_client.post(NEW, data=ticked(orchid, cash_new_money="1"))
     assert lines(portfolio) == [
-        ("Outflow", "Purchase of Asset", "205.00", "trade"),
         ("Inflow", "Money Injection", "205.00", "injection"),
+        ("Outflow", "Purchase of Asset", "205.00", "trade"),
     ]
     assert cash_entries.balance(portfolio.conn) == D(0)
 
@@ -237,7 +238,7 @@ def test_a_form_without_the_rate_is_given_it_and_not_saved(
     # Without the script, choosing an instrument fills nothing in: the rate on
     # file is offered, never used unseen.
     response = auth_client.post(NEW, data=ticked(cobalt, cash_rate=""))
-    assert RATE_NEEDED in response.text
+    assert RATE_OFFERED in response.text
     assert re.search(r'id="cash_rate"[^>]*value="1.3"', response.text)
     assert rows(portfolio) == []
 
@@ -251,7 +252,7 @@ def test_a_rate_offered_for_another_currency_is_not_used(
     response = auth_client.post(
         NEW, data=ticked(lotus, cash_rate="1.3", cash_rate_for="USD")
     )
-    assert RATE_NEEDED in response.text
+    assert RATE_OFFERED in response.text
     assert re.search(r'id="cash_rate"[^>]*value="0.042"', response.text)
     assert rows(portfolio) == []
 
@@ -449,7 +450,14 @@ def preview(client: FlaskClient, **body: str) -> dict[str, object]:
     return {key: found[key] for key in found if key.startswith("cash_")}
 
 
-NOTHING = {"cash_in": None, "cash_out": None, "cash_change": None, "cash_way": None}
+NOTHING = {
+    "cash_in": None,
+    "cash_out": None,
+    "cash_nil": False,
+    "cash_removed": None,
+    "cash_change": None,
+    "cash_way": None,
+}
 
 
 def test_the_preview_says_what_goes_in_and_out(
@@ -484,6 +492,7 @@ def test_the_preview_of_an_edit_says_how_cash_changes(
         "cash_way": "down",
     }
     assert preview(auth_client, **form(orchid, txn_id=txn)) == NOTHING | {
+        "cash_removed": "Its cash ledger entry is removed.",
         "cash_change": "S$ 205.00",
         "cash_way": "up",
     }
@@ -497,7 +506,7 @@ def test_the_edit_page_carries_the_preview_without_script(
     page = auth_client.get(f"/transactions/{txn}/edit").text
     # The words of a direction the trade does not go are there, but hidden.
     assert re.search(r'data-p="cash_in_part" hidden', page)
-    assert re.search(r'data-p="cash_and" hidden', page)
+    assert re.search(r'data-p="cash_pair" hidden', page)
     seen = visible_text(page)
     assert "This records" in seen
     assert "S$ 205.00 out of cash ." in seen

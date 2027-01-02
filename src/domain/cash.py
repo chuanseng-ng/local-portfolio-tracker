@@ -88,16 +88,20 @@ def trade_entries(
 
     ``trade_amount`` is the ledger's own figure for the trade in its market's
     currency, and ``ratio`` what one of that is worth in the base currency. A
-    split moves no money, and nor does a trade that comes to nothing (or, for a
-    sale whose fees exceed its proceeds, less than nothing).
+    split moves no money, and nor does a trade that comes to nothing. A sale (or
+    dividend) that comes to less than nothing takes money out. New money comes
+    first, so that the running total never dips below where it started.
     """
     if txn_type not in _TRADE_FLOWS or trade_amount is None:
         return []
-    amount = cents(_EXACT.multiply(trade_amount, ratio))
-    if amount <= 0:
+    net = cents(_EXACT.multiply(trade_amount, ratio))
+    if not net:
         return []
+    amount = net.copy_abs()
 
-    def entry(flow: str, sub_flow: str, role: str) -> CashEntry:
+    def entry(
+        flow: str, sub_flow: str, role: str, remarks: str | None = None
+    ) -> CashEntry:
         return CashEntry(
             None,
             date,
@@ -106,11 +110,14 @@ def trade_entries(
             amount,
             related_asset=asset,
             conversion_ratio=ratio,
+            remarks=remarks,
             transaction_id=transaction_id,
             link_role=role,
         )
 
+    if net < 0:
+        return [entry("Outflow", "Money Withdrawal", "trade", "Fees above proceeds")]
     made = [entry(*_TRADE_FLOWS[txn_type], "trade")]
     if txn_type == "Buy" and paid_with_new_money:
-        made.append(entry("Inflow", "Money Injection", "injection"))
+        made.insert(0, entry("Inflow", "Money Injection", "injection"))
     return made

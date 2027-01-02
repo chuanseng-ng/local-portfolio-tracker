@@ -38,7 +38,7 @@
               {% set day, year = fmt_date(entry.date).rsplit(" ", 1) %}
               <span class="margin"><span class="date-day">{{ day }}</span> <span class="date-year">{{ year }}</span></span>
               <span class="entry">{{ label(entry) }}{% if entry.related_asset %}, {{ entry.related_asset }}{% endif %}</span>
-              <span class="row-figure{% if entry.flow == 'Inflow' %} gain{% endif %}">{{ cash_amount(entry) }}</span>
+              <span class="row-figure">{{ cash_amount(entry) }}</span>
               <span class="row-detail">
                 {%- if entry.remarks %} <span class="note">{{ entry.remarks }}</span>{% endif %}
                 {%- if entry.transaction_id is not none %} <a class="line-link" href="{{ url_for('transaction.edit', txn_id=entry.transaction_id) }}">from a trade</a>{% endif %}

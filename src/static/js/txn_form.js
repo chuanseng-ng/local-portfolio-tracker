@@ -123,12 +123,21 @@
 
   // "This records S$ 1,234.56 out of cash."
   function cashLines(data) {
+    // Both ways at once is a buy paid with new money.
+    const pair = Boolean(data.cash_in && data.cash_out);
     part("cash_row").hidden = !(data.cash_in || data.cash_out);
-    part("cash_in_part").hidden = !data.cash_in;
-    part("cash_and").hidden = !(data.cash_in && data.cash_out);
-    part("cash_out_part").hidden = !data.cash_out;
+    part("cash_in_part").hidden = pair || !data.cash_in;
+    part("cash_out_part").hidden = pair || !data.cash_out;
+    part("cash_end").hidden = pair;
+    part("cash_pair").hidden = !pair;
+    part("cash_same").hidden = Boolean(data.cash_change);
     part("cash_in").textContent = data.cash_in || "";
     part("cash_out").textContent = data.cash_out || "";
+    part("cash_pair_amount").textContent = pair ? data.cash_in : "";
+    part("cash_nil_row").hidden = !data.cash_nil;
+    part("cash_removed_row").hidden = !data.cash_removed;
+    part("cash_removed").textContent = data.cash_removed || "";
+    part("cash_kept").hidden = Boolean(data.cash_change);
     part("cash_change_row").hidden = !data.cash_change;
     part("cash_way").textContent = data.cash_way || "";
     part("cash_change").textContent = data.cash_change || "";
@@ -208,7 +217,30 @@
     rateCurrency = now;
     rate.value = option.dataset.rate;
     offeredFor.value = rate.value ? now : "";
+    const note = part("rate_note");
+    note.dataset.rate = option.dataset.rate;
+    note.dataset.date = option.dataset.date || "";
+    note.dataset.from = option.dataset.from || "";
+    part("rate_from").textContent = "Latest rate on file, from " + note.dataset.from + ".";
     unmark(rate);
+  }
+
+  // Where the rate came from is said while the field still holds it, and a rate
+  // from more than a week off the trade's date is warned about.
+  const NEAR_DAYS = 7;
+
+  function rateNote() {
+    const rate = field("cash_rate");
+    const note = part("rate_note");
+    if (!rate || !note) return;
+    const shown = Boolean(note.dataset.rate) && rate.value.trim() === note.dataset.rate;
+    note.hidden = !shown;
+    // No date typed gives NaN, which is not more than anything.
+    const apart = Math.abs(Date.parse(field("date").value) - Date.parse(note.dataset.date));
+    part("rate_warning").hidden = Boolean(note.dataset.saved) || !(apart / 86400000 > NEAR_DAYS);
+    if (document.getElementById("cash_rate-error")) return;
+    if (shown) rate.setAttribute("aria-describedby", note.id);
+    else rate.removeAttribute("aria-describedby");
   }
 
   function currency() {
@@ -241,6 +273,7 @@
     unmark(input);
     // Unticked, no rate is wanted.
     if (input === field("cash_record") && field("cash_rate")) unmark(field("cash_rate"));
+    rateNote();
     later();
   });
 
@@ -251,6 +284,7 @@
       delete units.dataset.auto;
     }
     currency();
+    rateNote();
     later();
   });
 
@@ -451,5 +485,6 @@
 
   if (select) typeahead();
   currency();
+  rateNote(); // the date may have been brought back by the browser
   refresh();
 })();

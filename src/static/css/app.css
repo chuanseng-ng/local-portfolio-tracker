@@ -1528,6 +1528,15 @@ a.ledger-row:hover .entry,
     display: none;
 }
 
+.rate-warning {
+    display: block;
+    color: var(--ochre);
+}
+
+.rate-warning[hidden] {
+    display: none;
+}
+
 .preview-cash {
     padding-top: 0.25rem;
 }

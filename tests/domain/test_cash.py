@@ -94,9 +94,10 @@ def test_a_buy_takes_cash_out() -> None:
 
 
 def test_a_buy_with_new_money_puts_it_in_too() -> None:
+    # The money goes in first, so that the total never dips.
     assert trade("Buy", "205", new_money=True) == [
-        ("Outflow", "Purchase of Asset", D("205.00"), "trade"),
         ("Inflow", "Money Injection", D("205.00"), "injection"),
+        ("Outflow", "Purchase of Asset", D("205.00"), "trade"),
     ]
 
 
@@ -143,7 +144,13 @@ def test_the_amount_is_converted_and_rounded_to_cents(
         assert str(found) == expected
 
 
-@pytest.mark.parametrize("amount", ["0", "0.004", "-3"])
+@pytest.mark.parametrize("amount", ["0", "0.004", "-0.004"])
 def test_nothing_is_written_for_no_money(amount: str) -> None:
-    # Fees that eat all the proceeds: an amount is always above 0.
+    # Fees that eat all the proceeds, and no more.
     assert trade("Sell", amount) == []
+
+
+@pytest.mark.parametrize("kind", ["Sell", "Div"])
+def test_less_than_nothing_is_money_out(kind: str) -> None:
+    # An amount is always above 0; the direction says the rest.
+    assert trade(kind, "-3") == [("Outflow", "Money Withdrawal", D("3.00"), "trade")]

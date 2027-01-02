@@ -14,8 +14,8 @@ from typing import Any
 from domain.cash import FLOWS, CashEntry, cents
 from repository import cash_entries
 from routes.portfolio import plain, today
-from routes.transaction_form import MAX_NAME, MAX_REMARKS, parse_date
-from setup.money import parse_decimal
+from routes.transaction_form import parse_date
+from setup.money import as_typed, parse_decimal
 
 # What the undo entry of a deleted cash entry is marked with.
 DELETED = "cash_delete"
@@ -24,6 +24,12 @@ DIRECTIONS = {"Inflow": "Money in", "Outflow": "Money out"}
 # imported row's) is written as it is.
 LABELS = {name: name.capitalize() for names in FLOWS.values() for name in names}
 _AMOUNT = "Enter an amount above 0."
+_NOT_A_NUMBER = "Enter the amount as a number, such as 1000.50."
+# An imported entry's related asset and remarks may be longer than a trade's.
+MAX_ASSET = 200  # as an instrument's name
+MAX_CASH_REMARKS = 500
+# How many characters of a long stored amount the edit page quotes.
+_QUOTED = 12
 
 
 def label(entry: CashEntry) -> str:
@@ -33,14 +39,31 @@ def label(entry: CashEntry) -> str:
 
 def _amount(text: str, errors: dict[str, str]) -> Decimal:
     try:
-        amount = cents(parse_decimal(text, max_dp=8))
+        return cents(parse_decimal(as_typed(text, "S$"), max_dp=2))
     except ValueError as error:
-        plainly = str(error) in ("Enter a number", "Must be more than 0")
-        errors["amount"] = _AMOUNT if plainly else str(error)
+        said = {
+            "Must be more than 0": _AMOUNT,
+            "Number is too large": str(error),
+        }
+        errors["amount"] = said.get(str(error), _NOT_A_NUMBER)
         return Decimal(0)
-    if not amount:
-        errors["amount"] = _AMOUNT
-    return amount
+
+
+def held_as(entry: CashEntry) -> tuple[str, Decimal] | None:
+    """For a stored amount finer than cents: how it reads, and what saving the
+    form as it stands would store.
+    """
+    rounded = cents(entry.amount)
+    if rounded == entry.amount or not rounded:
+        return None
+    text = f"{entry.amount:,f}"
+    shown, count = "", 0
+    for character in text:
+        count += character != ","
+        if count > _QUOTED:
+            return shown + "…", rounded
+        shown += character
+    return shown, rounded
 
 
 def evaluate(form: Mapping[str, str]) -> tuple[CashEntry | None, dict[str, str]]:
@@ -57,11 +80,11 @@ def evaluate(form: Mapping[str, str]) -> tuple[CashEntry | None, dict[str, str]]
         errors["sub_flow"] = "Choose what the money was for."
     amount = _amount(form.get("amount", ""), errors)
     asset = " ".join(form.get("related_asset", "").split()) or None
-    if asset and len(asset) > MAX_NAME:
-        errors["related_asset"] = f"At most {MAX_NAME} characters"
+    if asset and len(asset) > MAX_ASSET:
+        errors["related_asset"] = f"At most {MAX_ASSET} characters"
     remarks = form.get("remarks", "").strip() or None
-    if remarks and len(remarks) > MAX_REMARKS:
-        errors["remarks"] = f"At most {MAX_REMARKS} characters"
+    if remarks and len(remarks) > MAX_CASH_REMARKS:
+        errors["remarks"] = f"At most {MAX_CASH_REMARKS} characters"
     if errors or day is None:
         return None, errors
     return CashEntry(None, day, flow, sub_flow, amount, asset, None, remarks), errors
@@ -73,7 +96,8 @@ def stored_form(entry: CashEntry) -> dict[str, str]:
         "date": entry.date.isoformat(),
         "flow": entry.flow,
         "sub_flow": entry.sub_flow,
-        "amount": plain(entry.amount),
+        # Saved as it stands, a finer amount is stored as it is shown here.
+        "amount": plain(cents(entry.amount) if held_as(entry) else entry.amount),
         "related_asset": entry.related_asset or "",
         "remarks": entry.remarks or "",
     }

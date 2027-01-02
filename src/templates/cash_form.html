@@ -23,7 +23,7 @@
   <p class="cash-line">
     <span>{{ fmt_date(entry.date) }}</span>
     <span>{{ label(entry) }}{% if entry.related_asset %}, {{ entry.related_asset }}{% endif %}</span>
-    <span class="row-figure{% if entry.flow == 'Inflow' %} gain{% endif %}">{{ cash_amount(entry) }}</span>
+    <span class="row-figure">{{ cash_amount(entry) }}</span>
   </p>
 {% endmacro %}
 
@@ -96,6 +96,9 @@
             <input type="text" class="form-control amount-input{{ invalid('amount') }}" id="amount" name="amount"
                    value="{{ form.get('amount', '') }}" inputmode="decimal" autocomplete="off"{{ state("amount") }}>
             {{ error("amount") }}
+            {% if held %}
+              <div class="form-text">The spreadsheet held <span class="amount"><span class="amount-value">S$ {{ held[0] }}</span></span>; saving stores {{ money(held[1], "S$") }}.</div>
+            {% endif %}
           </div>
 
           <div>

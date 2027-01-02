@@ -24,9 +24,27 @@ MINUS = "−"
 MAX_INTEGER_DIGITS = 12
 
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
+# A number with its thousands in threes.
+_GROUPED = re.compile(r"[+-]?[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]*)?")
 
 # For formatting only: no figure is too long or too large to be shown.
 _WIDE = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)
+
+
+def as_typed(text: str, symbol: str = "") -> str:
+    """Typed text without what the app itself prints around a number: its
+    thousands separators, and ``symbol`` in front. Anything else stays, for
+    ``parse_decimal`` to refuse.
+    """
+    cleaned = text.strip()
+    sign = ""
+    if cleaned.startswith(("-", MINUS)):
+        sign, cleaned = "-", cleaned[1:]
+    if symbol:
+        cleaned = cleaned.removeprefix(symbol).lstrip()
+    if _GROUPED.fullmatch(cleaned):
+        cleaned = cleaned.replace(",", "")
+    return sign + cleaned
 
 
 def parse_decimal(text: str, *, max_dp: int, allow_zero: bool = False) -> Decimal:

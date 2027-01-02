@@ -14,8 +14,7 @@ from werkzeug.wrappers import Response
 from domain.cash import FLOWS, CashEntry, with_running
 from repository import cash_entries, instruments
 from routes import cash_form, saving
-from routes.portfolio import UNSENDABLE, today
-from routes.transaction_form import MAX_NAME, MAX_REMARKS
+from routes.portfolio import UNSENDABLE, plain, today
 from setup.auth import login_required
 from setup.db import get_db
 
@@ -69,8 +68,13 @@ def _form_page(
     *,
     deleting: bool = False,
 ) -> str:
+    # Said only while the field holds what it would be true of.
+    held = cash_form.held_as(editing) if editing else None
+    if held and form.get("amount") != plain(held[1]):
+        held = None
     return render_template(
         "cash_form.html",
+        held=held,
         form=form,
         errors=errors,
         editing=editing,
@@ -83,8 +87,8 @@ def _form_page(
         labels=cash_form.LABELS,
         label=cash_form.label,
         names=[item.name for item in instruments.search(get_db(), "", limit=-1)],
-        max_name=MAX_NAME,
-        max_remarks=MAX_REMARKS,
+        max_name=cash_form.MAX_ASSET,
+        max_remarks=cash_form.MAX_CASH_REMARKS,
     )
 
 

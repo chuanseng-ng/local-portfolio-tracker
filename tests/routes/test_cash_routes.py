@@ -150,8 +150,8 @@ def test_a_line_of_the_ledger(auth_client: FlaskClient, portfolio: Portfolio) ->
     assert places == sorted(places)
     assert all(part in seen for part in order)
     assert f'href="/cash/{first}/edit"' in page
-    # Green for money in only; money out is plain.
-    assert re.search(r'class="row-figure gain"', page)
+    # Green is for gains: money in and out are both plain, told by their sign.
+    assert "row-figure gain" not in page
     assert "row-figure loss" not in page
 
 
@@ -249,7 +249,7 @@ def test_add_an_entry(auth_client: FlaskClient, portfolio: Portfolio) -> None:
         data=form(
             flow="Outflow",
             sub_flow="Money Withdrawal",
-            amount="12.345",
+            amount="12.35",
             related_asset="  Northwind   Tech ",
             remarks="rent",
         ),
@@ -269,11 +269,11 @@ def test_add_an_entry(auth_client: FlaskClient, portfolio: Portfolio) -> None:
 @pytest.mark.parametrize(
     ("fields", "sentence"),
     [
-        ({"amount": ""}, "Enter an amount above 0."),
+        ({"amount": ""}, "Enter the amount as a number, such as 1000.50."),
         ({"amount": "0"}, "Enter an amount above 0."),
-        ({"amount": "0.004"}, "Enter an amount above 0."),
+        ({"amount": "0.004"}, "Enter the amount as a number, such as 1000.50."),
         ({"amount": "-5"}, "Enter an amount above 0."),
-        ({"amount": "ten"}, "Enter an amount above 0."),
+        ({"amount": "ten"}, "Enter the amount as a number, such as 1000.50."),
         ({"amount": "1" * 13}, "Number is too large"),
         ({"date": ""}, "Enter a date."),
         ({"date": "2024-02-30"}, "Enter a date."),
@@ -282,8 +282,8 @@ def test_add_an_entry(auth_client: FlaskClient, portfolio: Portfolio) -> None:
         # Without the script, any pairing can be sent.
         ({"sub_flow": "Money Withdrawal"}, "Choose what the money was for."),
         ({"flow": "Sideways"}, "Choose what the money was for."),
-        ({"remarks": "x" * 201}, "At most 200 characters"),
-        ({"related_asset": "x" * 81}, "At most 80 characters"),
+        ({"remarks": "x" * 501}, "At most 500 characters"),
+        ({"related_asset": "x" * 201}, "At most 200 characters"),
     ],
 )
 def test_a_refused_entry(

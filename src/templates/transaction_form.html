@@ -37,6 +37,11 @@
   </p>
 {% endmacro %}
 
+{#- The day a currency's rate on file is from, for the script. #}
+{% macro rate_day(day) -%}
+  {%- if day %} data-date="{{ day.isoformat() }}" data-from="{{ fmt_date(day) }}"{% endif %}
+{%- endmacro %}
+
 {% block content %}
   {% set chosen = form.get("instrument_id", "") %}
   {% set cur %}<span class="cur">{% if symbol %}({{ symbol }}){% endif %}</span>{% endset %}
@@ -93,6 +98,7 @@
                 {% set market_label = labels.get(item.market_code, item.market_code) %}
                 <option value="{{ item.id }}" data-name="{{ item.name }}" data-market="{{ market_label }}" data-symbol="{{ symbols[item.market_code] }}"
                         data-currency="{{ cash_money[item.market_code].currency }}" data-rate="{{ cash_money[item.market_code].rate }}"
+                        {{- rate_day(cash_money[item.market_code].date) }}
                         {% if chosen == item.id|string %}selected{% endif %}>{{ item.name }} ({{ market_label }})</option>
               {% endfor %}
             </select>
@@ -122,6 +128,7 @@
                   {% for m in markets %}
                     <option value="{{ m.code }}" data-symbol="{{ m.symbol }}"
                             data-currency="{{ cash_money[m.code].currency }}" data-rate="{{ cash_money[m.code].rate }}"
+                            {{- rate_day(cash_money[m.code].date) }}
                             {% if form.get("new_market") == m.code %}selected{% endif %}>{{ labels.get(m.code, m.code) }} ({{ m.symbol }})</option>
                   {% endfor %}
                 </select>
@@ -214,8 +221,18 @@
             <div class="cash-rate">
               <label class="form-label" for="cash_rate">Exchange rate to S$</label>
               <input type="text" class="form-control{{ invalid('cash_rate') }}" {{ attrs("cash_rate") }}
+                     {%- if rate_note.shown and not errors.cash_rate %} aria-describedby="cash_rate-note"{% endif %}
                      inputmode="decimal" autocomplete="off">
               {{ error("cash_rate") }}
+              <div class="form-text" id="cash_rate-note" data-p="rate_note" data-rate="{{ rate_note.offered }}"
+                   {{- rate_day(rate_note.day) }}
+                   {%- if rate_note.saved %} data-saved="1"{% endif %}{% if not rate_note.shown %} hidden{% endif %}>
+                <span data-p="rate_from">
+                  {%- if rate_note.saved %}The rate this trade was saved with.
+                  {%- elif rate_note.day %}Latest rate on file, from {{ fmt_date(rate_note.day) }}.{% endif -%}
+                </span>
+                <span class="rate-warning" data-p="rate_warning"{% if not rate_note.far %} hidden{% endif %}>This rate is not from the trade's date. Overtype it with the rate you paid.</span>
+              </div>
               <input type="hidden" name="cash_rate_for" value="{{ cash_here.currency if form.get('cash_rate') else '' }}">
             </div>
           {% endif %}
@@ -250,11 +267,21 @@
               <span class="figure-change preview-way {{ p.realised_trend or '' }}" data-p="realised_way">
                 <span class="amount"><span class="amount-value" data-p="realised">{{ p.realised or "" }}</span></span></span>
             </p>
+            {#- Both ways at once is a buy paid with new money. #}
+            {% set pair = p.cash_in and p.cash_out %}
             <p class="preview-cash" data-p="cash_row" {% if not (p.cash_in or p.cash_out) %}hidden{% endif %}>
               This records
-              <span data-p="cash_in_part" {% if not p.cash_in %}hidden{% endif %}><span class="amount"><span class="amount-value" data-p="cash_in">{{ p.cash_in or "" }}</span></span> into cash</span>
-              <span data-p="cash_and" {% if not (p.cash_in and p.cash_out) %}hidden{% endif %}>and</span>
-              <span data-p="cash_out_part" {% if not p.cash_out %}hidden{% endif %}><span class="amount"><span class="amount-value" data-p="cash_out">{{ p.cash_out or "" }}</span></span> out of cash</span><span>.</span>
+              <span data-p="cash_in_part" {% if pair or not p.cash_in %}hidden{% endif %}><span class="amount"><span class="amount-value" data-p="cash_in">{{ p.cash_in or "" }}</span></span> into cash</span>
+              <span data-p="cash_out_part" {% if pair or not p.cash_out %}hidden{% endif %}><span class="amount"><span class="amount-value" data-p="cash_out">{{ p.cash_out or "" }}</span></span> out of cash</span><span data-p="cash_end" {% if pair %}hidden{% endif %}>.</span>
+              <span data-p="cash_pair" {% if not pair %}hidden{% endif %}><span class="amount"><span class="amount-value" data-p="cash_pair_amount">{{ p.cash_in if pair else "" }}</span></span> of new money into cash and the same out for this buy.
+                <span data-p="cash_same" {% if p.cash_change %}hidden{% endif %}>Your cash balance stays the same.</span></span>
+            </p>
+            <p class="preview-cash" data-p="cash_nil_row" {% if not p.cash_nil %}hidden{% endif %}>
+              Nothing is recorded in the cash ledger: this trade nets to S$ 0.00.
+            </p>
+            <p class="preview-cash" data-p="cash_removed_row" {% if not p.cash_removed %}hidden{% endif %}>
+              <span data-p="cash_removed">{{ p.cash_removed or "" }}</span>
+              <span data-p="cash_kept" {% if p.cash_change %}hidden{% endif %}>Your cash balance stays the same.</span>
             </p>
             <p class="preview-cash" data-p="cash_change_row" {% if not p.cash_change %}hidden{% endif %}>
               Your cash balance goes <span data-p="cash_way">{{ p.cash_way or "" }}</span> by
@@ -295,9 +322,12 @@
                   <td>{{ money(delete.before.dividends, symbol) }}</td><td>{{ money(delete.after.dividends, symbol) }}</td></tr>
               </tbody>
             </table>
-            {% if delete.cash_change %}
-              <p class="delete-cash">Your cash balance goes {{ delete.cash_way }} by
-                <span class="amount"><span class="amount-value">{{ delete.cash_change }}</span></span>.</p>
+            {% if delete.cash_removed %}
+              <p class="delete-cash">{{ delete.cash_removed }}
+                {% if delete.cash_change %}
+                  Your cash balance goes {{ delete.cash_way }} by
+                  <span class="amount"><span class="amount-value">{{ delete.cash_change }}</span></span>.
+                {%- else %}Your cash balance stays the same.{% endif %}</p>
             {% endif %}
             <form method="post" action="{{ url_for('transaction.delete', txn_id=editing.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

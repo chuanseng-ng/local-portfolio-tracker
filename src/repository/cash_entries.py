@@ -90,6 +90,15 @@ def delete(conn: sqlite3.Connection, id: int) -> None:
     conn.execute("DELETE FROM cash_entries WHERE id = ?", (id,))
 
 
+def rename_asset(conn: sqlite3.Connection, instrument_id: int, name: str) -> None:
+    """Name the instrument anew on the entries its trades wrote, and no others."""
+    conn.execute(
+        "UPDATE cash_entries SET related_asset = ? WHERE transaction_id IN "
+        "(SELECT id FROM transactions WHERE instrument_id = ?)",
+        (name, instrument_id),
+    )
+
+
 def page(conn: sqlite3.Connection, limit: int, offset: int) -> list[CashEntry]:
     """Newest first; a negative limit means no limit."""
     rows = conn.execute(
@@ -136,9 +145,13 @@ def replace_for_transaction(
     """Make these the trade's entries.
 
     One that replaces an entry of the same role keeps its id, and so its place
-    among that date's entries.
+    among that date's entries. New money added to a trade takes the trade
+    entry's place, and that one moves after it.
     """
     ids = {e.link_role: e.id for e in for_transaction(conn, transaction_id)}
+    new_money = any(e.link_role == "injection" for e in entries)
+    if new_money and "injection" not in ids and "trade" in ids:
+        ids["injection"] = ids.pop("trade")
     conn.execute("DELETE FROM cash_entries WHERE transaction_id = ?", (transaction_id,))
     # Those with an id first, so that a new one cannot be given one of theirs.
     made = [

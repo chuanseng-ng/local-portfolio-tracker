@@ -36,15 +36,20 @@ from routes.transaction_form import (
     MAX_REMARKS,
     NEW_INSTRUMENT,
     NOUNS,
+    RATE_NEEDED,
+    RATE_OFFERED,
     TYPES,
     Change,
     cash_change,
     evaluate,
     find_row,
     is_id,
+    parse_date,
     preview_payload,
+    rate_is_far,
     rate_on_file,
     removal_error,
+    removed_sentence,
     row_version,
     snapshot,
     stored_form,
@@ -132,6 +137,24 @@ def _blank_form() -> dict[str, str]:
     }
 
 
+def _rate_note(
+    form: Mapping[str, str], here: Mapping[str, Any], linked: Sequence[CashEntry]
+) -> dict[str, Any]:
+    """Where the rate in the field came from, said while it is still that one."""
+    ratio = linked[0].conversion_ratio if linked else None
+    saved = None if ratio is None else plain(ratio)
+    offered = saved or here["rate"]
+    day: date | None = here["day"]
+    far = day is not None and rate_is_far(parse_date(form.get("date", "")), day)
+    return {
+        "shown": bool(offered) and form.get("cash_rate", "").strip() == offered,
+        "saved": saved,
+        "offered": offered,
+        "day": day,
+        "far": far and not saved,
+    }
+
+
 def _form_page(
     form: Mapping[str, str],
     change: Change | None,
@@ -150,6 +173,7 @@ def _form_page(
         history = transactions.list_for_instrument(conn, editing.instrument_id)
         delete = {
             "error": blocked,
+            "cash_removed": removed_sentence(len(linked)) if linked else None,
             "cash_change": cash_goes,
             "cash_way": cash_way,
             "before": compute_position(history),
@@ -168,27 +192,29 @@ def _form_page(
     else:
         code = next((i.market_code for i in choices if str(i.id) == chosen), "")
     # Each market's currency and rate on file, for the cash ledger's box.
-    money = {}
+    money: dict[str, dict[str, Any]] = {}
     for m in listed:
-        rate = None  # the base currency needs none
-        if m.currency != BASE_CURRENCY:
-            rate = rate_on_file(conn, m.currency)
+        found = rate_on_file(conn, m.currency)  # the base currency has none
         money[m.code] = {
             "currency": m.currency,
-            "rate": "" if rate is None else plain(rate),
+            "rate": "" if found is None else plain(found[0]),
+            "day": None if found is None else found[1],
         }
     # An empty field is offered the rate on file, to be seen before it is used;
     # so is one that holds the rate of another currency.
-    here = money.get(code, {"currency": "", "rate": ""})
+    here = money.get(code, {"currency": "", "rate": "", "day": None})
     form = dict(form)
     stale = form.get("cash_rate_for") not in (None, "", here["currency"])
     if stale or not form.get("cash_rate"):
         form["cash_rate"] = here["rate"]
+        if here["rate"] and errors.get("cash_rate") == RATE_NEEDED:
+            errors["cash_rate"] = RATE_OFFERED
     return render_template(
         "transaction_form.html",
         form=form,
         cash_money=money,
         cash_here=here,
+        rate_note=_rate_note(form, here, linked),
         base_currency=BASE_CURRENCY,
         errors=errors,
         # Before anything is typed there is no effect to show.
@@ -304,11 +330,16 @@ def _take_back(conn: sqlite3.Connection, data: Mapping[str, Any]) -> str | None:
     instrument_id: int = data["instrument_id"]
     current = transactions.get(conn, txn_id)
     linked = cash_entries.for_transaction(conn, txn_id)
+    # A rename since then is no change to the trade: its entries follow the
+    # instrument, and are put back under the name it has now.
+    instrument = instruments.get(conn, instrument_id)
+    named = {"related_asset": instrument.name} if instrument else {}
     # A deleted row is expected to be gone; any other, to be as it was left.
     if data["action"] != "delete" and (
         current is None
         or snapshot(current) != data["after"]
-        or [cash_form.snapshot(e) for e in linked] != data.get("cash_after", [])
+        or [cash_form.snapshot(e) | named for e in linked]
+        != [stored | named for stored in data.get("cash_after", [])]
     ):
         return "Cannot undo: that transaction has changed since."
 
@@ -340,7 +371,7 @@ def _take_back(conn: sqlite3.Connection, data: Mapping[str, Any]) -> str | None:
     if old is not None:  # deleting the row has taken its entries with it
         cash_entries.replace_for_transaction(conn, txn_id, [])
         for stored in data.get("cash_before", []):
-            cash_form.put_back(conn, cash_form.restored(stored))
+            cash_form.put_back(conn, cash_form.restored(stored | named))
     return None
 
 

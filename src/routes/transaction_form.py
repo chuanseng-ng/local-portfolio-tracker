@@ -26,7 +26,14 @@ from repository.markets import Market
 from repository.transactions import TxnRow
 from routes.instrument_form import CATEGORIES
 from routes.portfolio import plain, today, trade_total
-from setup.money import fmt_money, fmt_price, fmt_units, parse_decimal, trend
+from setup.money import (
+    as_typed,
+    fmt_money,
+    fmt_price,
+    fmt_units,
+    parse_decimal,
+    trend,
+)
 
 TxnType = Literal["Buy", "Sell", "Div", "Split"]
 TYPES: tuple[TxnType, ...] = get_args(TxnType)
@@ -47,6 +54,10 @@ NOUNS: dict[TxnType, str] = {
 }
 BREAKS_LATER = "This would break a later transaction."
 RATE_NEEDED = "Enter the exchange rate, or untick the cash ledger box."
+# Said instead once the rate on file has been filled in for the owner to see.
+RATE_OFFERED = "Check the exchange rate, then save again."
+# A rate from further off the trade's date than this is not that day's.
+_RATE_NEAR_DAYS = 7
 _RATE_DP = 8
 _BASE_SYMBOL = "S$"
 
@@ -76,6 +87,7 @@ class Change:
     # The trade's entries in the cash ledger, as they will be and as they are.
     cash: list[CashEntry] = field(default_factory=list)
     cash_before: list[CashEntry] = field(default_factory=list)
+    cash_nil: bool = False  # to be recorded, but it comes to nothing
     editing: bool = False
 
 
@@ -138,7 +150,8 @@ def _number(
     allow_zero: bool = False,
 ) -> Decimal:
     try:
-        return parse_decimal(form.get(name, ""), max_dp=max_dp, allow_zero=allow_zero)
+        text = as_typed(form.get(name, ""))
+        return parse_decimal(text, max_dp=max_dp, allow_zero=allow_zero)
     except ValueError as error:
         change.errors[name] = str(error)
         return Decimal(0)
@@ -215,15 +228,23 @@ def _before_on_day(history: list[Txn], day: date, editing: TxnRow | None) -> lis
     return [t for t in history if (t.date, t.id or 0) < (day, editing.id)]
 
 
-def rate_on_file(conn: sqlite3.Connection, currency: str) -> Decimal | None:
-    """The latest rate to the base currency, to the places a form takes."""
-    found = rate_to_base(conn, currency)
-    if found is None:
+def rate_on_file(
+    conn: sqlite3.Connection, currency: str
+) -> tuple[Decimal, date] | None:
+    """The latest rate to the base currency, to the places a form takes, and the
+    day it is from. The base currency itself has none.
+    """
+    rate, day = rate_to_base(conn, currency) or (Decimal(0), None)
+    if day is None:
         return None
-    rate = found[0]
     if -int(rate.as_tuple().exponent) > _RATE_DP:
         rate = rate.quantize(Decimal(1).scaleb(-_RATE_DP), rounding=ROUND_HALF_UP)
-    return rate
+    return rate, day
+
+
+def rate_is_far(day: date | None, rate_day: date) -> bool:
+    """Whether the rate's day is too far from the trade's to be its rate."""
+    return day is not None and abs((day - rate_day).days) > _RATE_NEAR_DAYS
 
 
 def _read_rate(
@@ -245,7 +266,7 @@ def _read_rate(
         change.errors["cash_rate"] = RATE_NEEDED
         return None
     try:
-        return parse_decimal(text, max_dp=_RATE_DP)
+        return parse_decimal(as_typed(text, _BASE_SYMBOL), max_dp=_RATE_DP)
     except ValueError as error:
         change.errors["cash_rate"] = str(error)
         return None
@@ -281,6 +302,7 @@ def _add_cash(
         asset=asset,
         transaction_id=(editing and editing.id) or 0,  # set when saved
     )
+    change.cash_nil = not change.cash
 
 
 def evaluate(
@@ -417,9 +439,16 @@ def cash_change(amount: Decimal) -> tuple[str | None, str | None]:
     return fmt_money(abs(amount), _BASE_SYMBOL), "up" if way == "gain" else "down"
 
 
-def _cash_figures(change: Change) -> dict[str, str | None]:
+def removed_sentence(entries: int) -> str:
+    """That a trade's cash entries go, which the balance alone may not show."""
+    if entries == 1:
+        return "Its cash ledger entry is removed."
+    return f"Its {entries} cash ledger entries are removed."
+
+
+def _cash_figures(change: Change) -> dict[str, Any]:
     """What saving would do to the cash ledger."""
-    found: dict[str, str | None] = {"cash_in": None, "cash_out": None}
+    found: dict[str, Any] = {"cash_in": None, "cash_out": None}
     for entry in change.cash:
         name = "cash_in" if entry.flow == "Inflow" else "cash_out"
         found[name] = fmt_money(entry.amount, _BASE_SYMBOL)
@@ -427,7 +456,16 @@ def _cash_figures(change: Change) -> dict[str, str | None]:
     # Only a change to what is there already is worth saying.
     if change.editing and change.txn and "cash_rate" not in change.errors:
         amount, way = cash_change(balance(change.cash) - balance(change.cash_before))
-    return found | {"cash_change": amount, "cash_way": way}
+    removed = None
+    gone = change.cash_before and not change.cash  # only an edit has any before
+    if gone and change.txn and "cash_rate" not in change.errors:
+        removed = removed_sentence(len(change.cash_before))
+    return found | {
+        "cash_nil": change.cash_nil,
+        "cash_removed": removed,
+        "cash_change": amount,
+        "cash_way": way,
+    }
 
 
 def stored_form(row: TxnRow, linked: Sequence[CashEntry] = ()) -> dict[str, str]:
