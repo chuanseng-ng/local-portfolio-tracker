@@ -257,3 +257,30 @@ def test_confirming_a_ticker_keeps_its_dividends(
     assert found
     assert found.feed_dividend
     assert found.feed_dividend.per_unit == Decimal("0.2")
+
+
+@pytest.mark.parametrize("answers", [True, False])
+def test_the_button_fetches_the_rate_a_dividend_needs(
+    app: Flask, auth_client: FlaskClient, portfolio: Portfolio, answers: bool
+) -> None:
+    new_id = held(portfolio, manual="0.9")
+    portfolio.conn.execute("UPDATE instruments SET ticker = 'HERON.SI'")
+    portfolio.conn.commit()
+    paid = (Payment(ago(20), Decimal("0.2"), "EUR"),)
+    found = [Quote("HERON.SI", "Heron Wharf", "SGD", Decimal(12), today(), paid)]
+    if answers:
+        rate = Quote("EURSGD=X", "EUR/SGD", "SGD", Decimal("1.50"), today())
+        found.append(rate)
+    use_feed(app, *found)
+    said = auth_client.post(
+        "/prices/refresh", data=sent() | {"next": "/"}, follow_redirects=True
+    ).text
+    expected = line(auth_client, new_id, "Expected yearly dividends")
+    failure = "1 exchange rate could not be fetched: EUR-SGD."
+    if answers:
+        assert failure not in said
+        # 0.2 × 1.50 × 100
+        assert expected == "S$ 30.00"
+    else:
+        assert failure in said
+        assert expected == "S$ 90.00"  # the typed figure
