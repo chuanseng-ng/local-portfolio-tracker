@@ -66,6 +66,21 @@ holds, including what you entered in it since, after first saving a backup as
 
 The `Yrly` tab and the bonus splitting table are not imported.
 
+## The cash ledger
+
+Cash is in More, then Cash on a phone, and in the top bar on a wider screen. It
+lists every entry in S$, newest first, each with the balance after it (in date
+order, whatever order the spreadsheet had them in). The balance may be
+overdrawn. Entries can be added, changed and deleted, and a deletion undone.
+
+When you record a Buy, Sell or Div, "Also record in the cash ledger" writes the
+matching entry. A foreign trade is converted at the exchange rate shown, which
+starts as the latest on file and can be changed to the rate you paid; with none
+on file you type one. "Paid with new money" (buys) also records the money put
+in. Those entries follow the trade: edit or delete the trade to change them.
+Imported entries and ones you add yourself are never changed by a trade, and
+imported trades have none of their own.
+
 ## Documentation
 
 - [Deployment](docs/deployment.md): Docker, Synology, Tailscale
@@ -83,26 +98,27 @@ The `Yrly` tab and the bonus splitting table are not imported.
 - Transactions (Buy, Sell, Div, Split): list and filters, add, edit, delete,
   undo of the latest change, and the effect shown before saving
 - Average cost, realised and unrealised gain, dividends
+- A cash ledger with a running balance, kept by hand and by trades
 - Adding and editing instruments, with a check of the ticker
 - Prices and exchange rates from Yahoo Finance's unofficial feed, daily and on
   demand; a manual price per instrument
-- A daily record of the totals (skipped, and said so, while a market has no
-  exchange rate), and daily backups
+- A daily record of the totals and the cash balance (skipped, and said so,
+  while a market has no exchange rate), and daily backups
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report
 - Demo data, Docker image
 
 **Planned, not built**
 
-- Cash ledger (the import keeps the cash register's entries already)
 - Other assets
 - History page (the daily record is kept already)
 - Yearly view
 - Export
 
-An exchange rate cannot be typed in: with the feed off, foreign holdings are
-left out of the S$ totals unless a rate is already stored (the summary says
-so). Demo data comes with invented rates.
+An exchange rate cannot be stored by hand: with the feed off, foreign holdings
+are left out of the S$ totals unless a rate is already stored (the summary says
+so). The rate typed for a trade's cash entry is kept with that entry only. Demo
+data comes with invented rates.
 
 ## Development
 

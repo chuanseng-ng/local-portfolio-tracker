@@ -107,6 +107,7 @@
     part("total_row").hidden = !data.total;
     part("total_label").textContent = data.total_label;
     part("total").textContent = data.total || "";
+    cashLines(data);
     part("held_hint").textContent = data.held === null ? "" : "Held on this date: " + data.held;
     // Also beside the field: on a phone the panel may be off the screen.
     const refused = document.getElementById("units-error"); // by the last save
@@ -118,6 +119,19 @@
     if (!refused) describe(units, tooMany ? live.id : "");
     units.classList.toggle("is-invalid", Boolean(data.errors.units && units.value));
     block(data.oversell);
+  }
+
+  // "This records S$ 1,234.56 out of cash."
+  function cashLines(data) {
+    part("cash_row").hidden = !(data.cash_in || data.cash_out);
+    part("cash_in_part").hidden = !data.cash_in;
+    part("cash_and").hidden = !(data.cash_in && data.cash_out);
+    part("cash_out_part").hidden = !data.cash_out;
+    part("cash_in").textContent = data.cash_in || "";
+    part("cash_out").textContent = data.cash_out || "";
+    part("cash_change_row").hidden = !data.cash_change;
+    part("cash_way").textContent = data.cash_way || "";
+    part("cash_change").textContent = data.cash_change || "";
   }
 
   // Mark a field as wrong, and say where it is explained; or neither.
@@ -170,17 +184,51 @@
     timer = setTimeout(refresh, 200);
   }
 
+  // The option that says which market's money the trade is in, if any yet.
+  function market() {
+    if (select.value === "new") return field("new_market").selectedOptions[0];
+    return select.value ? select.selectedOptions[0] : null;
+  }
+
+  // Whose rate the cash ledger's field holds: at first, that of whatever the
+  // page came with chosen, which the server has filled in or refused.
+  let rateCurrency = null;
+
+  // Another currency has its own rate: offer the one on file.
+  function exchangeRate(option) {
+    const rate = field("cash_rate");
+    const offeredFor = field("cash_rate_for");
+    if (rateCurrency === null) {
+      rateCurrency = option ? option.dataset.currency : "";
+      return;
+    }
+    if (!rate || !option) return;
+    const now = option.dataset.currency;
+    if (now === rateCurrency) return;
+    rateCurrency = now;
+    rate.value = option.dataset.rate;
+    offeredFor.value = rate.value ? now : "";
+    unmark(rate);
+  }
+
   function currency() {
     if (!select) return;
-    let symbol = "";
-    if (select.value === "new") {
-      symbol = field("new_market").selectedOptions[0].dataset.symbol;
-    } else if (select.value) {
-      symbol = select.selectedOptions[0].dataset.symbol;
-    }
+    const option = market();
+    const symbol = option ? option.dataset.symbol : "";
     form.querySelectorAll(".cur").forEach((span) => {
       span.textContent = symbol ? "(" + symbol + ")" : "";
     });
+    exchangeRate(option);
+  }
+
+  // The message from the last save is about what was there before.
+  function unmark(input) {
+    input.classList.remove("is-invalid");
+    const message = document.getElementById(input.id + "-error");
+    if (message) {
+      message.remove();
+      describe(input, "");
+    }
   }
 
   form.addEventListener("input", (event) => {
@@ -190,13 +238,9 @@
       delete units.dataset.auto;
       if (field("type").value === "Div") ownUnits = true;
     }
-    // The message from the last save is about what was there before.
-    input.classList.remove("is-invalid");
-    const message = document.getElementById(input.id + "-error");
-    if (message) {
-      message.remove();
-      describe(input, "");
-    }
+    unmark(input);
+    // Unticked, no rate is wanted.
+    if (input === field("cash_record") && field("cash_rate")) unmark(field("cash_rate"));
     later();
   });
 

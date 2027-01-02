@@ -107,9 +107,8 @@ def version(entry: CashEntry) -> str:
     return hashlib.sha256(stored.encode()).hexdigest()[:32]
 
 
-def restore(conn: sqlite3.Connection, undo: Mapping[str, Any]) -> None:
-    """Put a deleted entry back, with its id unless another has taken it."""
-    entry = restored(undo["entry"])
+def put_back(conn: sqlite3.Connection, entry: CashEntry) -> None:
+    """Store a removed entry again, with its id unless another has taken it."""
     if entry.id is not None and cash_entries.get(conn, entry.id):
         entry = replace(entry, id=None)
     cash_entries.add(conn, entry)

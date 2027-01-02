@@ -1507,6 +1507,35 @@ a.ledger-row:hover .entry,
     display: none;
 }
 
+/* The cash ledger's box: two ticks with the rate between them. */
+.cash-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+}
+
+.cash-rate {
+    align-self: stretch;
+    margin-bottom: 0.25rem;
+}
+
+/* The base currency needs no rate, and before an instrument is chosen there is
+   none to ask for; with or without script. */
+.txn-form:has(#instrument_id option[value=""]:checked) .cash-rate,
+.txn-form:has(#instrument_id option[data-currency="SGD"]:checked) .cash-rate,
+.txn-form:has(#instrument_id option[value="new"]:checked):has(#new_market option[data-currency="SGD"]:checked) .cash-rate {
+    display: none;
+}
+
+.preview-cash {
+    padding-top: 0.25rem;
+}
+
+.delete-cash {
+    margin-bottom: 1rem;
+}
+
 .fixed-field {
     display: flex;
     flex-wrap: wrap;
@@ -1715,6 +1744,10 @@ a.ledger-row:hover .entry,
     .preview-line,
     .preview-money {
         font-size: var(--text);
+    }
+
+    .preview-cash {
+        font-size: var(--text-small);
     }
 
     .preview-line > * {

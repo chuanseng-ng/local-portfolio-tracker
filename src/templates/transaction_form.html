@@ -5,7 +5,7 @@
 
 {#- The first field, down the form, that a refused save is about. #}
 {% set first_invalid = ["type", "instrument_id", "new_name", "new_market", "new_category",
-    "date", "units", "price", "fees", "split_new", "split_old", "remarks"]
+    "date", "units", "price", "fees", "split_new", "split_old", "remarks", "cash_rate"]
     |select("in", errors)|first|default("") %}
 
 {% macro error(name) %}
@@ -92,6 +92,7 @@
               {% for item in choices %}
                 {% set market_label = labels.get(item.market_code, item.market_code) %}
                 <option value="{{ item.id }}" data-name="{{ item.name }}" data-market="{{ market_label }}" data-symbol="{{ symbols[item.market_code] }}"
+                        data-currency="{{ cash_money[item.market_code].currency }}" data-rate="{{ cash_money[item.market_code].rate }}"
                         {% if chosen == item.id|string %}selected{% endif %}>{{ item.name }} ({{ market_label }})</option>
               {% endfor %}
             </select>
@@ -120,6 +121,7 @@
                 <select class="form-select{{ invalid('new_market') }}" id="new_market" name="new_market"{{ focus("new_market") }}>
                   {% for m in markets %}
                     <option value="{{ m.code }}" data-symbol="{{ m.symbol }}"
+                            data-currency="{{ cash_money[m.code].currency }}" data-rate="{{ cash_money[m.code].rate }}"
                             {% if form.get("new_market") == m.code %}selected{% endif %}>{{ labels.get(m.code, m.code) }} ({{ m.symbol }})</option>
                   {% endfor %}
                 </select>
@@ -200,6 +202,27 @@
           <input type="text" class="form-control{{ invalid('remarks') }}" {{ attrs("remarks") }} maxlength="{{ max_remarks }}">
           {{ error("remarks") }}
         </div>
+
+        <fieldset class="cash-box" data-for="Buy Sell Div">
+          <legend>Cash ledger</legend>
+          <label class="check-line">
+            <input type="checkbox" id="cash_record" name="cash_record" value="1"{% if form.get("cash_record") %} checked{% endif %}>
+            Also record in the cash ledger</label>
+          {#- The base currency needs no rate. While the instrument can still
+              be changed the field is there, and shown for a foreign one. #}
+          {% if not editing or cash_here.currency != base_currency %}
+            <div class="cash-rate">
+              <label class="form-label" for="cash_rate">Exchange rate to S$</label>
+              <input type="text" class="form-control{{ invalid('cash_rate') }}" {{ attrs("cash_rate") }}
+                     inputmode="decimal" autocomplete="off">
+              {{ error("cash_rate") }}
+              <input type="hidden" name="cash_rate_for" value="{{ cash_here.currency if form.get('cash_rate') else '' }}">
+            </div>
+          {% endif %}
+          <label class="check-line" data-for="Buy">
+            <input type="checkbox" id="cash_new_money" name="cash_new_money" value="1"{% if form.get("cash_new_money") %} checked{% endif %}>
+            Paid with new money</label>
+        </fieldset>
       </div>
 
       <div class="form-column">
@@ -226,6 +249,16 @@
               <span>Realised gain</span>
               <span class="figure-change preview-way {{ p.realised_trend or '' }}" data-p="realised_way">
                 <span class="amount"><span class="amount-value" data-p="realised">{{ p.realised or "" }}</span></span></span>
+            </p>
+            <p class="preview-cash" data-p="cash_row" {% if not (p.cash_in or p.cash_out) %}hidden{% endif %}>
+              This records
+              <span data-p="cash_in_part" {% if not p.cash_in %}hidden{% endif %}><span class="amount"><span class="amount-value" data-p="cash_in">{{ p.cash_in or "" }}</span></span> into cash</span>
+              <span data-p="cash_and" {% if not (p.cash_in and p.cash_out) %}hidden{% endif %}>and</span>
+              <span data-p="cash_out_part" {% if not p.cash_out %}hidden{% endif %}><span class="amount"><span class="amount-value" data-p="cash_out">{{ p.cash_out or "" }}</span></span> out of cash</span><span>.</span>
+            </p>
+            <p class="preview-cash" data-p="cash_change_row" {% if not p.cash_change %}hidden{% endif %}>
+              Your cash balance goes <span data-p="cash_way">{{ p.cash_way or "" }}</span> by
+              <span class="amount"><span class="amount-value" data-p="cash_change">{{ p.cash_change or "" }}</span></span><span>.</span>
             </p>
           </section>
           {#- Which words show follows the type chosen, with or without script. #}
@@ -262,6 +295,10 @@
                   <td>{{ money(delete.before.dividends, symbol) }}</td><td>{{ money(delete.after.dividends, symbol) }}</td></tr>
               </tbody>
             </table>
+            {% if delete.cash_change %}
+              <p class="delete-cash">Your cash balance goes {{ delete.cash_way }} by
+                <span class="amount"><span class="amount-value">{{ delete.cash_change }}</span></span>.</p>
+            {% endif %}
             <form method="post" action="{{ url_for('transaction.delete', txn_id=editing.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="submission_id" value="{{ submission_id() }}">

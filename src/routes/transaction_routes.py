@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import secrets
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Any, TypeGuard
@@ -23,12 +23,14 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from werkzeug.wrappers import Response
 
+from domain.cash import CashEntry, balance
+from domain.conversion import BASE_CURRENCY
 from domain.ledger import LedgerError, Txn, compute_position
-from repository import instruments, markets, transactions, undo_entries
+from repository import cash_entries, instruments, markets, transactions, undo_entries
 from repository.transactions import TxnRow
 from routes import cash_form, saving
 from routes.instrument_form import CATEGORIES
-from routes.portfolio import MARKET_LABELS, UNSENDABLE, today, trade_total
+from routes.portfolio import MARKET_LABELS, UNSENDABLE, plain, today, trade_total
 from routes.transaction_form import (
     MAX_NAME,
     MAX_REMARKS,
@@ -36,10 +38,12 @@ from routes.transaction_form import (
     NOUNS,
     TYPES,
     Change,
+    cash_change,
     evaluate,
     find_row,
     is_id,
     preview_payload,
+    rate_on_file,
     removal_error,
     row_version,
     snapshot,
@@ -119,6 +123,7 @@ def index() -> ResponseReturnValue:
 def _blank_form() -> dict[str, str]:
     chosen = request.args.get("instrument", "")
     return {
+        "cash_record": "1",  # the owner's ledger holds every trade
         "type": "Buy",
         "instrument_id": chosen,
         "new_market": "SGD",
@@ -136,11 +141,17 @@ def _form_page(
     errors = change.errors if change else {}
     listed = markets.list_markets(conn)
     delete = None
+    linked: list[CashEntry] = []
     if editing:
+        assert editing.id is not None  # noqa: S101 - it was read from the database
+        linked = cash_entries.for_transaction(conn, editing.id)
+        cash_goes, cash_way = cash_change(-balance(linked))
         blocked = removal_error(conn, editing)
         history = transactions.list_for_instrument(conn, editing.instrument_id)
         delete = {
             "error": blocked,
+            "cash_change": cash_goes,
+            "cash_way": cash_way,
             "before": compute_position(history),
             "after": None
             if blocked
@@ -156,15 +167,35 @@ def _form_page(
         code = form.get("new_market", "")
     else:
         code = next((i.market_code for i in choices if str(i.id) == chosen), "")
+    # Each market's currency and rate on file, for the cash ledger's box.
+    money = {}
+    for m in listed:
+        rate = None  # the base currency needs none
+        if m.currency != BASE_CURRENCY:
+            rate = rate_on_file(conn, m.currency)
+        money[m.code] = {
+            "currency": m.currency,
+            "rate": "" if rate is None else plain(rate),
+        }
+    # An empty field is offered the rate on file, to be seen before it is used;
+    # so is one that holds the rate of another currency.
+    here = money.get(code, {"currency": "", "rate": ""})
+    form = dict(form)
+    stale = form.get("cash_rate_for") not in (None, "", here["currency"])
+    if stale or not form.get("cash_rate"):
+        form["cash_rate"] = here["rate"]
     return render_template(
         "transaction_form.html",
         form=form,
+        cash_money=money,
+        cash_here=here,
+        base_currency=BASE_CURRENCY,
         errors=errors,
         # Before anything is typed there is no effect to show.
         preview=preview_payload(change) if change and editing else None,
         editing=editing,
         noun=NOUNS[editing.type] if editing else None,
-        version=row_version(editing) if editing else None,
+        version=row_version(editing, linked) if editing else None,
         submission_id=lambda: secrets.token_urlsafe(16),  # one for each form
         latest_date=today().isoformat(),
         delete=delete,
@@ -192,7 +223,7 @@ def _without_id(row: TxnRow | None) -> tuple[str, int]:
     # Typed values go back only beside the version they were typed against.
     form: Mapping[str, str] = request.form
     if row and not _is_as_seen(row):
-        form = stored_form(row)
+        form = stored_form(row, _linked(row))
     change = evaluate(get_db(), form, row)
     change.errors["form"] = UNSENDABLE
     return _form_page(form, change, row), 400
@@ -208,9 +239,13 @@ def _commit(
     before: TxnRow | None = None,
     after: TxnRow | None = None,
     new_instrument: bool = False,
+    cash_before: Sequence[CashEntry] = (),
 ) -> Response:
     """Commit a change, together with the way back from it and the form's id."""
+    linked = cash_entries.for_transaction(conn, txn_id)
     entry = {
+        "cash_before": [cash_form.snapshot(e) for e in cash_before],
+        "cash_after": [cash_form.snapshot(e) for e in linked],
         "action": action,
         "id": txn_id,
         "instrument_id": instrument_id,
@@ -230,9 +265,17 @@ def _refuse_stale() -> Response:
     return redirect(url_for("transaction.index"))
 
 
+def _linked(row: TxnRow) -> list[CashEntry]:
+    """The cash entries a transaction wrote."""
+    assert row.id is not None  # noqa: S101 - it was read from the database
+    return cash_entries.for_transaction(get_db(), row.id)
+
+
 def _is_as_seen(row: TxnRow | None) -> TypeGuard[TxnRow]:
     """Whether the row is still what the sender's page showed."""
-    return row is not None and request.form.get("version") == row_version(row)
+    return row is not None and request.form.get("version") == row_version(
+        row, _linked(row)
+    )
 
 
 # --- undo -------------------------------------------------------------------
@@ -260,9 +303,12 @@ def _take_back(conn: sqlite3.Connection, data: Mapping[str, Any]) -> str | None:
     txn_id: int = data["id"]
     instrument_id: int = data["instrument_id"]
     current = transactions.get(conn, txn_id)
+    linked = cash_entries.for_transaction(conn, txn_id)
     # A deleted row is expected to be gone; any other, to be as it was left.
     if data["action"] != "delete" and (
-        current is None or snapshot(current) != data["after"]
+        current is None
+        or snapshot(current) != data["after"]
+        or [cash_form.snapshot(e) for e in linked] != data.get("cash_after", [])
     ):
         return "Cannot undo: that transaction has changed since."
 
@@ -291,6 +337,10 @@ def _take_back(conn: sqlite3.Connection, data: Mapping[str, Any]) -> str | None:
             data["before"]["remarks"],
             created_at=data["before"]["created_at"],
         )
+    if old is not None:  # deleting the row has taken its entries with it
+        cash_entries.replace_for_transaction(conn, txn_id, [])
+        for stored in data.get("cash_before", []):
+            cash_form.put_back(conn, cash_form.restored(stored))
     return None
 
 
@@ -308,7 +358,7 @@ def undo() -> ResponseReturnValue:
         return redirect(url_for("transaction.index"))
     data = json.loads(payload)
     if data["action"] == cash_form.DELETED:
-        cash_form.restore(conn, data)
+        cash_form.put_back(conn, cash_form.restored(data["entry"]))
         problem, back = None, url_for("cash.index")
     else:
         problem = _take_back(conn, data)  # writes only if it can
@@ -353,6 +403,7 @@ def create() -> ResponseReturnValue:
         assert change.instrument  # noqa: S101 - no errors, so one was found
         instrument_id = change.instrument.id
     txn_id = transactions.insert(conn, instrument_id, change.txn, change.remarks)
+    cash_entries.replace_for_transaction(conn, txn_id, change.cash)
     return _commit(
         conn,
         _done(change.txn, "saved"),
@@ -375,7 +426,7 @@ def _row_or_404(txn_id: int) -> TxnRow:
 @login_required
 def edit(txn_id: int) -> ResponseReturnValue:
     row = _row_or_404(txn_id)
-    form = stored_form(row)
+    form = stored_form(row, _linked(row))
     return _form_page(form, evaluate(get_db(), form, row), row)
 
 
@@ -398,6 +449,7 @@ def save(txn_id: int) -> ResponseReturnValue:
         conn.rollback()
         return _form_page(request.form, change, row)
     transactions.update(conn, txn_id, change.txn, change.remarks)
+    cash_entries.replace_for_transaction(conn, txn_id, change.cash)
     return _commit(
         conn,
         _done(change.txn, "updated"),
@@ -406,6 +458,7 @@ def save(txn_id: int) -> ResponseReturnValue:
         row.instrument_id,
         before=row,
         after=transactions.get(conn, txn_id),
+        cash_before=change.cash_before,
     )
 
 
@@ -428,7 +481,8 @@ def delete(txn_id: int) -> ResponseReturnValue:
         conn.rollback()
         flash(problem, "error")
         return redirect(url_for("transaction.edit", txn_id=txn_id))
-    transactions.delete(conn, txn_id)
+    linked = _linked(row)
+    transactions.delete(conn, txn_id)  # its cash entries go with it
     return _commit(
         conn,
         _done(row, "deleted"),
@@ -436,6 +490,7 @@ def delete(txn_id: int) -> ResponseReturnValue:
         txn_id,
         row.instrument_id,
         before=row,
+        cash_before=linked,
     )
 
 
