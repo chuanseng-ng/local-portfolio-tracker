@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from domain.conversion import BASE_CURRENCY, convert, rate_pair
 from domain.pricing import trailing_dividend
 from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
-from repository import feed_state, instruments, markets, prices
+from repository import feed_state, instruments, markets, other_assets, prices
 from repository.feed_state import Kind
 from setup import clock
 
@@ -142,6 +142,7 @@ def _run(
         )
     }
     in_use = {currencies[code] for code in instruments.markets_in_use(conn)}
+    in_use |= {fund.currency for fund in other_assets.funds(conn)}
     # Those prices are converted with, before the ones only totals use.
     pairs = [rate_pair(c) for c in sorted(converting - {BASE_CURRENCY})]
     pairs += [rate_pair(c) for c in sorted(in_use - converting - {BASE_CURRENCY})]

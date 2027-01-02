@@ -28,7 +28,7 @@ from domain.conversion import BASE_CURRENCY
 from domain.ledger import LedgerError, Txn, compute_position
 from repository import cash_entries, instruments, markets, transactions, undo_entries
 from repository.transactions import TxnRow
-from routes import cash_form, saving
+from routes import cash_form, other_assets_form, saving
 from routes.instrument_form import CATEGORIES
 from routes.portfolio import MARKET_LABELS, UNSENDABLE, plain, today, trade_total
 from routes.transaction_form import (
@@ -391,6 +391,14 @@ def undo() -> ResponseReturnValue:
     if data["action"] == cash_form.DELETED:
         cash_form.put_back(conn, cash_form.restored(data["entry"]))
         problem, back = None, url_for("cash.index")
+    elif data["action"] == other_assets_form.DELETED_FUND:
+        twins = data.get("twins", 0)
+        problem = other_assets_form.put_fund_back(conn, data["item"], twins)
+        back = url_for("other_assets.index")
+    elif data["action"] == other_assets_form.DELETED_BALANCE:
+        twins = data.get("twins", 0)
+        problem = other_assets_form.put_balance_back(conn, data["item"], twins)
+        back = url_for("other_assets.index")
     else:
         problem = _take_back(conn, data)  # writes only if it can
         back = url_for("transaction.index")

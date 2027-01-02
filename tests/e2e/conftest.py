@@ -114,4 +114,7 @@ def pages(site: Site) -> list[str]:
         "/transactions/1/edit",
         "/cash",
         "/cash/new",
+        "/other-assets",
+        "/other-assets/funds/new",
+        "/other-assets/balances/new",
     ]

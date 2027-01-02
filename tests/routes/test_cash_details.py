@@ -360,13 +360,22 @@ def test_an_amount_as_the_app_prints_it(
 
 
 @pytest.mark.parametrize(
-    "typed", ["", "ten", "1e3", "1,00", "10,00.5", "12.345", "0.004", "US$ 5", "1 000"]
+    "typed", ["", "ten", "1e3", "1,00", "10,00.5", "US$ 5", "1 000"]
 )
 def test_other_text_is_not_an_amount(
     auth_client: FlaskClient, portfolio: Portfolio, typed: str
 ) -> None:
     response = auth_client.post("/cash/new", data=cash_form(amount=typed))
     assert BAD_AMOUNT in response.text
+    assert cash(portfolio) == []
+
+
+@pytest.mark.parametrize("typed", ["12.345", "0.004", "S$ 1,000.005"])
+def test_an_amount_finer_than_cents_is_said(
+    auth_client: FlaskClient, portfolio: Portfolio, typed: str
+) -> None:
+    response = auth_client.post("/cash/new", data=cash_form(amount=typed))
+    assert "Enter at most 2 decimal places." in response.text
     assert cash(portfolio) == []
 
 

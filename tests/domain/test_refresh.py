@@ -20,7 +20,8 @@ from domain.refresh import (
 )
 from feed.base import FeedUnavailable, Quote, UnknownSymbol
 from feed.fake import FakeFeed
-from repository import instruments, prices
+from repository import instruments, other_assets, prices
+from repository.other_assets import UnlistedFund
 from setup import clock
 from setup.db import connect, migrate
 
@@ -211,6 +212,23 @@ def test_a_manual_only_foreign_holding_still_gets_its_rate(
     add(conn, "Private Fund", None, "USD")
     result = refresh_prices(conn, FakeFeed(quotes(USD_SGD)), TODAY, "manual")
     assert (result.updated, result.failed, result.rates_updated) == (0, (), 1)
+
+
+@pytest.mark.parametrize("kind", ["manual", "daily"])
+def test_an_unlisted_funds_currency_gets_its_rate(
+    conn: sqlite3.Connection, kind: Any
+) -> None:
+    for name, currency in (("Maple Note", "USD"), ("Harbour Growth Fund", "SGD")):
+        other_assets.add_fund(
+            conn,
+            UnlistedFund(None, name, currency, Decimal(1), Decimal(1), None, YESTERDAY),
+        )
+    conn.commit()
+    feed = FakeFeed(quotes(USD_SGD))
+    result = refresh_prices(conn, feed, TODAY, kind)
+    assert feed.calls == ["USDSGD=X"]
+    assert (result.rates_updated, result.rates_failed) == (1, ())
+    assert prices.latest_rate(conn, "USD-SGD") == (Decimal("1.35"), TODAY)
 
 
 def test_a_rate_that_fails_is_named_and_the_old_one_stays(
