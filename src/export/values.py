@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Context, Decimal
 
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 # A spreadsheet's number keeps this many digits of any figure.
 _DIGITS = 15
+_ROUNDING = Context(prec=_DIGITS, rounding=ROUND_HALF_UP)
 # Comfortably inside what a spreadsheet's number can hold.
 _EXPONENT = 307
 # Before this, spreadsheets disagree about which day a number is.
@@ -20,14 +21,14 @@ def is_number(text: str) -> bool:
 
 
 def as_number(text: str) -> int | float | None:
-    """The number to put in a cell; None if that would not be exactly ``text``."""
+    """The number to put in a cell, rounded half up (away from zero, as the app
+    rounds) to the 15 significant digits a spreadsheet keeps. None if ``text``
+    is no number, or is one far beyond what a cell can hold.
+    """
     if not is_number(text):
         return None
-    number = Decimal(text)
-    digits = "".join(map(str, number.as_tuple().digits)).strip("0")
-    if len(digits) > _DIGITS:
-        return None
-    if not digits:
+    number = _ROUNDING.plus(Decimal(text))
+    if not number:
         return 0
     if abs(number.adjusted()) > _EXPONENT:
         return None

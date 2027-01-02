@@ -10,7 +10,6 @@ from flask import (
     current_app,
     redirect,
     render_template,
-    request,
     url_for,
 )
 from flask.typing import ResponseReturnValue
@@ -27,8 +26,6 @@ from setup.db import get_db
 bp = Blueprint("export", __name__)
 
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-# What a browser says of a request made by this app, or by the owner's own hand.
-_OWN_REQUESTS = (None, "same-origin", "none")
 
 
 def _number(count: int, one: str, many: str) -> str:
@@ -49,16 +46,24 @@ def _holds(counts: dict[str, int]) -> str | None:
     )
 
 
+def _page(error: str | None = None) -> str:
+    return render_template(
+        "export.html", holds=_holds(service.counts(get_db())), error=error
+    )
+
+
 def _download(
     write: Callable[[Sequence[Sheet]], bytes], ending: str, mimetype: str
 ) -> ResponseReturnValue:
-    # The file is everything the owner has: another site cannot read it, but
-    # must not be able to put a copy in their downloads either.
-    if request.headers.get("Sec-Fetch-Site") not in _OWN_REQUESTS:
-        return redirect(url_for("export.show"))
     config: Config = current_app.extensions["portfolio_config"]
     now = clock.utc_now().astimezone(config.timezone)
-    response = Response(write(service.collect(get_db(), now)), mimetype=mimetype)
+    try:
+        data = service.build(get_db(), now, write)
+    except service.Busy:
+        return _page(
+            "Another export is still running. Wait for it to finish, then try again."
+        ), 503
+    response = Response(data, mimetype=mimetype)
     response.headers.set(
         "Content-Disposition",
         "attachment",
@@ -71,16 +76,27 @@ def _download(
 @bp.get("/export")
 @login_required
 def show() -> ResponseReturnValue:
-    return render_template("export.html", holds=_holds(service.counts(get_db())))
+    return _page()
 
 
+# The downloads are POSTs, which need the token of the app's own form: the file
+# is everything the owner has, and another site must not be able to put a copy
+# in their downloads. A link or bookmark, and a login that had run out, end on
+# the page.
 @bp.get("/export/portfolio.xlsx")
+@bp.get("/export/portfolio.zip")
+@login_required
+def link() -> ResponseReturnValue:
+    return redirect(url_for("export.show"))
+
+
+@bp.post("/export/portfolio.xlsx")
 @login_required
 def workbook() -> ResponseReturnValue:
     return _download(to_xlsx, "xlsx", _XLSX)
 
 
-@bp.get("/export/portfolio.zip")
+@bp.post("/export/portfolio.zip")
 @login_required
 def csv_files() -> ResponseReturnValue:
     return _download(to_zip, "zip", "application/zip")

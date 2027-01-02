@@ -32,6 +32,13 @@ class Table:
 
 _YES_NO: Mapping[Value, str] = {0: "No", 1: "Yes"}
 _KIND_LABELS: Mapping[Value, str] = {key: label for key, label in KINDS.items()}
+_CHANGE_LABELS: Mapping[Value, str] = {
+    "left_out": "Left out",
+    "sell_reduced": "Sell reduced",
+    "running_total_typed_over": "Running total typed over",
+    "as_of_replaced": "Date replaced",
+    "ticker_corrected": "Ticker corrected",
+}
 
 # Of the instrument a row belongs to, so that a sheet reads on its own.
 _INSTRUMENT = (
@@ -177,6 +184,16 @@ TABLES = (
         "SELECT * FROM snapshots ORDER BY date",
     ),
     Table(
+        "snapshot_skips",
+        "Skipped days",
+        "skipped-days.csv",
+        (
+            Column("date", "Date", "date"),
+            Column("currencies", "No exchange rate for"),
+        ),
+        "SELECT * FROM snapshot_skips ORDER BY date",
+    ),
+    Table(
         "prices",
         "Prices",
         "prices.csv",
@@ -214,6 +231,30 @@ TABLES = (
         ),
         "SELECT * FROM markets ORDER BY sort_order, code",
     ),
+    # Of an import's record, only what it changed or left out: one row for each
+    # item of the list, all of them.
+    Table(
+        "import_runs",
+        "Import changes",
+        "import-changes.csv",
+        (
+            Column("id", "Import", "whole"),
+            Column("imported_at", "Imported at"),
+            Column("file_name", "File"),
+            Column("sheet", "Spreadsheet sheet"),
+            Column("row", "Row", "whole"),
+            Column("name", "Instrument"),
+            Column("kind", "Change", labels=_CHANGE_LABELS),
+            Column("message", "What happened"),
+        ),
+        "SELECT r.id, r.imported_at, r.file_name, "
+        "json_extract(c.value, '$.sheet') AS sheet, "
+        "json_extract(c.value, '$.row') AS row, "
+        "json_extract(c.value, '$.name') AS name, "
+        "json_extract(c.value, '$.kind') AS kind, "
+        "json_extract(c.value, '$.message') AS message "
+        "FROM import_runs r, json_each(r.adjustments) c ORDER BY r.id, c.key",
+    ),
 )
 
 # Technical, or nothing of the owner's; see the plan for each.
@@ -222,8 +263,6 @@ EXCLUDED_TABLES = (
     "undo_entries",
     "form_submissions",
     "feed_runs",
-    "snapshot_skips",
-    "import_runs",
     "import_sheet_figures",
     "settings",
 )

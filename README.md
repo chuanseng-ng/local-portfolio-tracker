@@ -195,8 +195,9 @@ Use one or the other for a thing, not both, or it is counted twice.
   are the summary's. Read only
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report
-- Export, in More: every record as one .xlsx workbook or as CSV files, described
-  under [Export](docs/deployment.md#export)
+- Export, in More: your holdings, transactions, cash, history, prices and what the
+  import changed, as one .xlsx workbook or as CSV files. What is in it and what is
+  left out is under [Export](docs/deployment.md#export)
 - Demo data, Docker image
 
 An exchange rate cannot be stored by hand: with the feed off, foreign holdings

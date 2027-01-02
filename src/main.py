@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from datetime import date, timedelta
 
-from flask import Flask, render_template
+from flask import Flask, redirect, render_template, request, session, url_for
 from flask.typing import ResponseReturnValue
 from flask_wtf import CSRFProtect
 from flask_wtf.csrf import CSRFError
@@ -38,7 +38,12 @@ from routes import (
 )
 from routes.portfolio import plain
 from setup import clock
-from setup.auth import LoginLimiter, make_local_only_guard, require_login
+from setup.auth import (
+    SESSION_USER_KEY,
+    LoginLimiter,
+    make_local_only_guard,
+    require_login,
+)
 from setup.config import Config, ConfigError
 from setup.db import DB_FILENAME, close_db, connect, migrate
 from setup.money import (
@@ -66,6 +71,10 @@ def _fmt_date(day: date) -> str:
 
 
 def _csrf_failed(_error: CSRFError) -> ResponseReturnValue:
+    # A download asked for after the session ran out: the export page asks for
+    # the login and then is itself. Nothing was to be saved.
+    if request.blueprint == export_routes.bp.name and SESSION_USER_KEY not in session:
+        return redirect(url_for("export.show"))
     # The session is left alone: a stale form must not log anyone out.
     return render_template("csrf_error.html"), 400
 

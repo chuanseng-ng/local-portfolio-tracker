@@ -3,28 +3,58 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+import threading
+from collections.abc import Callable, Sequence
 from datetime import datetime
 
 from export.model import Sheet, Value
 from export.tables import EXCLUDED_TABLES, TABLES, Table
 
-__all__ = ["EXCLUDED_TABLES", "TABLES", "collect", "counts"]
+__all__ = ["EXCLUDED_TABLES", "TABLES", "Busy", "build", "collect", "counts"]
+
+# How long an export waits for the one before it.
+WAIT_SECONDS: float = 60
+# An export holds everything in memory, so there is one at a time.
+_ONE_AT_A_TIME = threading.Lock()
 
 _NOTES = (
     (
         "Amounts",
-        "As stored. In the workbook an amount with up to 15 significant digits is "
-        "a number; a longer one is text, so that no digit is lost.",
+        "In the workbook every amount, quantity, price and rate is a number. A "
+        "spreadsheet keeps 15 significant digits, so a longer figure is rounded "
+        "to 15, half up (away from zero). The CSV files hold every figure as "
+        "stored.",
     ),
     ("Dates", "Year, month, day."),
     (
         "Text in CSV files",
         "Text that a spreadsheet could read as a formula has an apostrophe put in "
-        "front of it. In the workbook such text is stored as text, unchanged.",
+        "front of it. In the workbook such text is stored as text, unchanged. A "
+        "spreadsheet program set to split CSV files at each semicolon can still "
+        "read what follows a semicolon inside a text as a formula, and opening a "
+        "CSV file in a spreadsheet can change values, such as a ticker's leading "
+        "zeros. To open the data in a spreadsheet, use the workbook.",
     ),
+    (
+        "Line breaks",
+        "In the workbook a carriage return in a note or other text becomes a line "
+        "feed.",
+    ),
+    ("Empty values", "In a CSV file an empty text looks the same as a missing one."),
     ("Figures", "Real figures, whether or not amounts are hidden on screen."),
+    (
+        "Left out",
+        "The records that undo a change and the list of sent forms (short-lived "
+        "workings of the app); the logs of the price feed; of each import, its "
+        "counts, formulas and the old spreadsheet's own figures (the import report "
+        "shows them); settings (the app stores none); and the login name and "
+        "password, which are not in the database.",
+    ),
 )
+
+
+class Busy(Exception):
+    """Another export is still running."""
 
 
 def _value(row: sqlite3.Row, key: str, labels: object) -> Value:
@@ -81,6 +111,23 @@ def collect(conn: sqlite3.Connection, now: datetime) -> list[Sheet]:
     finally:
         conn.rollback()
     return [_about(sheets, now, migrations), *sheets]
+
+
+def build(
+    conn: sqlite3.Connection,
+    now: datetime,
+    write: Callable[[Sequence[Sheet]], bytes],
+) -> bytes:
+    """The file that ``write`` makes of the sheets, one export at a time.
+
+    Raises Busy if the one before it has not ended within WAIT_SECONDS.
+    """
+    if not _ONE_AT_A_TIME.acquire(timeout=WAIT_SECONDS):
+        raise Busy
+    try:
+        return write(collect(conn, now))
+    finally:
+        _ONE_AT_A_TIME.release()
 
 
 def counts(conn: sqlite3.Connection) -> dict[str, int]:

@@ -5,24 +5,39 @@
   <div class="sheet sheet-form">
     <div class="part">
       <h1>Export</h1>
+      {% if error %}
+        <div class="flash flash-error" role="alert">{{ error }}</div>
+      {% endif %}
       {% if holds %}
         <p>An export holds {{ holds }}, with your other holdings, CPF and SRS
-          balances, prices and exchange rates.</p>
+          balances, prices and exchange rates, what the import changed and the
+          days the daily job skipped.</p>
       {% else %}
         <p>Nothing is recorded yet, so the files would hold little but their headings.</p>
       {% endif %}
+      <p>Not in it: the app's short-lived undo and form records, the logs of the
+        price feed and the import, settings, and your login name and password.</p>
       <p>It is your own copy, to keep or to open in a spreadsheet.
         The app cannot read it back: to restore the app, use one of its database
         backups, as described under "The daily job and backups" in docs/deployment.md.</p>
       <p class="aside">The file holds real figures, even while amounts are hidden on screen.</p>
     </div>
     <div class="part">
-      <a class="btn btn-primary" href="{{ url_for('export.workbook') }}">Download as one workbook (.xlsx)</a>
-      <p class="soft mt-2">One sheet for each kind of record, after a sheet that says what is in the file.</p>
+      <form method="post" action="{{ url_for('export.workbook') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-primary">Download as one workbook (.xlsx)</button>
+      </form>
+      <p class="soft mt-2">To open it in a spreadsheet, take the workbook: one sheet for each
+        kind of record, after a sheet that says what is in the file.</p>
     </div>
     <div class="part">
-      <a class="btn btn-secondary" href="{{ url_for('export.csv_files') }}">Download as CSV files (.zip)</a>
-      <p class="soft mt-2">The same, one file each. Text that could be read as a formula has an apostrophe in front.</p>
+      <form method="post" action="{{ url_for('export.csv_files') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary">Download as CSV files (.zip)</button>
+      </form>
+      <p class="soft mt-2">CSV files are for other programs: opened directly in a spreadsheet,
+        values can change, such as a ticker's leading zeros. Text that could be read as a
+        formula has an apostrophe in front.</p>
     </div>
   </div>
 {% endblock %}
