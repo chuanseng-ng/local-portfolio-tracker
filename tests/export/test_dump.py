@@ -79,7 +79,7 @@ def test_the_zip_holds_the_tables_as_stored(conn: sqlite3.Connection) -> None:
         # In an order of their own: a database may have had its migrations in
         # another order than a new one does.
         assert table["columns"] == sorted(columns), name
-        stored = conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
+        stored = conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]  # noqa: S608
         assert stored > 0, name
         assert len(table["rows"]) == stored, name
 

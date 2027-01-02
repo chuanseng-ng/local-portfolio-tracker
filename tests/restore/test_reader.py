@@ -4,9 +4,10 @@ import io
 import json
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import pytest
-from tests.restore import filled, files
+from tests.restore import files, filled
 
 from restore import reader
 from restore.reader import Refused, read
@@ -60,7 +61,10 @@ def test_a_file_over_10_mb_is_refused() -> None:
 
 def test_restore_json_twice_is_refused(export: bytes) -> None:
     out = io.BytesIO(export)
-    with zipfile.ZipFile(out, "a") as archive, pytest.warns(UserWarning):
+    with (
+        zipfile.ZipFile(out, "a") as archive,
+        pytest.warns(UserWarning, match="Duplicate name"),
+    ):
         archive.writestr("restore.json", files.members(export)["restore.json"])
     assert refusal(out.getvalue()) == reader.DAMAGED
 
@@ -142,9 +146,9 @@ def test_no_other_member_is_opened(
     opened: list[str] = []
     real = zipfile.ZipFile.open
 
-    def noted(self: zipfile.ZipFile, name: object, *args: object) -> object:
+    def noted(self: zipfile.ZipFile, name: Any, *args: Any) -> Any:
         opened.append(getattr(name, "filename", str(name)))
-        return real(self, name, *args)  # type: ignore[call-overload]
+        return real(self, name, *args)
 
     monkeypatch.setattr(zipfile.ZipFile, "open", noted)
     read(export)
