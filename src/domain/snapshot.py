@@ -13,9 +13,19 @@ from repository import cash_entries, markets, other_assets, snapshots
 
 
 def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
-    """``write_snapshot``, committed."""
-    missing = write_snapshot(conn, day)
-    conn.commit()
+    """``write_snapshot``, committed.
+
+    The write lock is taken before anything is read, so that the row is never
+    of records that were replaced while it was worked out, as by a restore.
+    """
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    try:
+        missing = write_snapshot(conn, day)
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
     return missing
 
 

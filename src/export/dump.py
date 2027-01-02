@@ -86,8 +86,18 @@ def tables(conn: sqlite3.Connection) -> dict[str, TableDump]:
     return {name: table for name, table in found.items() if table is not None}
 
 
+def sequences(conn: sqlite3.Connection) -> dict[str, int]:
+    """The highest id each table that never reuses one has given out, which can
+    be further on than its last row."""
+    rows = conn.execute("SELECT name, seq FROM sqlite_sequence ORDER BY name")
+    return {name: seq for name, seq in rows if name in RESTORE_TABLES}
+
+
 def to_json(
-    found: Mapping[str, TableDump], now: datetime, migrations: Sequence[str]
+    found: Mapping[str, TableDump],
+    now: datetime,
+    migrations: Sequence[str],
+    counters: Mapping[str, int],
 ) -> bytes:
     document = {
         "format": FORMAT,
@@ -98,6 +108,7 @@ def to_json(
             name: {"columns": list(table.columns), "rows": list(table.rows)}
             for name, table in found.items()
         },
+        "sequences": dict(counters),
     }
     return json.dumps(document, ensure_ascii=True, separators=(",", ":")).encode(
         "ascii"

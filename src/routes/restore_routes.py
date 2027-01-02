@@ -4,12 +4,16 @@ Two steps, as for the import. "Check this file" says what the export holds
 beside what the app holds now, and the confirm form, sent with the same file
 again, takes a backup and replaces it. Nothing of the file is kept between the
 two, or written to disk. What it holds is untrusted and none of it is logged.
+
+The confirm form carries the app's signature of the checked file's digest and
+of that form's own one-time id, so the check step cannot be left out.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import hmac
 import re
 import secrets
 import sqlite3
@@ -40,7 +44,7 @@ from routes.portfolio import SUBMISSION_ID, UNSENDABLE
 from setup import clock
 from setup.auth import login_required
 from setup.config import Config
-from setup.db import database_path, get_db
+from setup.db import database_path, get_db, migration_names
 
 bp = Blueprint("restore", __name__)
 
@@ -60,6 +64,11 @@ BUSY = "Another export or restore is still running. Try again in a moment."
 REFRESHING = "Prices are being refreshed. Wait a minute, then try again."
 NO_BACKUP = "The backup could not be written, so nothing was changed."
 FAILED = "The restore failed and nothing was changed."
+DONE = "Export restored. Every row was compared with the file and matches."
+DONE_UPGRADED = (
+    "Export restored. The file was made by an earlier version of the app, so its "
+    "rows were brought up to date first; every row was then compared and matches."
+)
 
 # As each table is named on the page.
 _LABELS = {
@@ -109,6 +118,17 @@ def _page(error: str | None = None) -> str:
 uploads.accept("restore.send", reader.MAX_BYTES, lambda: _page(reader.TOO_LARGE))
 
 
+def checked_token(secret: str, submission_id: str, digest: str) -> str:
+    """The app's word that the file of ``digest`` was checked."""
+    said = f"restore:{submission_id}:{digest}".encode()
+    return hmac.new(secret.encode(), said, "sha256").hexdigest()
+
+
+def _token(submission_id: str, digest: str) -> str:
+    config: Config = current_app.extensions["portfolio_config"]
+    return checked_token(config.secret_key, submission_id, digest)
+
+
 def _confirm_page(
     conn: sqlite3.Connection,
     file: reader.RestoreFile,
@@ -136,11 +156,13 @@ def _confirm_page(
             f"{_number(found['snapshots'], 'history row', 'history rows')}"
         ),
     )
+    once = secrets.token_urlsafe(16)
     return render_template(
         "restore.html",
         stage="confirm",
         checked=checked,
-        submission_id=secrets.token_urlsafe(16),
+        token=_token(once, digest),
+        submission_id=once,
     )
 
 
@@ -154,7 +176,7 @@ class _NoBackup(Exception):
 
 
 def _replace(
-    conn: sqlite3.Connection, prepared: sqlite3.Connection, sent: str
+    conn: sqlite3.Connection, prepared: sqlite3.Connection, sent: str, done: str
 ) -> ResponseReturnValue:
     """Back up, then replace everything, in one transaction."""
     config: Config = current_app.extensions["portfolio_config"]
@@ -189,7 +211,7 @@ def _replace(
         return _page(FAILED)
     # What it would take back is gone.
     session.pop("undo", None)
-    flash("Export restored. Every row was compared with the file and matches.")
+    flash(done)
     flash(
         f"What was there before is saved as backups/{backup.name} in the data folder."
     )
@@ -217,7 +239,10 @@ def _check_or_restore(
             return _confirm_page(conn, file, prepared, file_name, digest)
         try:
             with refresh.paused():
-                return _replace(conn, prepared, sent)
+                current = set(file.migrations) == set(migration_names())
+                return _replace(
+                    conn, prepared, sent, DONE if current else DONE_UPGRADED
+                )
         except refresh.RefreshRunning:
             return _page(REFRESHING)
 
@@ -248,7 +273,10 @@ def send() -> ResponseReturnValue:
         return _page(NO_FILE)
     data = upload.stream.read(reader.MAX_BYTES + 1)
     digest = hashlib.sha256(data).hexdigest()
-    if confirming and request.form.get("digest") != digest:
+    checked = request.form.get("checked", "")
+    if confirming and not hmac.compare_digest(
+        checked.encode(), _token(sent, digest).encode()
+    ):
         return _page(ANOTHER_FILE)
     file_name = re.split(r"[/\\]", upload.filename)[-1][:_MAX_FILE_NAME]
     try:

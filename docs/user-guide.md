@@ -233,8 +233,13 @@ never merges the two.
    rows.
 
 A backup is taken first, as `backups/before-restore-<date>-<time>.sqlite3`, and
-the page that follows names it. Afterwards every row has been compared with the
-file; if anything differs or fails, nothing is changed.
+the page that follows names it. Every row is compared with what was read from the
+file; if anything differs or fails, nothing is changed. An export made by an
+earlier version of the app is brought up to date first, as an upgrade would do,
+and the page says so.
+
+If the export has no history row for today, there is none until the daily job
+next runs or the app is restarted.
 
 - Only `restore.json` inside the `.zip` is read. Editing the CSV files has no
   effect.

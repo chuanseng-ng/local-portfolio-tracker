@@ -56,6 +56,7 @@ def _narrow_pages(site: Site) -> list[str]:
         "/other-assets/funds/new",
         "/other-assets/balances/new",
         "/export",
+        "/export/restore",
         "/import",
     ]
 

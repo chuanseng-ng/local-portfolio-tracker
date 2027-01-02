@@ -101,6 +101,12 @@ def test_a_seeded_app_restored_into_a_fresh_one(
     page.context.clear_cookies()
     log_in(page, fresh)
     expect(page.locator(".statement").first).not_to_contain_text("You hold S$")
+    page.goto(f"{fresh.url}/export/restore")
+    assert width_of(page) <= NARROW["width"]
+    shot(page, "form-phone")
+    page.set_viewport_size(DESKTOP)
+    shot(page, "form-desktop")
+    page.set_viewport_size(NARROW)
     check(page, fresh, data)
     expect(page.get_by_role("heading", name="What would be restored")).to_be_visible()
     assert width_of(page) <= NARROW["width"]

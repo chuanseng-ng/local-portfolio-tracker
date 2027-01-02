@@ -26,9 +26,11 @@ MAX_JSON = 64 * 1024 * 1024
 # Commas and opening brackets, each of which can take some hundred bytes of
 # memory. A hundred thousand rows of prices have under a million.
 MAX_ITEMS = 5_000_000
-# A database has had every migration up to this number if the app that wrote
-# its export could restore it.
-_OLDEST_LEVEL = "0014"
+# Every database an export with a restore.json was made from has had each
+# migration up to this number. Never raise it: that would refuse old exports.
+_OLDEST_LEVEL = "0012"
+# Far beyond any id, and far short of the last one SQLite can give.
+_LAST_COUNTER = 2**53
 
 # What zipfile can unpack a little at a time, so that a limit holds.
 _COMPRESSION = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
@@ -78,6 +80,7 @@ class RestoreFile:
     exported_at: dt.datetime
     migrations: tuple[str, ...]  # of the database it was made from
     tables: dict[str, TableDump]
+    sequences: dict[str, int]  # the highest id each table has given out
 
 
 def _unpack(data: bytes) -> bytes:
@@ -205,6 +208,14 @@ def _table(name: str, found: object) -> TableDump:
     return TableDump(columns, rows)
 
 
+def _counters(found: object) -> dict[str, int]:
+    if not isinstance(found, dict) or not all(
+        type(value) is int and 0 <= value <= _LAST_COUNTER for value in found.values()
+    ):
+        raise Refused(damaged(what="its id counters are not the app's"))
+    return found
+
+
 def read(data: bytes) -> RestoreFile:
     """The restore.json of an export. Raises Refused."""
     found = _parse(_unpack(data))
@@ -219,7 +230,8 @@ def read(data: bytes) -> RestoreFile:
     migrations = _migrations(found.get("migrations"))
     keys = {"format", "format_version", "exported_at", "migrations", "tables"}
     tables = found.get("tables")
-    if set(found) != keys or not isinstance(tables, dict):
+    # A file without counters is read: its ids go on from its last rows.
+    if set(found) - {"sequences"} != keys or not isinstance(tables, dict):
         raise Refused(DAMAGED)
     if not set(tables) <= set(dump.RESTORE_TABLES):
         raise Refused(damaged(what="it holds a table this app does not restore"))
@@ -227,4 +239,5 @@ def read(data: bytes) -> RestoreFile:
         _moment(found["exported_at"]),
         migrations,
         {name: _table(name, table) for name, table in tables.items()},
+        _counters(found.get("sequences", {})),
     )

@@ -26,6 +26,7 @@ from export import service as export_service
 from feed.fake import FakeFeed
 from main import create_app
 from restore import reader, service
+from routes import restore_routes
 from setup.config import Config
 from setup.db import DB_FILENAME, connect
 
@@ -56,9 +57,12 @@ def upload(
 def confirm(
     client: FlaskClient, data: bytes, checked: bytes | None = None, **fields: str
 ) -> TestResponse:
+    """As the page that a check of ``checked`` gives would send it."""
     digest = hashlib.sha256(data if checked is None else checked).hexdigest()
-    fields = {"replace": "yes", **fields}
-    return upload(client, data, step="confirm", digest=digest, **fields)
+    once = fields.pop("submission_id", "") or sent()["submission_id"]
+    token = restore_routes.checked_token("test-secret-key", once, digest)
+    fields = {"replace": "yes", "checked": token, **fields}
+    return upload(client, data, step="confirm", submission_id=once, **fields)
 
 
 def database(app: Flask) -> Path:
@@ -163,6 +167,66 @@ def test_confirming_backs_up_then_replaces(
     assert names(database(app))[0] == "=Orchid Bank 投資"
     # Still logged in: the login is not in an export.
     assert auth_client.get("/export").status_code == 200
+
+
+def test_the_confirm_page_is_what_confirms(
+    app: Flask, auth_client: FlaskClient, two_markets: Portfolio, export: bytes
+) -> None:
+    page = upload(auth_client, export).text
+
+    def field(name: str) -> str:
+        found = re.search(rf'name="{name}" value="([^"]+)"', page)
+        assert found, name
+        return found[1]
+
+    response = upload(
+        auth_client,
+        export,
+        step="confirm",
+        replace="yes",
+        submission_id=field("submission_id"),
+        checked=field("checked"),
+    )
+    assert response.status_code == 302, words(response.text)
+
+
+@pytest.mark.parametrize("made_up", ["", "é", hashlib.sha256(b"x").hexdigest()])
+def test_a_confirm_without_the_check_is_refused(
+    app: Flask,
+    auth_client: FlaskClient,
+    two_markets: Portfolio,
+    export: bytes,
+    made_up: str,
+) -> None:
+    # The file's own digest is not enough: only the app can sign it.
+    digest = hashlib.sha256(export).hexdigest()
+    response = upload(
+        auth_client,
+        export,
+        step="confirm",
+        replace="yes",
+        digest=digest,
+        checked=made_up or digest,
+    )
+    assert "That is not the file you checked" in words(response.text)
+    assert unchanged(app)
+    assert backups(app) == []
+
+
+def test_an_upgraded_export_says_what_was_compared(
+    auth_client: FlaskClient,
+) -> None:
+    data = (
+        Path(__file__).parents[1] / "restore" / "version1-restore.json"
+    ).read_bytes()
+    assert confirm(auth_client, files.holding(data)).status_code == 302
+    text = words(auth_client.get("/").text)
+    assert DONE not in text
+    assert (
+        "Export restored. The file was made by an earlier version of the app, so "
+        "its rows were brought up to date first; every row was then compared and "
+        "matches." in text
+    )
 
 
 def test_an_empty_app_is_backed_up_too(

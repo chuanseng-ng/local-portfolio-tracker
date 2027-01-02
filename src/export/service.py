@@ -180,7 +180,9 @@ def build(
         with _reading(conn):
             sheets = collect(conn, now)
             stored = (
-                dump.to_json(dump.tables(conn), now, _migrations(conn))
+                dump.to_json(
+                    dump.tables(conn), now, _migrations(conn), dump.sequences(conn)
+                )
                 if restorable
                 else None
             )

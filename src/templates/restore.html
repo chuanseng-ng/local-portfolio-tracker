@@ -65,7 +65,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="submission_id" value="{{ submission_id }}">
         <input type="hidden" name="step" value="confirm">
-        <input type="hidden" name="digest" value="{{ checked.digest }}">
+        <input type="hidden" name="checked" value="{{ token }}">
         <div>
           <label class="form-label" for="export">Choose the same file again</label>
           <input class="form-control" type="file" id="export" name="export" accept=".zip" required>

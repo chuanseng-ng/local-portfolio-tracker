@@ -149,8 +149,7 @@ def test_a_used_id_is_still_never_used_again(
         "INSERT INTO transactions (date, type, instrument_id, units, price) "
         "VALUES ('2027-01-01', 'Buy', 3, '1', '1')"
     )
-    assert cursor.lastrowid is not None
-    assert cursor.lastrowid > 12
+    assert cursor.lastrowid == 21  # the entry that was id 20 is long deleted
 
 
 # --- an export made at an earlier level --------------------------------------
@@ -208,6 +207,7 @@ def test_the_first_version_of_the_file_still_restores(
     assert counts["snapshots"] == 1
     name = target.execute("SELECT name FROM instruments").fetchone()[0]
     assert name == "Orchid Bank"
+    assert target.execute("SELECT scope FROM snapshots").fetchone()[0] == "all"
 
 
 # --- refusals ----------------------------------------------------------------

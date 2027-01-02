@@ -220,8 +220,8 @@ def fill(conn: sqlite3.Connection) -> None:
         "dividends_collected": "1E-26",
         "expected_annual_dividends": "0",
     }
-    put(conn, "snapshots", date="2026-12-30", **row)
-    put(conn, "snapshots", date="2026-12-31", **row)
+    put(conn, "snapshots", date="2026-12-30", scope="holdings", **row)
+    put(conn, "snapshots", date="2026-12-31", scope="all", **row)
     put(conn, "snapshot_skips", date="2027-01-01", currencies="TWD,USD")
     put(
         conn,

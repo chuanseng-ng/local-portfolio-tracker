@@ -46,11 +46,38 @@ AMOUNT_COLUMNS = _columns_of("amount") | {
     ("import_sheet_figures", name)
     for name in ("units", "cost", "realised", "dividends")
 }
+# A form and the importer refuse these below nothing, or at nothing. What they
+# take as it comes (a cash entry's conversion ratio, other holdings, CPF and SRS
+# balances, history, the sheet's own figures) is not judged here, so that
+# whatever the app has stored can be restored.
+NOT_NEGATIVE = frozenset(
+    {
+        ("instruments", "manual_price"),
+        ("instruments", "annual_dividend_per_unit"),
+        ("instruments", "feed_dividend"),
+        ("transactions", "units"),
+        ("transactions", "price"),
+        ("transactions", "fees"),
+        ("cash_entries", "amount"),
+        ("prices", "price"),
+    }
+)
+ABOVE_ZERO = frozenset(
+    {
+        ("transactions", "split_ratio"),
+        ("transactions", "split_new"),
+        ("transactions", "split_old"),
+        ("fx_rates", "rate"),
+    }
+)
 # Far beyond any figure the app can have worked out, and far short of what
-# would take all day to print.
-_MAX_FIGURE = 100
-_FINEST = -100
-_LARGEST = 30
+# would take all day to print. Counted without the zeros at the end, which a
+# form keeps however many are typed.
+_MOST_DIGITS = 1000
+_FINEST = -1000
+_LARGEST = 60
+# No form can send more, so no zeros at the end of a figure can be more.
+_MOST_PLACES = 1024 * 1024
 
 # What SQLite found wrong with a row, in the owner's words.
 _BROKEN = {
@@ -94,17 +121,35 @@ def _fault(table: str, column: str, value: Value) -> str | None:
             pass
         return f"{column} is not a date"
     if (table, column) in AMOUNT_COLUMNS:
-        if len(text) <= _MAX_FIGURE:
-            try:
-                number = Decimal(text)
-            except InvalidOperation:
-                return f"{column} is not a number"
-            if number.is_finite():
-                exponent = int(number.as_tuple().exponent)
-                if exponent >= _FINEST and number.adjusted() <= _LARGEST:
-                    return None
-        return f"{column} is not a number the app can hold"
+        try:
+            number = Decimal(text)
+        except InvalidOperation:
+            return f"{column} is not a number"
+        if not _holdable(number):
+            return f"{column} is not a number the app can hold"
+        if (table, column) in NOT_NEGATIVE and number < 0:
+            return f"{column} is negative"
+        if (table, column) in ABOVE_ZERO and number <= 0:
+            return f"{column} is not more than 0"
     return None
+
+
+def _holdable(number: Decimal) -> bool:
+    if not number.is_finite():
+        return False
+    _, digits, exponent = number.as_tuple()
+    assert isinstance(exponent, int)  # noqa: S101 - it is finite
+    if not -_MOST_PLACES <= exponent <= _LARGEST:
+        return False
+    # Not normalize(), which rounds.
+    significant = "".join(map(str, digits)).rstrip("0")
+    if not significant or not number:
+        return True
+    return (
+        len(significant) <= _MOST_DIGITS
+        and exponent + len(digits) - len(significant) >= _FINEST
+        and number.adjusted() <= _LARGEST
+    )
 
 
 def _load_table(scratch: sqlite3.Connection, name: str, table: TableDump) -> None:
@@ -145,6 +190,29 @@ def _load(scratch: sqlite3.Connection, tables: dict[str, TableDump]) -> None:
         raise Refused(damaged(what="it holds a table that its version did not have"))
     for name in expected:
         _load_table(scratch, name, tables[name])
+
+
+def _raise_counter(conn: sqlite3.Connection, table: str, seq: int) -> None:
+    """The next id of ``table`` is past ``seq``. A counter is never put back."""
+    changed = conn.execute(
+        "UPDATE sqlite_sequence SET seq = max(seq, ?) WHERE name = ?", (seq, table)
+    ).rowcount
+    if not changed:
+        conn.execute(
+            "INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", (table, seq)
+        )
+
+
+def _load_counters(scratch: sqlite3.Connection, counters: dict[str, int]) -> None:
+    rows = scratch.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND sql LIKE '%AUTOINCREMENT%'"
+    )
+    counted = {row["name"] for row in rows} & set(dump.RESTORE_TABLES)
+    if not set(counters) <= counted:
+        raise Refused(damaged(what="its id counters are not the app's"))
+    for name, seq in counters.items():
+        _raise_counter(scratch, name, seq)
 
 
 def _try(table: str, row: int, read: Callable[[], object]) -> None:
@@ -221,9 +289,15 @@ def prepare(file: RestoreFile) -> sqlite3.Connection:
         scratch.execute("PRAGMA foreign_keys = ON")
         migrate(scratch, only=file.migrations)
         _load(scratch, file.tables)
+        _load_counters(scratch, file.sequences)
         scratch.commit()
         try:
             migrate(scratch)
+            # A row an export holds without a scope is from before rows said
+            # one, and counted everything. Left unsaid, the next start would
+            # judge it by when this database was upgraded.
+            scratch.execute("UPDATE snapshots SET scope = 'all' WHERE scope IS NULL")
+            scratch.commit()
         except sqlite3.Error as error:
             raise Refused(
                 damaged(what="its rows could not be brought up to date")
@@ -254,7 +328,13 @@ def restore(
         for name, table in wanted.items():
             for row in table.rows:
                 _insert(conn, name, table.columns, row)
-        if dump.tables(conn) != wanted:
+        counters = dump.sequences(prepared)
+        for name, seq in counters.items():
+            _raise_counter(conn, name, seq)
+        found = dump.sequences(conn)
+        if dump.tables(conn) != wanted or any(
+            found.get(name, -1) < seq for name, seq in counters.items()
+        ):
             raise Mismatch
         if commit:
             conn.commit()

@@ -196,8 +196,9 @@ sequenceDiagram
 An export's `restore.json` holds each table as stored: figures as their own text,
 an empty text apart from a missing one. Restoring loads it into a scratch
 database, upgrades and checks it, takes a backup, then replaces everything and
-compares every row. It never merges. Neither way holds the login, which is
-configuration.
+compares every row with what was read and upgraded. It never merges. Neither way
+holds the login, which is configuration. The history comes back as it was: a row
+for today that the export lacks is written by the next daily run or restart.
 
 The Yearly page is different: it is worked out from the transactions each time,
 under the same average-cost rule, and its totals over all years are the summary's.
