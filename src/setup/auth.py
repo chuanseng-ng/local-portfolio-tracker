@@ -10,7 +10,8 @@ from collections.abc import Callable
 from functools import wraps
 from urllib.parse import urlsplit
 
-from flask import abort, current_app, redirect, request, session, url_for
+from flask import Flask, abort, current_app, redirect, request, session, url_for
+from flask.sessions import SecureCookieSessionInterface, SessionMixin
 from flask.typing import ResponseReturnValue
 from werkzeug.security import check_password_hash
 
@@ -27,6 +28,22 @@ PUBLIC_ENDPOINTS = frozenset(
     {"auth.login", "health.healthz", "health.favicon", "static"}
 )
 _LOCAL_ADDRESSES = frozenset({"127.0.0.1", "::1"})
+# Public endpoints that a browser or a monitor asks for on its own.
+_COOKIE_KEEPING_ENDPOINTS = PUBLIC_ENDPOINTS - {"auth.login"}
+
+
+class SessionInterface(SecureCookieSessionInterface):
+    """Flask's session, renewed by pages but not by what comes with them.
+
+    Each renewal sends the whole session again. An icon or a script asked for
+    while logged in can be answered after the logout is, and would then log the
+    browser back in. A session that was changed is still saved.
+    """
+
+    def should_set_cookie(self, app: Flask, session: SessionMixin) -> bool:
+        if request.endpoint in _COOKIE_KEEPING_ENDPOINTS and not session.modified:
+            return False
+        return super().should_set_cookie(app, session)
 
 
 def _redirect_to_login() -> ResponseReturnValue:
