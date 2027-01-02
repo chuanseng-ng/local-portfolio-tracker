@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
-from flask import Blueprint, render_template
+from flask import Blueprint, render_template, url_for
 from flask.typing import ResponseReturnValue
 
 from domain.bars import Bar, layout
-from domain.holdings import OLD_AFTER, load_market, rate_to_base
+from domain.conversion import BASE_CURRENCY
+from domain.holdings import OLD_AFTER, load_market, rate_to_base, rates_to_base
+from domain.net_worth import Bucket as NetBucket
+from domain.net_worth import NetWorth, is_stale, net_worth
 from domain.summary import Bucket, bucket_for_market, totals
 from importer.service import database_is_empty
-from repository import cash_entries, markets, snapshots
+from repository import cash_entries, markets, other_assets, snapshots
 from repository.markets import Market
-from routes.portfolio import MARKET_LABELS, refresh_panel, today
+from routes.portfolio import MARKET_LABELS, Rate, refresh_panel, today
 from setup.auth import login_required
 from setup.db import get_db
 
@@ -40,18 +44,54 @@ class Row:
         return bool(self.bucket and self.bucket.unpriced_count and not self.priced)
 
 
-@dataclass(frozen=True)
-class Rate:
-    """An exchange rate used on the page."""
-
-    symbol: str
-    rate: Decimal
-    day: date
-    old: bool  # old enough to warn about, as prices are
-
-
 def _ratio(part: Decimal, whole: Decimal) -> Decimal | None:
     return part / whole if whole else None
+
+
+@dataclass(frozen=True)
+class Line:
+    """A row of "Everything together"; a total has no page of its own."""
+
+    label: str
+    amount: Decimal
+    href: str | None = None
+
+
+def _lines(
+    worth: NetWorth, *, listed: bool, unlisted: bool, cash: bool, retirement: bool
+) -> list[Line]:
+    """The block's rows, those of empty sections left out, which hold nothing.
+    ``worth`` is in cents throughout, so the block adds up to the cent.
+    """
+    holdings = url_for("holdings.holdings", market_code="SGD")
+    others = url_for("other_assets.index", _anchor="unlisted")
+    parts = [
+        Line("Listed holdings", worth.listed.value, holdings),
+        Line("Unlisted funds", worth.unlisted.value, others),
+        Line("Cash", worth.cash, url_for("cash.index")),
+    ]
+    present = (listed, unlisted, cash)
+    lines = [line for line, there in zip(parts, present, strict=True) if there]
+    if lines:
+        lines.append(Line("Total", worth.invested_value))
+    if retirement:
+        href = url_for("other_assets.index", _anchor="cpf")
+        lines.append(Line("CPF and SRS", worth.retirement, href))
+        lines.append(Line("Total with CPF and SRS", worth.with_retirement))
+    return lines
+
+
+@dataclass(frozen=True)
+class Stale:
+    """Figures of one sort not updated lately: how many, and the oldest date."""
+
+    count: int
+    since: date
+
+
+def _stale(dates: Iterable[date], day_now: date) -> Stale | None:
+    old = [day for day in dates if is_stale(day, day_now)]
+    return Stale(len(old), min(old)) if old else None
 
 
 @bp.get("/")
@@ -93,6 +133,17 @@ def summary() -> ResponseReturnValue:
                 bar_cost += sum(unpriced_cost, Decimal(0)) * rate
         rows.append(Row(market, label, bucket, priced, bar_cost))
 
+    funds = other_assets.funds(conn)
+    balances = other_assets.balances(conn)
+    has_cash = cash_entries.count(conn) > 0
+    symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
+    fund_rates = rates_to_base(conn, {fund.currency for fund in funds})
+    for currency, (rate, day) in fund_rates.items():
+        if day is not None:
+            symbol = symbols.get(currency, currency)
+            old = day_now - day > OLD_AFTER
+            rates[currency] = Rate(symbol, rate, day, old)
+
     buckets = [row.bucket for row in rows if row.bucket]
     bars = iter(
         layout(
@@ -110,11 +161,34 @@ def summary() -> ResponseReturnValue:
         for row in rows
         if row.bucket
     }
+    worth = net_worth(
+        NetBucket(total.cost, total.value),
+        funds,
+        balances,
+        cash_entries.balance(conn),
+        {currency: rate for currency, (rate, _) in fund_rates.items()},
+        day_now,
+    )
+    # Only cash or what is outside the market makes a picture beyond the bars.
+    together = (
+        _lines(
+            worth,
+            listed=bool(rows),
+            unlisted=bool(funds),
+            cash=has_cash,
+            retirement=bool(balances),
+        )
+        if has_cash or funds or balances
+        else []
+    )
     return render_template(
         "summary.html",
         offer_import=not rows and database_is_empty(conn),
-        # None where there are no entries, and so nothing to say.
-        cash=cash_entries.balance(conn) if cash_entries.count(conn) else None,
+        together=together,
+        left_out=len(worth.left_out),
+        stale_funds=_stale((f.as_of for f in funds), day_now),
+        stale_balances=_stale((b.as_of for b in balances), day_now),
+        foreign_funds=any(f.currency != BASE_CURRENCY for f in funds),
         rows=rows,
         labels=MARKET_LABELS,
         total=total,

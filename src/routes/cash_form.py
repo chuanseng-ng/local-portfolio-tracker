@@ -15,7 +15,7 @@ from domain.cash import FLOWS, CashEntry, cents
 from repository import cash_entries
 from routes.portfolio import plain, today
 from routes.transaction_form import parse_date
-from setup.money import as_typed, parse_decimal
+from setup.money import TOO_FINE_FOR_CENTS, as_typed, parse_decimal
 
 # What the undo entry of a deleted cash entry is marked with.
 DELETED = "cash_delete"
@@ -44,6 +44,7 @@ def _amount(text: str, errors: dict[str, str]) -> Decimal:
         said = {
             "Must be more than 0": _AMOUNT,
             "Number is too large": str(error),
+            TOO_FINE_FOR_CENTS: TOO_FINE_FOR_CENTS,
         }
         errors["amount"] = said.get(str(error), _NOT_A_NUMBER)
         return Decimal(0)
@@ -53,10 +54,16 @@ def held_as(entry: CashEntry) -> tuple[str, Decimal] | None:
     """For a stored amount finer than cents: how it reads, and what saving the
     form as it stands would store.
     """
-    rounded = cents(entry.amount)
-    if rounded == entry.amount or not rounded:
+    # An amount that would round to nothing cannot be saved at all.
+    return finer_than_cents(entry.amount) if cents(entry.amount) else None
+
+
+def finer_than_cents(amount: Decimal) -> tuple[str, Decimal] | None:
+    """How a stored amount with more than two places reads, and to cents."""
+    rounded = cents(amount)
+    if rounded == amount:
         return None
-    text = f"{entry.amount:,f}"
+    text = f"{amount:,f}"
     shown, count = "", 0
     for character in text:
         count += character != ","

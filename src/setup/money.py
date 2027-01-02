@@ -23,6 +23,8 @@ MINUS = "−"
 # Keeps products of two inputs well inside what Decimal holds exactly.
 MAX_INTEGER_DIGITS = 12
 
+TOO_FINE_FOR_CENTS = "Enter at most 2 decimal places."
+
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
 # A number with its thousands in threes.
 _GROUPED = re.compile(r"[+-]?[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]*)?")
@@ -64,7 +66,10 @@ def parse_decimal(text: str, *, max_dp: int, allow_zero: bool = False) -> Decima
     if len(whole.lstrip("0")) > MAX_INTEGER_DIGITS:
         raise ValueError("Number is too large")
     if len(fraction.rstrip("0")) > max_dp:
-        raise ValueError(f"At most {max_dp} decimal places")
+        # Money typed to the cent has a sentence of its own.
+        raise ValueError(
+            TOO_FINE_FOR_CENTS if max_dp == 2 else f"At most {max_dp} decimal places"
+        )
     return number
 
 

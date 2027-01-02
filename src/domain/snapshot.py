@@ -6,18 +6,24 @@ import datetime as dt
 import sqlite3
 
 # The summary reads holdings with these, so the two cannot disagree about one.
-from domain.holdings import load_market, rate_to_base
+from domain.holdings import load_market, rate_to_base, rates_to_base
+from domain.net_worth import Bucket, net_worth
 from domain.summary import bucket_for_market, totals
-from repository import cash_entries, markets, snapshots
+from repository import cash_entries, markets, other_assets, snapshots
 
 
 def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
     """Write and commit the row for ``day``.
 
-    As on the summary, a holding without a price is left out. A market without
-    an exchange rate cannot be: a row of history without it would understate the
-    day for good, so none is written, the skip is noted, and the currencies
-    there is no rate for are returned. Cash is the ledger's balance.
+    As on the summary, a holding without a price is left out. A market or an
+    unlisted fund without an exchange rate cannot be: a row of history without
+    it would understate the day for good, so none is written, the skip is noted,
+    and the currencies there is no rate for are returned. Cash is the ledger's
+    balance.
+
+    Cost and value are those of the listed holdings, the unlisted funds and the
+    cash together, as the spreadsheet's history rows have them; CPF and SRS are
+    no part of them.
     """
     buckets = []
     missing: list[str] = []
@@ -33,18 +39,31 @@ def take_snapshot(conn: sqlite3.Connection, day: dt.date) -> tuple[str, ...]:
         buckets.append(
             bucket_for_market(market.code, market.code, valuations, found[0])
         )
+    funds = other_assets.funds(conn)
+    held = {fund.currency for fund in funds}
+    rates = rates_to_base(conn, held)
+    missing += sorted(held - rates.keys() - set(missing))
     if missing:
         snapshots.record_skip(conn, day, tuple(missing))
         conn.commit()
         return tuple(missing)
     total = totals(buckets)
+    worth = net_worth(
+        Bucket(total.cost, total.value),
+        funds,
+        [],  # CPF and SRS are not in a row of history
+        cash_entries.balance(conn),
+        {currency: rate for currency, (rate, _) in rates.items()},
+        day,
+    )
     snapshots.save(
         conn,
         day,
-        cost=total.cost,
-        value=total.value,
-        cash=cash_entries.balance(conn),
-        unrealised=total.unrealised,
+        cost=worth.invested_cost,
+        value=worth.invested_value,
+        cash=worth.cash,
+        # Value less cost, each to cents. Cash adds the same to both.
+        unrealised=worth.invested_value - worth.invested_cost,
         realised=total.realised,
         dividends_collected=total.dividends,
         expected_annual_dividends=total.expected_annual_dividends,

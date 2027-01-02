@@ -21,6 +21,16 @@ UNSENDABLE = "This form could not be submitted. Reload the page and try again."
 MARKET_LABELS = {"SGD": "SGD", "USD": "USD", "GBP": "UK", "TWD": "TWD"}
 
 
+@dataclass(frozen=True)
+class Rate:
+    """An exchange rate used on a page."""
+
+    symbol: str
+    rate: Decimal
+    day: date
+    old: bool  # old enough to warn about, as prices are
+
+
 def today() -> date:
     """Today in the running app's ``PORTFOLIO_TIMEZONE``."""
     return clock.today(current_app.extensions["portfolio_config"])
