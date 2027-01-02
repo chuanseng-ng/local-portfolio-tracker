@@ -159,6 +159,7 @@ class Income:
     left_out: list[str]  # currencies with a dividend here and no rate
     foreign: bool  # some of what is counted was converted
     later: bool  # there are dividends dated after ``end``
+    begin: dt.date  # the first day counted; with no start, the earliest known
     end: dt.date  # the last day counted
 
 
@@ -213,6 +214,7 @@ def income(
         left_out=sorted({p.currency for p in within} - rates.keys()),
         foreign=any(c != BASE_CURRENCY for c in paid),
         later=any(p.date > end for p in payments),
+        begin=earliest if start is None else start,
         end=end,
     )
 

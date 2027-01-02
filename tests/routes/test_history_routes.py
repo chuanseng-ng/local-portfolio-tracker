@@ -14,6 +14,13 @@ from repository import snapshots
 D = Decimal
 
 
+@pytest.fixture(autouse=True)
+def pinned_today(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The rows here have fixed dates, and what is said depends on how old the
+    latest is. A test that needs another day calls ``on``."""
+    on(monkeypatch, "2027-01-02")
+
+
 def row(
     portfolio: Portfolio,
     when: str | date,
@@ -186,8 +193,9 @@ def test_dividends_are_the_dated_entries_not_the_running_total(
 
 
 def test_a_move_in_the_exchange_rate_is_not_a_dividend(
-    auth_client: FlaskClient, portfolio: Portfolio
+    auth_client: FlaskClient, portfolio: Portfolio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    on(monkeypatch, "2026-12-29")  # the latest row's day
     cobalt = portfolio.instrument("Cobalt Cloud", "USD")
     portfolio.txn(cobalt, "Buy", "100", "10")
     portfolio.txn(cobalt, "Div", "100", "2", day="2023-05-02")
@@ -254,20 +262,31 @@ def paid_since(portfolio: Portfolio) -> Portfolio:
     return portfolio
 
 
-@pytest.mark.parametrize("key", ["1m", "6m", "1y", "all"])
+@pytest.mark.parametrize(
+    ("key", "begin"),
+    [
+        ("1m", "2 Dec 2026"),
+        ("6m", "2 Jul 2026"),
+        ("1y", "2 Jan 2026"),
+        # All: from the earliest row, as no dividend is older.
+        ("all", "1 Dec 2026"),
+    ],
+)
 def test_dividends_since_the_latest_day_are_counted(
     auth_client: FlaskClient,
     paid_since: Portfolio,
     monkeypatch: pytest.MonkeyPatch,
     key: str,
+    begin: str,
 ) -> None:
     on(monkeypatch, "2027-01-06")
     html = page(auth_client, f"?range={key}")
     part = dividend_part(html)
-    assert "S$ 5.00 in this range." in part
+    assert "S$ 5.00 in dividends." in part
+    assert "in this range" not in part
     assert (
-        "Dividends are counted up to 6 Jan 2027; the rest of this page ends on "
-        "2 Jan 2027." in part
+        f"Dividends are counted from {begin} to 6 Jan 2027; the chart and table "
+        "end on 2 Jan 2027." in part
     )
     assert "Dividends dated after 6 Jan 2027 are not counted yet." in part
     # No row is made up for the days since.
@@ -280,8 +299,40 @@ def test_nothing_is_said_when_the_latest_day_is_today(
     on(monkeypatch, "2027-01-02")
     part = dividend_part(page(auth_client))
     assert "S$ 1.00 in this range." in part
-    assert "Dividends are counted up to" not in part
+    assert "Dividends are counted from" not in part
     assert "Dividends dated after 2 Jan 2027 are not counted yet." in part
+
+
+@pytest.mark.parametrize(
+    ("key", "latest", "today_", "begin", "said"),
+    [
+        ("1y", "2026-12-01", "2027-01-15", "1 Dec 2025", "15 Jan 2027"),
+        ("1m", "2026-10-01", "2027-01-02", "1 Sep 2026", "2 Jan 2027"),
+    ],
+)
+def test_stale_rows_give_both_ends_of_the_dividend_period(
+    auth_client: FlaskClient,
+    portfolio: Portfolio,
+    monkeypatch: pytest.MonkeyPatch,
+    key: str,
+    latest: str,
+    today_: str,
+    begin: str,
+    said: str,
+) -> None:
+    on(monkeypatch, today_)
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Buy", "100", "10")
+    portfolio.txn(orchid, "Div", "100", "0.04", day=today_)
+    row(portfolio, latest, "1", "1")
+    part = dividend_part(page(auth_client, f"?range={key}"))
+    ended = f"{date.fromisoformat(latest):%-d %b %Y}"
+    assert "S$ 4.00 in dividends." in part
+    assert "in this range" not in part
+    assert (
+        f"Dividends are counted from {begin} to {said}; the chart and table end "
+        f"on {ended}." in part
+    )
 
 
 def test_with_no_rows_a_dividend_changes_nothing(

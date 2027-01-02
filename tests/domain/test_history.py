@@ -230,6 +230,8 @@ def test_the_range_still_starts_from_the_latest_row(key: str) -> None:
         today="2027-03-01",
     )
     assert found.total == D(2)
+    # Longer than the range's label, so the page is given both ends to say.
+    assert (found.begin, found.end) == (start, date(2027, 3, 1))
 
 
 def test_dividends_after_the_latest_row_make_their_own_bar() -> None:
