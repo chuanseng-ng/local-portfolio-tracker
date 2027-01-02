@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% set title = "Edit market" if editing else "Add a market" %}
+{% block title %}{{ title }} — Portfolio{% endblock %}
+
+{% set first_invalid = ["name", "currency", "symbol"]|select("in", errors)|first|default("") %}
+
+{% macro error(name) %}
+  {%- if errors[name] %}<div class="invalid-feedback d-block" id="{{ name }}-error" role="alert">{{ errors[name] }}</div>{% endif -%}
+{% endmacro %}
+
+{% macro state(name) -%}
+  {%- if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"
+  {%- else %} aria-describedby="{{ name }}-hint"{% endif %}
+  {%- if first_invalid == name %} autofocus{% endif %}
+{%- endmacro %}
+
+{% macro invalid(name) %}{% if errors[name] %} is-invalid{% endif %}{% endmacro %}
+
+{% block content %}
+  <a class="back-link" href="{{ url_for('market.index') }}">Back to markets</a>
+
+  <div class="sheet sheet-form">
+    <div class="part part-head">
+      <h1>{{ title }}</h1>
+    </div>
+    <div class="part">
+      {% if errors.form %}
+        <div class="flash flash-error" role="alert">{{ errors.form }}</div>
+      {% endif %}
+      <form class="note-fields" method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ generation_field() }}
+        <input type="hidden" name="submission_id" value="{{ submission_id }}">
+        {% if editing %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+
+        <div>
+          <label class="form-label" for="name">Name</label>
+          <input type="text" class="form-control{{ invalid('name') }}" id="name" name="name"
+                 value="{{ form.get('name', '') }}" maxlength="{{ max_name }}" autocomplete="off"{{ state("name") }}>
+          {{ error("name") }}
+          {% if not errors.name %}<div class="form-text" id="name-hint">Shown on tabs and rows, such as HKD or Hong Kong.</div>{% endif %}
+        </div>
+
+        <div>
+          {% if fixed %}
+            <p class="form-label">Currency</p>
+            <p class="fixed-value">{{ editing.currency }}</p>
+            {% if errors.currency %}
+              {{ error("currency") }}
+            {% else %}
+              <div class="form-text">{{ fixed }}</div>
+            {% endif %}
+          {% else %}
+            <label class="form-label" for="currency">Currency</label>
+            <input type="text" class="form-control{{ invalid('currency') }}" id="currency" name="currency"
+                   value="{{ form.get('currency', '') }}" maxlength="3" autocomplete="off"
+                   autocapitalize="characters" spellcheck="false" list="currencies"{{ state("currency") }}>
+            <datalist id="currencies">
+              {% for code in common %}<option value="{{ code }}"></option>{% endfor %}
+            </datalist>
+            {{ error("currency") }}
+            {% if not errors.currency %}<div class="form-text" id="currency-hint">Its three-letter code, such as HKD.</div>{% endif %}
+          {% endif %}
+        </div>
+
+        <div>
+          <label class="form-label" for="symbol">Symbol <span class="soft">(optional)</span></label>
+          <input type="text" class="form-control{{ invalid('symbol') }}" id="symbol" name="symbol"
+                 value="{{ form.get('symbol', '') }}" maxlength="{{ max_symbol }}" autocomplete="off"{{ state("symbol") }}>
+          {{ error("symbol") }}
+          {% if not errors.symbol %}<div class="form-text" id="symbol-hint">Shown before amounts. Leave it empty for the usual one, such as HK$ for HKD.</div>{% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-save">Save market</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

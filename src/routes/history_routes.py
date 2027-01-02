@@ -73,7 +73,7 @@ def index() -> ResponseReturnValue:
         last.date,
         today(),
     )
-    symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
+    symbols = markets.symbols_by_currency(conn)
     stood_in = [
         Rate(symbols[currency], rate, day, False)
         for currency, (rate, day) in rates_to_base(conn, income.fallback).items()

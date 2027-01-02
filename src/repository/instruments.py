@@ -292,14 +292,19 @@ def search(
     query: str,
     market_code: str | None = None,
     limit: int = 10,
+    *,
+    offered_only: bool = False,
 ) -> list[Instrument]:
-    """Names containing ``query``, ignoring case. Archived ones are included."""
+    """Names containing ``query``, ignoring case. Archived ones are included,
+    and those of hidden markets unless ``offered_only``."""
     rows = conn.execute(
         # instr(), so that "%" and "_" in the query are ordinary characters.
         "SELECT * FROM instruments "
         "WHERE (? = '' OR instr(lower(name), lower(?)) > 0) "
         "AND (? IS NULL OR market_code = ?) "
+        "AND (NOT ? OR market_code NOT IN "
+        "(SELECT code FROM markets WHERE hidden)) "
         "ORDER BY name COLLATE NOCASE, id LIMIT ?",
-        (query, query, market_code, market_code, limit),
+        (query, query, market_code, market_code, offered_only, limit),
     )
     return [_instrument(row) for row in rows]

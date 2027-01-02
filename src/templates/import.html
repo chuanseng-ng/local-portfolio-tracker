@@ -66,6 +66,16 @@
           {% endif %}
         </div>
       </div>
+      {% if market_changes %}
+        <div class="part changes">
+          <h2>Your markets</h2>
+          <ul class="change-list">
+            {% for sentence in market_changes %}
+              <li>{{ sentence }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
       {% if summary.changes %}
         <div class="part changes">
           <h2>What will be changed</h2>

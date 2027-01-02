@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from domain.cash import cents
-from repository import other_assets
+from repository import markets, other_assets
 from repository.other_assets import (
     ACCOUNTS,
     KINDS,
@@ -35,6 +35,7 @@ _NAME_TAKEN = "A holding with this name already exists."
 _ACCOUNT_TAKEN = "This account already has a balance. Update it instead."
 _NOT_A_NUMBER = "Enter the amount as a number, such as 1000.50."
 _NEGATIVE = "Enter an amount of 0 or more."
+_NO_MARKET = "No market has {}. Add one on Markets, or choose another currency."
 
 
 def longest(limit: int, stored: str | None) -> int:
@@ -118,7 +119,9 @@ def evaluate_fund(
     if kind not in KINDS:
         errors["kind"] = "Choose a type."
     currency = form.get("currency", "")
-    if currency not in symbols:
+    if editing and currency == editing.currency and currency not in symbols:
+        errors["currency"] = _NO_MARKET.format(currency)
+    elif currency not in symbols:
         errors["currency"] = "Choose a currency."
     symbol = symbols.get(currency, "")
     cost = _amount(form, "cost", symbol, errors)
@@ -278,6 +281,8 @@ def put_fund_back(
             "as_of": date.fromisoformat(stored["as_of"]),
         }
     )
+    if fund.currency not in markets.symbols_by_currency(conn):
+        return f"Cannot undo: no market has {fund.currency} any more."
     if _named(conn, fund) > twins:
         return f"Not restored: a holding named {fund.name} already exists."
     if fund.id is not None and other_assets.get_fund(conn, fund.id):

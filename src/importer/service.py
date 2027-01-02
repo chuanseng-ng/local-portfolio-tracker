@@ -9,9 +9,26 @@ from collections.abc import Sequence
 
 from importer.model import ParsedWorkbook, Problem
 from importer.parser import ledger_problems, ledger_txn
-from repository import imports, instruments, prices, snapshots, transactions
+from repository import (
+    imports,
+    instruments,
+    markets,
+    prices,
+    settings,
+    snapshots,
+    transactions,
+)
+from repository.markets import Market
 
 _MAX_FILE_NAME = 100
+# The markets the spreadsheet's tabs are of, as the app first had them: the
+# currency the sheet's amounts are in, its symbol, and the market's name.
+_SHEET_MARKETS = {
+    "SGD": ("SGD", "S$", "SGD"),
+    "USD": ("USD", "US$", "USD"),
+    "GBP": ("USD", "US$", "UK"),
+    "TWD": ("TWD", "NT$", "TWD"),
+}
 
 
 class ImportRejected(Exception):
@@ -44,12 +61,73 @@ def wipe(conn: sqlite3.Connection) -> None:
     imports.delete_all(conn)
 
 
+def _needed(
+    conn: sqlite3.Connection, parsed: ParsedWorkbook
+) -> list[tuple[str, Market | None]]:
+    """The markets the workbook has instruments in, each as the app now has it."""
+    used = {item.market_code for item in parsed.instruments}
+    return [(code, markets.get(conn, code)) for code in _SHEET_MARKETS if code in used]
+
+
+def market_changes(conn: sqlite3.Connection, parsed: ParsedWorkbook) -> list[str]:
+    """What importing would do to the owner's markets, to be said beforehand."""
+    said = []
+    for code, market in _needed(conn, parsed):
+        currency, _, label = _SHEET_MARKETS[code]
+        if market is None:
+            sentence = f"The {label} market was removed, so it is added again"
+            name = _free_name(conn, label)
+            if name != label:
+                sentence += f" as {name}, since another market is called {label}"
+            said.append(f"{sentence}.")
+            continue
+        if market.currency != currency:
+            said.append(
+                f"The {market.label} market is set to {currency}, the currency "
+                "the spreadsheet has it in."
+            )
+        if market.hidden:
+            said.append(f"The {market.label} market is hidden, so it is shown again.")
+    return said
+
+
+def _free_name(conn: sqlite3.Connection, label: str) -> str:
+    name, number = label, 1
+    while markets.label_taken(conn, name):
+        number += 1
+        name = f"{label} {number}"
+    return name
+
+
+def _ready_markets(conn: sqlite3.Connection, parsed: ParsedWorkbook) -> None:
+    """Make the markets the workbook needs be there to write into. Only for a
+    database that holds nothing, so no record changes its currency."""
+    if market_changes(conn, parsed):
+        # A page left open from before shows the markets as they were.
+        settings.new_generation(conn)
+    for code, market in _needed(conn, parsed):
+        currency, symbol, label = _SHEET_MARKETS[code]
+        if market is None:
+            name = _free_name(conn, label)
+            markets.create(
+                conn, currency=currency, symbol=symbol, label=name, code=code
+            )
+            continue
+        if market.currency != currency:
+            markets.update(
+                conn, code, currency=currency, symbol=symbol, label=market.label
+            )
+        if market.hidden:
+            markets.set_hidden(conn, code, False)
+
+
 def _write(
     conn: sqlite3.Connection,
     parsed: ParsedWorkbook,
     file_name: str,
     now: dt.datetime,
 ) -> int:
+    _ready_markets(conn, parsed)
     ids: dict[tuple[str, str], int] = {}
     for item in parsed.instruments:
         instrument_id = instruments.create(

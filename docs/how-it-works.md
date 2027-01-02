@@ -12,6 +12,7 @@ The calculation rules, with invented figures.
 - [Expected yearly dividends](#expected-yearly-dividends)
 - [The daily job and the history](#the-daily-job-and-the-history)
 - [Two ways to restore](#two-ways-to-restore)
+- [Markets](#markets)
 
 ## From a transaction to the pages
 
@@ -240,3 +241,21 @@ database, upgrades and checks it, takes a backup, then replaces everything and
 compares every row with what was read and upgraded. It never merges. Neither way
 holds the login, which is configuration. The history comes back as it was: a row
 for today that the export lacks is written by the next daily run or restart.
+
+## Markets
+
+A market is a name, a currency, a symbol and a place in the order. Each
+instrument belongs to one, and its prices and amounts are in that market's
+currency. SGD is the base and always exists.
+
+- A market has a code that never changes and is not given to another market, so
+  renaming changes nothing recorded. The codes of added markets begin with the
+  currency, such as `HKD-9f3a21c4`; the "Market" column of a CSV file holds the
+  code, and `markets.csv` gives its name.
+- Hiding changes where a market is offered, not what is counted.
+- A currency's rate is asked for once an instrument or an other holding is in it.
+  With no rate, the amounts are left out of the totals, never taken at 1.
+- The currency of a market with instruments is fixed: its stored amounts are in it.
+- Markets are part of your data. Exports carry them and a restore puts them back
+  as they were. An export made before markets could be changed restores the four
+  the app started with. Deleting everything before an import keeps them.

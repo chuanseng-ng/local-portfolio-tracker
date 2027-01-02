@@ -208,6 +208,10 @@ The details:
 - **No release yet.** Until the first release, the database layout may change
   without an upgrade step: after updating such a version, an older database may
   not work.
+- **Markets.** The upgrade that added the [Markets page](user-guide.md#markets)
+  gives the four markets the names they already showed and changes nothing else.
+  A restore now replaces your markets with those of the export; one made before
+  this upgrade brings back the four the app started with.
 - **History rows marked "holdings only".** Daily rows written by the app before
   it kept other holdings, CPF and SRS counted your holdings only; later rows also
   count other holdings and cash. At the first start after the upgrade the app

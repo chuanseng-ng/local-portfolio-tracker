@@ -36,7 +36,7 @@ _LARGEST_ID = 2**63 - 1
 
 def currency_symbols(conn: sqlite3.Connection) -> dict[str, str]:
     """The currencies a fund may be in, S$ first, each with its symbol."""
-    return {m.currency: m.symbol for m in markets.list_markets(conn)}
+    return markets.symbols_by_currency(conn)
 
 
 @dataclass(frozen=True)
@@ -181,7 +181,9 @@ def _form_page(
         stored_name = editing.name if kind is FUND else editing.account
     symbol = "S$"
     if editing and kind is FUND:
-        symbol = symbols.get(editing.currency, editing.currency)
+        # Its own currency is offered whether or not a market still has it, so
+        # that saving never changes it unasked.
+        symbol = symbols.setdefault(editing.currency, editing.currency)
     return render_template(
         kind.template,
         form=form,

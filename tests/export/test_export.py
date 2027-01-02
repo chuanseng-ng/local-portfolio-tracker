@@ -441,12 +441,12 @@ EXPECTED: list[tuple[str, str, tuple[str, ...], list[tuple[Cell, ...]]]] = [
     (
         "Markets",
         "markets.csv",
-        ("Market", "Currency", "Currency symbol", "Order"),
+        ("Market", "Name", "Currency", "Currency symbol", "Order", "Hidden"),
         [
-            ("SGD", "SGD", "S$", 1),
-            ("USD", "USD", "US$", 2),
-            ("GBP", "USD", "US$", 3),
-            ("TWD", "TWD", "NT$", 4),
+            ("SGD", "SGD", "SGD", "S$", 1, "No"),
+            ("USD", "USD", "USD", "US$", 2, "No"),
+            ("GBP", "UK", "USD", "US$", 3, "No"),
+            ("TWD", "TWD", "TWD", "NT$", 4, "No"),
         ],
     ),
     (
@@ -545,7 +545,7 @@ def test_an_empty_database_gives_headings_only(conn: sqlite3.Connection) -> None
     sheets = xlsx_of(conn)
     files = csv_of(conn)
     for name, file, headings, rows in EXPECTED:
-        kept = rows if name == "Markets" else []  # the app's own fixed list
+        kept = rows if name == "Markets" else []  # those the app starts with
         assert values(sheets[name])[0] == headings
         assert len(values(sheets[name])) == 1 + len(kept), name
         assert len(files[file]) == 1 + len(kept), name

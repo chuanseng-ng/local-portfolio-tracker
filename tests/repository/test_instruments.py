@@ -21,7 +21,7 @@ def _create(
 def test_list_markets_in_sort_order(conn: sqlite3.Connection) -> None:
     listed = markets.list_markets(conn)
     assert [m.code for m in listed] == ["SGD", "USD", "GBP", "TWD"]
-    assert listed[2] == markets.Market("GBP", "USD", "US$")
+    assert listed[2] == markets.Market("GBP", "USD", "US$", "UK")
 
 
 def test_create_and_get(conn: sqlite3.Connection) -> None:

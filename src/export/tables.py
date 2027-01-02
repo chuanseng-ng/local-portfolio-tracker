@@ -232,9 +232,11 @@ TABLES = (
         "markets.csv",
         (
             Column("code", "Market"),
+            Column("label", "Name"),
             Column("currency", "Currency"),
             Column("symbol", "Currency symbol"),
             Column("sort_order", "Order", "whole"),
+            Column("hidden", "Hidden", labels=_YES_NO),
         ),
         "SELECT * FROM markets ORDER BY sort_order, code",
     ),

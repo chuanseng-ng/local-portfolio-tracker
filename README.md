@@ -12,7 +12,8 @@ Every name and figure in the screenshots is invented.
 
 ## What it does
 
-- Shows what you hold in four markets (SGD, USD, UK and TWD) and the gain or loss.
+- Shows what you hold in each market and the gain or loss. It starts with SGD,
+  USD, UK and TWD, and you can add, hide or remove markets.
 - Records buys, sales, dividends and splits, with average cost.
 - Keeps a cash ledger, other assets, and CPF and SRS balances.
 - Draws history and shows dividends and realised gain for each year.

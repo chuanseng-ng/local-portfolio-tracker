@@ -14,6 +14,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from functools import partial
 
+from domain import market_rules
 from domain.ledger import LedgerError, compute_position
 from domain.snapshot_scope import latest_import_day
 from export import dump
@@ -24,6 +25,7 @@ from repository import (
     cash_entries,
     imports,
     instruments,
+    markets,
     other_assets,
     settings,
     snapshots,
@@ -31,6 +33,9 @@ from repository import (
 )
 from restore.reader import Refused, RestoreFile, damaged
 from setup.db import migrate
+
+# The migration from which an export carries the markets.
+_OWN_MARKETS = "0016_manage_markets.sql"
 
 
 def _columns_of(kind: str) -> frozenset[tuple[str, str]]:
@@ -187,9 +192,19 @@ def _load_table(scratch: sqlite3.Connection, name: str, table: TableDump) -> Non
             raise Refused(damaged(name, number, _NOT_ALLOWED)) from error
 
 
-def _load(scratch: sqlite3.Connection, tables: dict[str, TableDump]) -> None:
+def _load(
+    scratch: sqlite3.Connection,
+    tables: dict[str, TableDump],
+    migrations: Sequence[str],
+) -> None:
     # Those the app had at the export's level.
     expected = [name for name in dump.RESTORE_TABLES if dump.columns(scratch, name)]
+    # Before the markets were the owner's, an export had none: they are the four
+    # the migrations write. From then on the file's are all there are.
+    if _OWN_MARKETS in migrations:
+        scratch.execute("DELETE FROM markets")
+    else:
+        expected.remove("markets")
     for name in expected:
         if name not in tables:
             raise Refused(damaged(what=f"the table {name} is missing"))
@@ -267,6 +282,33 @@ def _check_ledgers(scratch: sqlite3.Connection, table: TableDump) -> None:
             ) from error
 
 
+def _check_fund_currencies(scratch: sqlite3.Connection, table: TableDump) -> None:
+    offered = markets.symbols_by_currency(scratch)
+    numbers = _numbered(table, "id")
+    for fund in other_assets.funds(scratch):
+        if fund.currency not in offered:
+            assert fund.id is not None  # noqa: S101 - it was read from a row
+            what = "no market has its currency"
+            raise Refused(damaged("manual_holdings", numbers[fund.id], what))
+
+
+def _check_markets(scratch: sqlite3.Connection, table: TableDump | None) -> None:
+    listed = markets.list_markets(scratch)
+    if not any(market.code == market_rules.BASE_MARKET for market in listed):
+        raise Refused(damaged(what="the SGD market is missing"))
+    if table is None:
+        return
+    numbers = _numbered(table, "code")
+    for market in listed:
+        if fault := market_rules.unlike_the_apps(market):
+            raise Refused(damaged("markets", numbers[market.code], fault))
+    # The app numbers them 1 up; a number near the largest the database holds
+    # would leave no room for the next.
+    for row in scratch.execute("SELECT code, sort_order FROM markets"):
+        if not 0 <= row["sort_order"] <= market_rules.MAX_SORT_ORDER:
+            raise Refused(damaged("markets", numbers[row["code"]], "its order"))
+
+
 def _check_with_the_app(scratch: sqlite3.Connection, file: RestoreFile) -> None:
     """Read everything once, as the pages would."""
     readers: Sequence[tuple[str, Callable[[sqlite3.Connection, int], object]]] = (
@@ -281,6 +323,9 @@ def _check_with_the_app(scratch: sqlite3.Connection, file: RestoreFile) -> None:
         for row_id, number in _numbered(file.tables[table], "id").items():
             assert isinstance(row_id, int)  # noqa: S101 - checked on loading
             _try(table, number, partial(read, scratch, row_id))
+    _check_markets(scratch, file.tables.get("markets"))
+    if funds := file.tables.get("manual_holdings"):
+        _check_fund_currencies(scratch, funds)
     _check_ledgers(scratch, file.tables["transactions"])
     _try("retirement_balances", 1, partial(other_assets.balances, scratch))
     _try("snapshots", 1, partial(snapshots.days, scratch))
@@ -305,7 +350,7 @@ def prepare(file: RestoreFile) -> sqlite3.Connection:
         scratch.row_factory = sqlite3.Row
         scratch.execute("PRAGMA foreign_keys = ON")
         migrate(scratch, only=file.migrations)
-        _load(scratch, file.tables)
+        _load(scratch, file.tables, file.migrations)
         _load_counters(scratch, file.sequences)
         scratch.commit()
         try:
@@ -343,6 +388,8 @@ def restore(
     try:
         wanted = dump.tables(prepared)
         imports.delete_all(conn)
+        # Deleting everything leaves the markets; a restore replaces them too.
+        conn.execute("DELETE FROM markets")
         for name, table in wanted.items():
             for row in table.rows:
                 _insert(conn, name, table.columns, row)

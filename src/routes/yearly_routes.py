@@ -11,7 +11,7 @@ from domain.holdings import OLD_AFTER, rates_to_base
 from domain.ledger import Txn
 from importer.service import database_is_empty
 from repository import instruments, markets, transactions
-from routes.portfolio import MARKET_LABELS, Rate, today
+from routes.portfolio import Rate, today
 from setup.auth import login_required
 from setup.db import get_db
 
@@ -53,7 +53,7 @@ def index() -> ResponseReturnValue:
         report=report,
         this_year=day_now.year,
         symbols=symbols,
-        labels=MARKET_LABELS,
+        labels=markets.labels(listed),
         left_out_symbols=list(dict.fromkeys(symbols[c] for c in report.left_out)),
         converted=any(
             currencies[line.market_code] != BASE_CURRENCY

@@ -29,11 +29,9 @@ from routes.instrument_form import (
     Check,
     Refused,
     Saved,
-    find_market,
     submit,
 )
 from routes.portfolio import (
-    MARKET_LABELS,
     SUBMISSION_ID,
     UNSENDABLE,
     today,
@@ -71,7 +69,7 @@ def _page(
     check: Check | None = None,
 ) -> str:
     conn = get_db()
-    market = find_market(conn, instrument.market_code)
+    market = markets.get(conn, instrument.market_code)
     assert market  # noqa: S101 - the database holds it to one of them
     # A negative limit means no limit to SQLite.
     history = transactions.list_filtered(conn, instrument_id=instrument.id, limit=-1)
@@ -83,8 +81,8 @@ def _page(
         "instrument.html",
         instrument=instrument,
         market=market,
-        market_label=MARKET_LABELS.get(market.code, market.code),
-        labels=MARKET_LABELS,
+        market_label=market.label,
+        labels=markets.labels([market]),
         holding=load_holding(conn, instrument, today()),
         history=[(txn, trade_total(txn)) for txn in history],
         losses=written_off(conn, history),
@@ -100,7 +98,7 @@ def _page(
 def _new_page(
     form: Mapping[str, str], errors: dict[str, str], check: Check | None = None
 ) -> str:
-    listed = markets.list_markets(get_db())
+    listed = markets.visible(get_db())
     return render_template(
         "instrument_form.html",
         form=form,
@@ -108,7 +106,7 @@ def _new_page(
         check=check,
         markets=listed,
         codes=[market.code for market in listed],
-        labels=MARKET_LABELS,
+        labels=markets.labels(listed),
         categories=CATEGORIES,
         max_lengths=MAX_LENGTHS,
         then=_THEN if form.get("then") == _THEN else None,

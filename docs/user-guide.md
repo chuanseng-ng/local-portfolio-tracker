@@ -14,6 +14,7 @@
 - [Keep the cash ledger](#keep-the-cash-ledger)
 - [Add something that is not listed](#add-something-that-is-not-listed)
 - [Refresh or type a price](#refresh-or-type-a-price)
+- [Markets](#markets)
 - [Set the expected yearly dividend](#set-the-expected-yearly-dividend)
 - [Import the spreadsheet](#import-the-spreadsheet)
 - [Export your data](#export-your-data)
@@ -24,8 +25,9 @@
 
 Every name and figure in the pictures is invented
 ([how they were made](images/README.md)). Totals are in Singapore dollars (S$).
-Holdings are grouped into four markets: SGD, USD, UK (London-listed funds priced
-in US dollars) and TWD.
+Holdings are grouped into markets. The app starts with four: SGD, USD, UK
+(London-listed funds priced in US dollars) and TWD. You can add, hide or remove
+markets on the Markets page.
 
 ### Summary
 
@@ -117,7 +119,7 @@ On a narrow screen the menu moves to the bottom.
 On a wide screen the top bar has Summary, Holdings, Transactions, Cash and More.
 On a phone the bottom bar has Summary, Holdings, Add, Transactions and More, and
 Cash is the first item in More. More also holds History, Yearly, Other assets,
-Import from spreadsheet, Export and Log out. "Hide" masks amounts and the moon
+Markets, Import from spreadsheet, Export and Log out. "Hide" masks amounts and the moon
 button switches the theme; both are remembered on that device.
 
 ## Read a day off the charts
@@ -237,6 +239,50 @@ and History convert it at the latest rate and say how many there are, and Yearly
 marks the year "latest rate used".
 See [foreign amounts](how-it-works.md#foreign-amounts).
 
+## Markets
+
+More, then Markets, lists your markets in order, with each one's name, currency,
+symbol and how much is recorded in it. The app starts with SGD, USD, UK (priced
+in US dollars) and TWD.
+
+**Add a market.** Press "Add a market", give a name of up to 12 characters (shown
+on tabs and rows, such as HKD or Hong Kong) and its three-letter currency code.
+The symbol may be left empty for the usual one, such as HK$ for HKD. Your own may
+be up to 4 characters, without digits, commas or + and −, and with no point at
+either end. Two markets may share a currency. Then add instruments to it as usual; for a ticker, use the
+price feed's form, such as `0005.HK`.
+
+The exchange rate of a new currency is fetched by the first "Refresh prices" after
+something is recorded in the market. Until then its holdings are left out of the
+totals and the summary says so, and a buy recorded in the cash ledger asks you to
+type the rate.
+
+**Change one.** "Edit" changes the name and the symbol at any time. The currency
+can be changed only while nothing is recorded in the market; a usual symbol goes
+with it, one of your own stays. "Move up" and "Move down" set the order of the
+Holdings tabs and of the summary's rows.
+
+Any change on this page also means that a form left open elsewhere saves nothing:
+open that page again. Changing a currency, like removing a market, drops the
+"Undo" of your latest change.
+
+**Hide one.** A hidden market leaves the Holdings tabs and the forms that add
+instruments and transactions. What is recorded in it still counts in the summary
+(where its row is tagged "hidden"), Yearly, History, exports and restores, so no
+figure changes. A market in which you still hold something cannot be hidden:
+record the sale, or mark an expired option as expired, first. If correcting or
+deleting an old entry leaves you holding something in a hidden market, the summary
+counts and shows it. To add a late entry, such as a dividend, press "Show", or
+start from the instrument's own page.
+
+**Remove one.** Only a market with no instruments, archived and expired ones
+included, can be removed. Where other holdings are kept in its currency, it also
+stays unless another market has that currency. Removing a market also drops the
+"Undo" of your latest change.
+
+SGD is what everything is counted in: it can be renamed and moved, but not
+hidden, removed or given another currency.
+
 ## Set the expected yearly dividend
 
 For an instrument with a ticker, each refresh takes the dividends per unit the
@@ -319,6 +365,14 @@ file needs no tick. Ticking it removes all that the app holds, including what yo
 entered since, after first saving
 `backups/before-import-<date>-<time>.sqlite3` in the data folder.
 
+### Markets and the import
+
+The spreadsheet's tabs are of the SGD, USD, UK and TWD markets. If one it has
+instruments for was removed, the import adds it again; if it is hidden, it is
+shown again; if its currency was changed, it is set back. The check page says so
+before anything is written. Deleting what is in the app to import again keeps
+your markets.
+
 ## Export your data
 
 More, then Export, downloads one workbook (`.xlsx`) or CSV files in a `.zip`.
@@ -369,6 +423,6 @@ next runs or the app is restarted.
   The log of price refreshes and the last undo are not in one either, so the
   summary shows no time of last refresh until you refresh.
 - A page opened before a restore, or before an import that deletes first, saves
-  nothing afterwards: the app says the portfolio was replaced. Open the page
-  again.
+  nothing afterwards: the app says the portfolio or its markets changed. Open the
+  page again.
 - Demo mode has no restore.

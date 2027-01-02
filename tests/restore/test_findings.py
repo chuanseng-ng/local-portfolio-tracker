@@ -66,6 +66,7 @@ def _next_id(conn: sqlite3.Connection) -> int:
 
 def _at_0012(found: files.Document) -> None:
     found["migrations"] = [n for n in found["migrations"] if n[:4] <= "0012"]
+    del found["tables"]["markets"]  # an export carries them only from 0016
     history = found["tables"]["snapshots"]
     at = history["columns"].index("scope")
     del history["columns"][at]
@@ -175,6 +176,7 @@ def test_a_figure_the_app_would_never_write_is_refused(
 # Text that is neither a date nor a figure. A new column must be put here, or be
 # checked as the one or the other.
 PLAIN_TEXT = {
+    "markets": "code currency symbol label",
     "instruments": "name market_code category sector ticker ticker_currency",
     "transactions": "type remarks created_at closing",
     "cash_entries": "flow sub_flow related_asset remarks link_role",

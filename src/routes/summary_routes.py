@@ -22,7 +22,7 @@ from importer.service import database_is_empty
 from repository import cash_entries, markets, other_assets, snapshots
 from repository.markets import Market
 from repository.other_assets import KINDS
-from routes.portfolio import MARKET_LABELS, Rate, refresh_panel, today
+from routes.portfolio import Rate, refresh_panel, today
 from setup.auth import login_required
 from setup.db import get_db
 
@@ -127,7 +127,7 @@ def summary() -> ResponseReturnValue:
         old_dates += [
             h.price_date for h in holdings if h.old and not h.stale and h.price_date
         ]
-        label = f"{MARKET_LABELS.get(market.code, market.code)} securities"
+        label = f"{market.label} securities"
         found = rate_to_base(conn, market.currency)
         bucket = None
         priced = any(not h.closed and not h.unpriced for h in holdings)
@@ -148,7 +148,8 @@ def summary() -> ResponseReturnValue:
             )
             if day is not None:
                 old = day_now - day > OLD_AFTER
-                rates[market.currency] = Rate(market.symbol, rate, day, old)
+                # Said once for a currency, with the first market's symbol.
+                rates.setdefault(market.currency, Rate(market.symbol, rate, day, old))
             bar_cost = bucket.cost
             if not priced:
                 unpriced_cost = (
@@ -160,7 +161,7 @@ def summary() -> ResponseReturnValue:
     funds = other_assets.funds(conn)
     balances = other_assets.balances(conn)
     has_cash = cash_entries.count(conn) > 0
-    symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
+    symbols = markets.symbols_by_currency(conn)
     fund_rates = rates_to_base(conn, {fund.currency for fund in funds})
     for currency, (rate, day) in fund_rates.items():
         if day is not None:
@@ -215,7 +216,7 @@ def summary() -> ResponseReturnValue:
         stale_balances=_stale((b.as_of for b in balances), day_now),
         foreign_funds=any(f.currency != BASE_CURRENCY for f in funds),
         rows=rows,
-        labels=MARKET_LABELS,
+        labels=markets.labels(listed),
         total=total,
         shares=shares,
         rates=list(rates.values()),
