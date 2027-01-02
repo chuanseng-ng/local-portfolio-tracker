@@ -23,6 +23,7 @@ ROWS = 900
 def add_history(site: Site) -> None:
     last = today()
     with closing(connect(site.database)) as conn:
+        conn.execute("DELETE FROM snapshots")  # the demo's own rows give way
         for n in range(ROWS):
             if 500 <= n < 512:  # the machine was off
                 continue

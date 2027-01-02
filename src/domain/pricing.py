@@ -7,10 +7,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, localcontext
+from fractions import Fraction
 from typing import Literal
 
 from domain.ledger import Txn
 from feed.base import Payment
+
+# Of a split-adjusted figure; the sums it goes into keep 28.
+_QUOTIENT_DIGITS = 60
 
 
 @dataclass(frozen=True)
@@ -116,20 +120,31 @@ def adjust_price_for_splits(
     price_date: date | None,
     txns: Sequence[Txn],
 ) -> tuple[Decimal, bool]:
-    """The price per present-day unit, and whether any split changed it.
+    """The price per present-day unit, and whether any split changed it. A yearly
+    dividend per unit is brought up to date the same way.
 
     A price is divided by the ratios of the splits dated after it, and one
     without a date is taken to be current. A price of a split's own day is
     already quoted per post-split unit, whether it was typed that day or is
     that day's closing price from a feed, so it is left as it is.
     """
-    ratio = Decimal(1)
+    # Exact, from the terms where there are any, so that a 1-for-3 split, whose
+    # ratio does not come out, adds no error of its own.
+    ratio = Fraction(1)
     if price_date is not None:
         for txn in txns:
             if txn.type != "Split" or not txn.split_ratio:
                 continue
-            if txn.date > price_date:
-                ratio *= txn.split_ratio
-    if ratio == 1:
+            if txn.date <= price_date:
+                continue
+            if txn.split_new and txn.split_old:
+                ratio *= Fraction(txn.split_new) / Fraction(txn.split_old)
+            else:
+                ratio *= Fraction(txn.split_ratio)
+    if ratio == 1:  # splits that cancel out have changed nothing
         return price, False
-    return price / ratio, True
+    exact = Fraction(price) / ratio
+    # Divided once, with far more digits than the sums done with it keep: what
+    # is left over is lost again when those round, and half a cent stays half.
+    with localcontext(prec=_QUOTIENT_DIGITS):
+        return Decimal(exact.numerator) / Decimal(exact.denominator), True

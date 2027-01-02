@@ -16,6 +16,7 @@ Every setting is described in [configuration.md](configuration.md).
 - [Prices from the internet](#prices-from-the-internet)
 - [Importing the spreadsheet](#importing-the-spreadsheet)
 - [Export](#export)
+- [Troubleshooting](#troubleshooting)
 
 ## Docker
 
@@ -288,3 +289,15 @@ The app cannot read it back: to restore the app, use a
   keys, which are not in the database.
 - One export is made at a time. A second one waits up to a minute, then says
   that another is still running.
+
+## Troubleshooting
+
+**"This page is not available from this device"** (a 403). The app is answering
+only the computer it runs on. To open it from elsewhere, set
+`PORTFOLIO_ALLOW_REMOTE=true` and restart the app, or recreate the container. A
+container needs this even for the computer it runs on, because a request through
+a published port comes from outside the container.
+
+Each refused request writes one warning to the app's log (`docker logs
+<container name>`): "Refused a request from another device." followed by the
+setting to change.

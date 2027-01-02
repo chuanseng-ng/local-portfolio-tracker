@@ -5,7 +5,9 @@
 {% macro instrument_fields(form, errors, check, markets, labels, categories, max_lengths,
                            fixed_market=none, symbol="", stored_ticker=none,
                            stored_price="", kept_price=none, price_optional=false,
-                           offer_own=false) %}
+                           offer_own=false, own_split=none, own_undated=false) %}
+  {#- `own_split` is the owner's dividend per present-day unit, when the figure
+      in its box is from before a split. #}
   {#- The first field, down the form, that a refused save is about. #}
   {% set first_invalid = ["name", "market", "category", "sector", "ticker",
       "manual_price", "annual_dividend_per_unit"]|select("in", errors)|first|default("") %}
@@ -93,13 +95,26 @@
     {{ field("annual_dividend_per_unit", "Yearly dividend per unit" ~ money_label,
              "Leave blank to use the price feed's payments over the last 12 months. A figure you type is used until the feed shows a newer payment.", "decimal", true,
              other_hint="The figure you expect for one unit. The price feed is not asked for it.") }}
+    {% if own_split is not none or own_undated %}
+      <div class="col-12">
+        <label class="check-line">
+          <input type="checkbox" name="dividend_per_new_unit" value="1" aria-describedby="dividend-per-new-unit-hint"
+                 {% if form.get("dividend_per_new_unit") %}checked{% endif %}>
+          This figure is already per unit after the split</label>
+        <div class="form-text" id="dividend-per-new-unit-hint">
+          {%- if own_split is not none %}The box holds your figure as you typed it, before the split; it counts as {{ price(own_split, symbol) }} per unit now.
+          {%- else %}Your figure has no date.{% endif %}
+          Tick if the number in the box is already per new unit; it is then dated today.</div>
+      </div>
+    {% endif %}
     {% if offer_own %}
       <div class="col-12 listed-only">
         <label class="check-line">
           <input type="checkbox" name="use_my_dividend" value="1" aria-describedby="use-my-dividend-hint"
                  {% if form.get("use_my_dividend") %}checked{% endif %}>
           Use my figure instead of the price feed's</label>
-        <div class="form-text" id="use-my-dividend-hint">Until the feed shows a newer payment.</div>
+        <div class="form-text" id="use-my-dividend-hint">Until the feed shows a newer payment.
+          {%- if own_split is not none %} Left unchanged, the figure saved is the adjusted {{ price(own_split, symbol) }}.{% endif %}</div>
       </div>
     {% endif %}
   </div>
