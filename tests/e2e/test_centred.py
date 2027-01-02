@@ -58,6 +58,9 @@ def _narrow_pages(site: Site) -> list[str]:
         "/export",
         "/export/restore",
         "/import",
+        "/markets",
+        "/markets/new",
+        "/markets/TWD/remove",
     ]
 
 

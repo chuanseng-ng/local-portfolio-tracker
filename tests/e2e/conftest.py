@@ -128,6 +128,10 @@ def pages(site: Site) -> list[str]:
         "/other-assets/balances/new",
         "/history",
         "/yearly",
+        "/markets",
+        "/markets/new",
+        "/markets/TWD/edit",
+        "/markets/TWD/remove",
         "/export",
         "/export/restore",
     ]

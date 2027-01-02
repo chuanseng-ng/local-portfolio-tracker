@@ -7,8 +7,9 @@ login, one SQLite file, no account with any service, and no page loads anything
 from another site. It is for someone who has been doing this in a spreadsheet and
 wants the sums done the same way every time.
 
-Figures are totalled in Singapore dollars (S$). Holdings are grouped into four
-markets: SGD, USD, UK (London-listed funds priced in US dollars) and TWD.
+Figures are totalled in Singapore dollars (S$). Holdings are grouped into markets
+you choose: SGD, USD, UK (London-listed funds priced in US dollars) and TWD to
+start with.
 
 ![Summary page: the total held, how it compares with its cost, and one bar for each market](docs/images/summary.png)
 

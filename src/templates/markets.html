@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Markets — Portfolio{% endblock %}
+
+{#- A button of one market, which says which to those who cannot see the row. -#}
+{% macro button(market, action, words, disabled=false) %}
+  <form method="post" action="{{ url_for('market.' ~ action, code=market.code) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ generation_field() }}
+    <input type="hidden" name="submission_id" value="{{ submission_id() }}">
+    <button type="submit" class="btn btn-quiet"{% if disabled %} disabled{% endif %}{% if market.code == moved and action == way %} autofocus{% endif %}>{{ words }}<span class="visually-hidden"> {{ market.label }}</span></button>
+  </form>
+{% endmacro %}
+
+{% block content %}
+  <div class="sheet sheet-form">
+    <div class="part part-head">
+      <h1>Markets</h1>
+    </div>
+    <div class="part">
+      <p class="aside">The order here is that of the Holdings tabs and of the summary.
+        A hidden market leaves the tabs and the forms; everything recorded in it still counts.</p>
+      <a class="btn btn-primary manage-add" href="{{ url_for('market.new') }}">Add a market</a>
+    </div>
+    <ul class="manage-list">
+      {% for market in markets %}
+        <li>
+          <p class="manage-name">
+            <span class="row-name">{{ market.label }}</span>
+            {% if market.hidden %}<span class="tag">hidden</span>{% endif %}
+          </p>
+          <p class="soft">{{ market.currency }} · {{ market.symbol }}</p>
+          <p class="soft">{{ what[market.code] }}</p>
+          <div class="manage-actions">
+            <a class="btn btn-quiet" href="{{ url_for('market.edit', code=market.code) }}">Edit<span class="visually-hidden"> {{ market.label }}</span></a>
+            {{ button(market, "up", "Move up", loop.first) }}
+            {{ button(market, "down", "Move down", loop.last) }}
+            {% if market.code != base %}
+              {% if market.hidden %}
+                {{ button(market, "unhide", "Show") }}
+              {% else %}
+                {{ button(market, "hide", "Hide") }}
+              {% endif %}
+              <a class="btn btn-quiet" href="{{ url_for('market.confirm_remove', code=market.code) }}">Remove<span class="visually-hidden"> {{ market.label }}</span></a>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endblock %}

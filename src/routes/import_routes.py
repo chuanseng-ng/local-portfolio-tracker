@@ -39,7 +39,7 @@ from jobs.backup import write_backup_before_import
 from repository import imports, markets, submissions
 from repository.markets import Market
 from routes import stale, uploads
-from routes.portfolio import MARKET_LABELS, SUBMISSION_ID, UNSENDABLE, today
+from routes.portfolio import SUBMISSION_ID, UNSENDABLE, today
 from setup import clock
 from setup.auth import login_required
 from setup.config import Config
@@ -235,6 +235,7 @@ def _confirm_page(
         "import.html",
         stage="confirm",
         summary=summary,
+        market_changes=service.market_changes(get_db(), parsed),
         holds_data=not service.database_is_empty(get_db()),
         submission_id=secrets.token_urlsafe(16),
     )
@@ -427,7 +428,7 @@ def _explained_totals(
 ) -> list[tuple[str, Figure]]:
     """The totals that differ only because of what was changed on import."""
     return [
-        (MARKET_LABELS.get(market.code, market.code), _total(total, market.symbol))
+        (market.label, _total(total, market.symbol))
         for market in listed
         for total in found.totals
         if total.market == market.code and total.explained
@@ -490,7 +491,7 @@ def _differing(market: Market, found: ReconcileReport) -> Section | None:
         listed.append(Differing(key, names[key], figures, first))
     total = sum(len(items) for items in wrong.values()) + len(parted)
     return Section(
-        MARKET_LABELS.get(market.code, market.code),
+        market.label,
         totals,
         listed,
         total - (_MAX_DIFFERENCES - room),

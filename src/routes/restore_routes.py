@@ -78,6 +78,7 @@ DONE_UPGRADED = (
 
 # As each table is named on the page.
 _LABELS = {
+    "markets": "Markets",
     "instruments": "Instruments",
     "transactions": "Transactions",
     "cash_entries": "Cash entries",

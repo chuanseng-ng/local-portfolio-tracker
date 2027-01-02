@@ -33,9 +33,13 @@
   </nav>
 
   {% set add_instrument = url_for("instrument.new", market=market.code) %}
+  {% if market.hidden %}
+    <p class="aside">{{ label }} is hidden.
+      <a class="line-link" href="{{ url_for('market.index') }}">Show it again on Markets</a></p>
+  {% endif %}
   {% if not traded %}
     {{ empty_sheet("Nothing recorded in " ~ label ~ " yet. Add a buy in this market and it appears here.", "Add a buy",
-                   also=(add_instrument, "Add instrument")) }}
+                   also=none if market.hidden else (add_instrument, "Add instrument")) }}
   {% else %}
   <div class="sheet">
     <div class="part">
@@ -56,7 +60,7 @@
 
     <div class="tools">
       <div class="tools-main">
-        <a class="btn btn-quiet" href="{{ add_instrument }}">Add instrument</a>
+        {% if not market.hidden %}<a class="btn btn-quiet" href="{{ add_instrument }}">Add instrument</a>{% endif %}
         {{ refresh_button(refresh) }}
       </div>
       <div class="tools-view">

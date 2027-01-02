@@ -21,6 +21,7 @@ FORMAT_VERSION = 1
 
 # Each after what it refers to.
 RESTORE_TABLES = (
+    "markets",
     "instruments",
     "transactions",
     "cash_entries",
@@ -35,7 +36,6 @@ RESTORE_TABLES = (
 )
 # Every other table, with why a restore does without it.
 NOT_RESTORED = {
-    "markets": "the app's own list, which its migrations write",
     "schema_migrations": "the file names the migrations instead",
     "undo_entries": "takes back the latest change, for a short while only",
     "form_submissions": "stops a form being saved twice, for a day",

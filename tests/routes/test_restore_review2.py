@@ -30,8 +30,8 @@ from setup import clock
 from setup.db import connect, migrate
 
 STALE = (
-    "The portfolio was replaced since this page was opened. Nothing was saved; "
-    "open the page again."
+    "The portfolio or its markets changed since this page was opened. Nothing "
+    "was saved; open the page again."
 )
 CAVEAT = "except perhaps that of 31 Dec 2026, the day of the import"
 GENERATION = re.compile(r'name="generation" value="([^"]*)"')

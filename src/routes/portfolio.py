@@ -20,7 +20,6 @@ from setup import clock
 # The one-time id a form is sent with, so that sending it twice acts once.
 SUBMISSION_ID = re.compile(r"[A-Za-z0-9_-]{16,64}")
 UNSENDABLE = "This form could not be submitted. Reload the page and try again."
-MARKET_LABELS = {"SGD": "SGD", "USD": "USD", "GBP": "UK", "TWD": "TWD"}
 
 
 @dataclass(frozen=True)
