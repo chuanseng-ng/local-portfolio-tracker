@@ -30,7 +30,7 @@ def test_an_export_is_read(export: bytes) -> None:
     found = read(export)
     assert found.exported_at == filled.NOW
     assert found.migrations[0] == "0001_initial.sql"
-    assert list(found.tables)[0] == "instruments"
+    assert list(found.tables)[0] == "markets"  # before what refers to them
     assert len(found.tables["cash_entries"].rows) == 1 + len(filled.AWKWARD_TEXTS)
 
 

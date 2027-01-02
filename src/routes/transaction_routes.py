@@ -31,7 +31,6 @@ from repository.transactions import TxnRow
 from routes import cash_form, other_assets_form, saving
 from routes.instrument_form import CATEGORIES
 from routes.portfolio import (
-    MARKET_LABELS,
     UNSENDABLE,
     plain,
     today,
@@ -120,7 +119,7 @@ def index() -> ResponseReturnValue:
         losses=written_off(conn, found[:PAGE_SIZE]),
         symbols={m.code: m.symbol for m in listed},
         markets=listed,
-        labels=MARKET_LABELS,
+        labels=markets.labels(listed),
         names=instruments.search(conn, "", limit=-1),
         types=TYPES,
         years=transactions.years(conn),
@@ -191,8 +190,15 @@ def _form_page(
             else compute_position([t for t in history if t.id != editing.id]),
         }
     symbols = {m.code: m.symbol for m in listed}
-    choices = instruments.search(conn, "", limit=-1)
     chosen = form.get("instrument_id", "")
+    # Hidden markets are not offered; what was chosen on purpose, from its own
+    # page, stays chosen.
+    hidden = {m.code for m in listed if m.hidden}
+    choices = [
+        item
+        for item in instruments.search(conn, "", limit=-1)
+        if item.market_code not in hidden or str(item.id) == chosen
+    ]
     # The market of whatever is chosen, to label the amounts with its currency.
     if editing:
         code = editing.market_code
@@ -238,8 +244,8 @@ def _form_page(
         symbol=symbols.get(code, ""),
         symbols=symbols,
         types=TYPES,
-        markets=listed,
-        labels=MARKET_LABELS,
+        markets=[m for m in listed if not m.hidden],
+        labels=markets.labels(listed),
         categories=CATEGORIES,
         max_name=MAX_NAME,
         max_remarks=MAX_REMARKS,
@@ -568,6 +574,7 @@ def delete(txn_id: int) -> ResponseReturnValue:
 @login_required
 def search() -> ResponseReturnValue:
     conn = get_db()
+    hidden = {m.code for m in markets.list_markets(conn) if m.hidden}
     found = instruments.search(
         conn,
         request.args.get("q", "").strip()[:_MAX_QUERY],
@@ -583,6 +590,7 @@ def search() -> ResponseReturnValue:
             ),
         }
         for item in found
+        if item.market_code not in hidden
     ]
 
 

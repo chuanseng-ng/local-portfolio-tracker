@@ -36,7 +36,7 @@ _LARGEST_ID = 2**63 - 1
 
 def currency_symbols(conn: sqlite3.Connection) -> dict[str, str]:
     """The currencies a fund may be in, S$ first, each with its symbol."""
-    return {m.currency: m.symbol for m in markets.list_markets(conn)}
+    return markets.symbols_by_currency(conn)
 
 
 @dataclass(frozen=True)

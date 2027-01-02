@@ -185,7 +185,7 @@ def _new_instrument(
     name = " ".join(form.get("new_name", "").split())
     code = form.get("new_market", "")
     category = form.get("new_category", "")
-    known = code in {market.code for market in markets.list_markets(conn)}
+    known = code in {market.code for market in markets.visible(conn)}
     if not name:
         change.errors["new_name"] = "Enter a name"
     elif len(name) > MAX_NAME:

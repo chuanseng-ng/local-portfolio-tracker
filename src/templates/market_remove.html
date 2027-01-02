@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Remove {{ market.label }} — Portfolio{% endblock %}
+
+{% block content %}
+  <a class="back-link" href="{{ url_for('market.index') }}">Back to markets</a>
+
+  <div class="sheet sheet-form">
+    <div class="part part-head">
+      <h1>Remove {{ market.label }}?</h1>
+    </div>
+    <div class="part">
+      {% if refused %}
+        <div class="flash flash-error" role="alert">{{ refused }}</div>
+      {% else %}
+        <p>Nothing is recorded in this market. It leaves the tabs and the forms, and you can
+          add it again later.</p>
+        <form class="form-save" method="post" action="{{ url_for('market.remove', code=market.code) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {{ generation_field() }}
+          <input type="hidden" name="submission_id" value="{{ submission_id }}">
+          <button type="submit" class="btn btn-danger">Remove market</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

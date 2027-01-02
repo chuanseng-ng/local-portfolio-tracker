@@ -2113,10 +2113,62 @@ a.ledger-row:hover .entry,
     }
 }
 
+/* --- pages: markets -------------------------------------------------------- */
+
+.manage-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.manage-list > li {
+    padding: 0.75rem var(--pad) 0.5rem;
+}
+
+.manage-list > li + li {
+    border-top: 1px solid var(--rule);
+}
+
+.manage-list p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.manage-name .row-name {
+    font-size: var(--text-large);
+    font-weight: 700;
+}
+
+.manage-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    /* The buttons' own padding, so that their words line up with the name. */
+    margin-left: -0.5rem;
+}
+
+.manage-actions form {
+    display: contents;
+}
+
+.manage-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0.5rem;
+}
+
+.fixed-value {
+    margin: 0;
+}
+
 /* --- pages: holdings ------------------------------------------------------- */
 
 .market-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.25rem;
     margin: 0 0 0.5rem;
     padding: 0;

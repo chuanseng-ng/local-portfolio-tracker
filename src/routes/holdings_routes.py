@@ -12,7 +12,7 @@ from domain.bars import layout
 from domain.holdings import Holding, load_market
 from domain.summary import bucket_for_market
 from repository import markets
-from routes.portfolio import MARKET_LABELS, refresh_panel, today
+from routes.portfolio import refresh_panel, today
 from setup.auth import login_required
 from setup.db import get_db
 
@@ -70,8 +70,8 @@ def holdings(market_code: str) -> ResponseReturnValue:
         "holdings.html",
         market=market,
         bars={h.instrument.id: bar for h, bar in zip(held, drawn, strict=True)},
-        labels=MARKET_LABELS,
-        tabs=listed,
+        labels=markets.labels(listed),
+        tabs=[m for m in listed if not m.hidden],
         holdings=_sorted(shown, sort),
         bar_list=drawn,
         anything_priced=any(not h.unpriced for h in held),

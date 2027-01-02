@@ -23,8 +23,9 @@ from importer.model import (
 from repository import cash_entries, other_assets, settings
 
 # Every table of the owner's data, each before the tables it points to. Not the
-# markets or settings; nor the forms already sent, so that one sent again is
-# still known.
+# markets, which stay as the owner set them up unless a restore replaces them;
+# nor the settings, nor the forms already sent, so that one sent again is still
+# known.
 _DATA_TABLES = (
     "import_sheet_figures",
     "import_runs",

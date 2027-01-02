@@ -30,7 +30,6 @@ from repository import (
 from repository.instruments import Instrument
 from repository.markets import Market
 from routes import stale
-from routes.portfolio import MARKET_LABELS
 from setup.money import parse_decimal
 
 CATEGORIES = ("Dividend", "Growth", "Cold Storage", "Archive", "Cash")
@@ -115,10 +114,6 @@ class AlreadySaved:
     url: str
 
 
-def find_market(conn: sqlite3.Connection, code: str) -> Market | None:
-    return next((m for m in markets.list_markets(conn) if m.code == code), None)
-
-
 def _typed_ticker(text: str) -> str:
     return text.strip().upper()
 
@@ -138,8 +133,7 @@ def _check_name(
         return f"At most {MAX_LENGTHS['name']} characters"
     found = instruments.find_by_name(conn, market.code, name)
     if found and (instrument is None or found.id != instrument.id):
-        label = MARKET_LABELS.get(market.code, market.code)
-        return f"You already have an instrument called {name} in {label}."
+        return f"You already have an instrument called {name} in {market.label}."
     return None
 
 
@@ -152,7 +146,10 @@ def _read(
     errors: dict[str, str] = {}
     # An instrument stays in its market: its amounts are in that currency.
     code = instrument.market_code if instrument else form.get("market", "")
-    market = find_market(conn, code)
+    market = markets.get(conn, code)
+    # Nothing new goes into a hidden market.
+    if market and market.hidden and not instrument:
+        market = None
     name = form.get("name")
     if name is None and instrument:
         name = instrument.name
@@ -233,10 +230,7 @@ def _unchanged(details: Details, instrument: Instrument | None) -> bool:
 
 
 def _symbol(conn: sqlite3.Connection, currency: str) -> str:
-    return next(
-        (m.symbol for m in markets.list_markets(conn) if m.currency == currency),
-        currency,
-    )
+    return markets.symbols_by_currency(conn).get(currency, currency)
 
 
 def _look_up(
@@ -266,7 +260,7 @@ def _look_up(
         ticker,
         quote,
         market.code,
-        MARKET_LABELS.get(market.code, market.code),
+        market.label,
         market.currency,
         _symbol(conn, quote.currency) if quote else "",
         market.symbol,

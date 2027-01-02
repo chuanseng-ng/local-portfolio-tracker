@@ -128,7 +128,8 @@
         {% for row in rows %}
           <li>
             <a class="market-row" href="/holdings/{{ row.market.code }}">
-              <span class="margin">{{ labels.get(row.market.code, row.market.code) }}<span class="visually-hidden"> securities</span></span>
+              <span class="margin">{{ labels.get(row.market.code, row.market.code) }}<span class="visually-hidden"> securities</span>
+                {%- if row.market.hidden %} <span class="tag">hidden</span>{% endif %}</span>
               {% if row.bucket %}
                 {% set b = row.bucket %}
                 <span class="market-bar">{{ cost_bar(row.bar, row.bar_cost, none if row.unpriced_only else b.value, "S$") }}</span>

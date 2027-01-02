@@ -51,7 +51,9 @@ def test_every_table_is_restored_or_says_why_not(conn: sqlite3.Connection) -> No
 
 
 def test_a_restore_deletes_every_table_it_writes() -> None:
-    assert set(dump.RESTORE_TABLES) <= set(imports._DATA_TABLES)
+    # All but the markets, which deleting everything keeps: a restore empties
+    # that table itself.
+    assert set(dump.RESTORE_TABLES) - {"markets"} <= set(imports._DATA_TABLES)
 
 
 def test_each_table_comes_after_what_it_refers_to(conn: sqlite3.Connection) -> None:
