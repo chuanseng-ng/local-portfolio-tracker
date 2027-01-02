@@ -16,7 +16,7 @@ import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import replace
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from http.client import HTTPException
 from typing import Any
 from urllib.error import HTTPError
@@ -24,13 +24,24 @@ from urllib.parse import quote as url_quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
-from feed.base import BadQuote, FeedUnavailable, Payment, Quote, UnknownSymbol
+from feed.base import (
+    BadQuote,
+    DayClose,
+    FeedUnavailable,
+    Payment,
+    Quote,
+    UnknownSymbol,
+)
 
 _CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
 # Two years, so that the dividends of the last twelve months are all there.
 _URL = _CHART + "?range=2y&interval=1d&events=div"
 # The price alone, for when the request above is refused.
 _PRICE_URL = _CHART + "?range=5d&interval=1d"
+# Each day between two moments, given as Unix seconds.
+_PAST_URL = _CHART + "?period1={}&period2={}&interval=1d"
+# The feed's past closes carry float noise beyond this.
+_CLOSE_PLACES = Decimal("0.000001")
 # Statuses that a second request would only meet again.
 _NOT_FOUND = 404
 _TOO_MANY = 429
@@ -97,6 +108,25 @@ class YahooFeed:
         if not -_BEHIND <= quote.date - today <= _AHEAD:
             raise BadQuote(f"dated {quote.date.isoformat()}")
         return quote
+
+    def closes(
+        self, symbol: str, currency: str, start: dt.date, end: dt.date
+    ) -> tuple[DayClose, ...]:
+        """A day to spare at each end, as the feed dates a day where the rate is
+        kept, not in UTC."""
+        if not usable_symbol(symbol):
+            raise UnknownSymbol(symbol)
+        day = dt.timedelta(days=1)
+        address = _PAST_URL.format(
+            "{}", _seconds_at(start - day), _seconds_at(end + 2 * day)
+        )
+        body = self._fetch(symbol, address)
+        found = _parse_closes(symbol, currency, body)
+        return tuple(
+            DayClose(date, found[date])
+            for date in sorted(found)
+            if start <= date <= end
+        )
 
     def _ask(self, symbol: str) -> Quote:
         """The quote with its dividends, or without them if only that is had.
@@ -177,36 +207,87 @@ def _decimal(text: str) -> Decimal | None:
         return None
 
 
+def _seconds_at(day: dt.date) -> int:
+    """The Unix time at which ``day`` begins in UTC."""
+    return int(dt.datetime(day.year, day.month, day.day, tzinfo=dt.UTC).timestamp())
+
+
+# Not JSON, not this shape, or a number or time zone beyond reason.
+_UNREADABLE = (
+    ArithmeticError,
+    AttributeError,
+    LookupError,
+    OSError,
+    RecursionError,
+    TypeError,
+    ValueError,
+)
+
+
+def _result(symbol: str, body: bytes) -> Any:
+    """The answer's one result; an error the feed reports is raised."""
+    # A number beyond reason becomes None, so that it spoils only what it is
+    # part of. parse_constant: "NaN" and "Infinity" must not be floats.
+    answer = json.loads(
+        body, parse_int=_integer, parse_float=_decimal, parse_constant=Decimal
+    )
+    chart = answer["chart"]
+    error = chart.get("error")
+    if error is not None:
+        # Only "Not Found" says anything about the symbol: being limited or
+        # refused comes back this way too.
+        code = str(error.get("code")).lower()
+        if code == "not found":
+            raise UnknownSymbol(symbol)
+        kind = FeedUnavailable if code == "too many requests" else _Refused
+        raise kind("the feed reported an error")
+    return chart["result"][0]
+
+
 def _parse(symbol: str, body: bytes) -> Quote:
     try:
-        # A number beyond reason becomes None, so that it spoils only what it is
-        # part of. parse_constant: "NaN" and "Infinity" must not be floats.
-        answer = json.loads(
-            body, parse_int=_integer, parse_float=_decimal, parse_constant=Decimal
-        )
-        chart = answer["chart"]
-        error = chart.get("error")
-        if error is not None:
-            # Only "Not Found" says anything about the symbol: being limited or
-            # refused comes back this way too.
-            code = str(error.get("code")).lower()
-            if code == "not found":
-                raise UnknownSymbol(symbol)
-            kind = FeedUnavailable if code == "too many requests" else _Refused
-            raise kind("the feed reported an error")
-        result = chart["result"][0]
+        result = _result(symbol, body)
         return _quote(symbol, result["meta"], result.get("events"))
-    # Not JSON, not this shape, or a number or time zone beyond reason.
-    except (
-        ArithmeticError,
-        AttributeError,
-        LookupError,
-        OSError,
-        RecursionError,
-        TypeError,
-        ValueError,
-    ) as error:
+    except _UNREADABLE as error:
         raise _Refused("unexpected answer") from error
+
+
+def _parse_closes(symbol: str, currency: str, body: bytes) -> dict[dt.date, Decimal]:
+    """Each day's last close. An answer that cannot be read is still an answer,
+    so ``BadQuote``: the same would only come again."""
+    try:
+        result = _result(symbol, body)
+        meta = result["meta"]
+        if meta["currency"] != currency:
+            raise BadQuote("another currency")
+        zone = ZoneInfo(meta["exchangeTimezoneName"])
+        # A range with no day in it has neither list.
+        times = result.get("timestamp")
+        if times is None:
+            return {}
+        closes = result["indicators"]["quote"][0]["close"]
+        found = {}
+        for at, close in sorted(zip(times, closes, strict=True), key=lambda p: p[0]):
+            if isinstance(at, bool) or not isinstance(at, int):
+                raise BadQuote("unexpected answer")
+            date = dt.datetime.fromtimestamp(at, zone).date()
+            if price := _close(close):
+                found[date] = price
+        return found
+    except _Refused as error:
+        raise BadQuote(str(error)) from error
+    except _UNREADABLE as error:
+        raise BadQuote("unexpected answer") from error
+
+
+def _close(found: object) -> Decimal | None:
+    """The close to six places; None where it is no price."""
+    if isinstance(found, bool) or not isinstance(found, int | Decimal):
+        return None
+    price = Decimal(found)
+    if not price.is_finite() or price <= 0 or price.adjusted() not in _EXPONENTS:
+        return None
+    return price.quantize(_CLOSE_PLACES, ROUND_HALF_UP) or None
 
 
 def _quote(symbol: str, meta: dict[str, Any], events: object) -> Quote:

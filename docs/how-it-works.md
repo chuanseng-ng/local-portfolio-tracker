@@ -93,22 +93,38 @@ flowchart TD
 
 ## Foreign amounts
 
-Totals are in S$. Each foreign figure, **cost included**, is converted at the one
-latest rate on file, whatever its age (the summary names the rate and its date,
-and warns when it is old).
+Totals are in S$, at two sorts of rate:
 
-| Invented, at US$ 1 = S$ 1.30 | US$ | S$ |
-| --- | --- | --- |
-| Cost | 996.00 | 1,294.80 |
-| Value | 1,080.00 | 1,404.00 |
-| Unrealised | +84.00 | +109.20 |
+- **What is true now** (value, the cost of what you hold, unrealised gain,
+  expected dividends and other holdings) is converted at the one latest rate on
+  file, whatever its age. The summary names the rate and its date, and warns when
+  it is old.
+- **What happened on a day** (a dividend, and the gain of a sale or an expiry) is
+  converted at that day's rate, or the last one in the 7 days before it.
 
-So exchange movements change the S$ amounts but not the percentage gain of one
-holding or one market. The overall percentage gain and yield do move, because
-each market's share of the total changes. An exchange movement is never shown as
-a gain of its own. Realised gains and dividends are converted the
-same way, so a past year's S$ figure can move with today's rate. The exception is
-the cash ledger, which keeps the rate each entry was made with.
+| Invented, latest US$ 1 = S$ 1.30 | US$ | Rate | S$ |
+| --- | --- | --- | --- |
+| Cost of what is held | 996.00 | 1.30 | 1,294.80 |
+| Value | 1,080.00 | 1.30 | 1,404.00 |
+| Unrealised | +84.00 | 1.30 | +109.20 |
+| Dividend paid on a day when US$ 1 = S$ 1.35 | 20.00 | 1.35 | 27.00 |
+
+So exchange movements change the S$ value and cost, but not the percentage gain
+of one holding or one market. The overall percentage gain and yield do move,
+because each market's share of the total changes. An exchange movement is never
+shown as a gain of its own. A realised gain is the gain in its own currency,
+converted at the rate of the sale's day: what the currency itself gained or lost
+while you held the units is not in it.
+
+**Where a day has no rate.** A refresh asks the price feed for the rates of the
+years that have a dividend or sale without one, newest first, after the prices
+and within the same time limit. A rate already stored is never replaced, and a
+year the feed has answered about is not asked for again for 7 days. Until there
+is a rate, the entry is converted at the latest one, and Yearly and History say
+how many are. A currency with no rate at all is left out of the totals.
+
+The cash ledger is apart from all this: it keeps the rate each entry was made
+with.
 
 ## What is left out
 

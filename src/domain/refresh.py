@@ -13,10 +13,19 @@ import threading
 import time
 from dataclasses import dataclass, replace
 
+from domain import rate_history
 from domain.conversion import BASE_CURRENCY, convert, rate_pair
 from domain.ledger import compute_position
 from domain.pricing import last_twelve_months, trailing_dividend
-from feed.base import BadQuote, Feed, FeedUnavailable, Quote, UnknownSymbol, fx_symbol
+from feed.base import (
+    BadQuote,
+    DayClose,
+    Feed,
+    FeedUnavailable,
+    Quote,
+    UnknownSymbol,
+    fx_symbol,
+)
 from repository import (
     feed_state,
     instruments,
@@ -45,6 +54,8 @@ class RefreshResult:
     rates_failed: tuple[str, ...]  # pairs
     unavailable: bool  # the feed could not be reached at all
     older: int = 0  # answered with less than is already stored
+    # Rates of past days stored; None when none were wanted.
+    past_rates: int | None = None
 
 
 class RefreshRunning(Exception):
@@ -87,6 +98,7 @@ class _Asker:
         self._feed = feed
         self._in_a_row = 0  # requests with no answer
         self._dividends_in_a_row = 0  # the same, of dividends' rates
+        self._past_in_a_row = 0  # the same, of past rates
         self._unanswered = False
         self._answered = False
         self._end = _seconds() + RUN_LIMIT_S
@@ -123,6 +135,27 @@ class _Asker:
             self._dividends_in_a_row = 0
         else:
             self._in_a_row = 0
+        self._answered = True
+        return found
+
+    def closes(
+        self, symbol: str, currency: str, start: dt.date, end: dt.date
+    ) -> tuple[DayClose, ...] | None:
+        """Past prices, () when the answer has none to believe, or None when
+        there was no answer. Counted apart, as a dividend's rates are."""
+        gave_up = max(self._in_a_row, self._past_in_a_row) >= _GIVE_UP_AFTER
+        if gave_up or _seconds() >= self._end:
+            return None
+        found: tuple[DayClose, ...] = ()
+        try:
+            found = self._feed.closes(symbol, currency, start, end)
+        except (BadQuote, UnknownSymbol):
+            pass
+        except FeedUnavailable:
+            self._past_in_a_row += 1
+            self._unanswered = True
+            return None
+        self._past_in_a_row = 0
         self._answered = True
         return found
 
@@ -168,7 +201,8 @@ def _run(
     # Those prices are converted with, before the ones only totals use.
     pairs = [rate_pair(c) for c in sorted(converting - {BASE_CURRENCY})]
     pairs += [rate_pair(c) for c in sorted(in_use - converting - {BASE_CURRENCY})]
-    if not listed and not pairs:
+    past_wanted = bool(rate_history.wanted(conn, today))
+    if not listed and not pairs and not past_wanted:
         return RefreshResult(0, (), 0, (), False)
     run_id = feed_state.start_run(conn, kind, clock.utc_now())
     conn.commit()
@@ -240,6 +274,10 @@ def _run(
                     fetch_rate(pair, for_dividend=True)
             store_dividend(conn, instrument_id, ticker, quote, market, today)
             conn.commit()
+
+        # Last: nothing waits for the rates of past days, and what the run has
+        # no time for is asked for by the next one.
+        past_rates = rate_history.fill(conn, feed, today)
     finally:
         # Whatever happened, the run is over. What was being written is not kept.
         conn.rollback()
@@ -252,6 +290,7 @@ def _run(
         tuple(rates_failed),
         feed.unreachable,
         older,
+        past_rates if past_wanted or past_rates else None,
     )
 
 

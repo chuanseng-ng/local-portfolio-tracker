@@ -316,12 +316,12 @@ def test_being_checked_is_not_consent_to_another_currency(
     assert found.ticker_currency is None
 
 
-class Broken:
+class Broken(FakeFeed):
     """Fails the way it is told, symbol by symbol, and counts the asking."""
 
     def __init__(self, answers: Mapping[str, Quote | type[Exception]]) -> None:
+        super().__init__({})
         self.answers = answers
-        self.calls: list[str] = []
 
     def quote(self, symbol: str) -> Quote:
         self.calls.append(symbol)

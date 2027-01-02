@@ -6,11 +6,12 @@ from flask import Blueprint, current_app, render_template, request
 from flask.typing import ResponseReturnValue
 
 from domain import history
+from domain.conversion import rate_book
 from domain.holdings import rates_to_base
 from domain.snapshot_scope import unsure_day
 from importer.service import database_is_empty
 from repository import markets, snapshots, transactions
-from routes.portfolio import today
+from routes.portfolio import Rate, today
 from setup.auth import login_required
 from setup.db import get_db
 from setup.money import shown_gain
@@ -62,11 +63,10 @@ def index() -> ResponseReturnValue:
     page = min(_page_number(), pages)
     newest_first = listed[::-1][(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
     payments = transactions.dividends(conn)
-    # The rates the summary converts "dividends collected" with.
-    rates = rates_to_base(conn, {p.currency for p in payments})
+    # Each day's rate, as the summary converts "dividends collected".
     income = history.income(
         payments,
-        {currency: rate for currency, (rate, _) in rates.items()},
+        rate_book(conn, {p.currency for p in payments}),
         key,
         found.start,
         listed[0].date,
@@ -74,6 +74,11 @@ def index() -> ResponseReturnValue:
         today(),
     )
     symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
+    stood_in = [
+        Rate(symbols[currency], rate, day, False)
+        for currency, (rate, day) in rates_to_base(conn, income.fallback).items()
+        if day is not None
+    ]
     config = current_app.extensions["portfolio_config"]
     unsure = unsure_day(conn, config.timezone, config.daily_job_time)
     return render_template(
@@ -98,6 +103,8 @@ def index() -> ResponseReturnValue:
         unsure=unsure if any(d.date == unsure for d in listed) else None,
         chart=history.chart(history.sample(rows)),
         income=income,
+        stood_in=stood_in,
+        looks=current_app.extensions["feed"] is not None,
         left_out_symbols=[symbols[currency] for currency in income.left_out],
         table=[(r, history.gain(r), history.gain_ratio(r)) for r in newest_first],
         page=page,

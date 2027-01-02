@@ -44,6 +44,9 @@ def _say(result: RefreshResult) -> None:
         sentence = f"{result.rates_updated} exchange {unit} updated."
     elif result.rates_failed:
         sentence = ""
+    elif result.past_rates is not None:
+        unit = "rate" if result.past_rates == 1 else "rates"
+        sentence = f"{result.past_rates} past exchange {unit} added."
     else:
         flash("No holdings have a ticker, so there is nothing to refresh.")
         return

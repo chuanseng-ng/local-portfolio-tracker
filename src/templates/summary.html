@@ -64,12 +64,15 @@
   {{ whose }} was skipped: no exchange rate for {{ skipped.currencies|join(", ") }}.
 {%- endmacro %}
 
-{% macro rates_note() %}
+{#- "earned": the page also shows realised gain and dividends collected, which
+    are converted day by day. #}
+{% macro rates_note(earned=false) %}
   {% if rates %}
     <p class="footnote">
-      Foreign amounts are converted to S$ at the latest rate:
+      {{ "Value, cost and expected dividends in foreign currencies are" if earned else "Foreign amounts are" }} converted to S$ at the latest rate:
       {% for rate in rates %}{{ rate.symbol }} 1 = S$ {{ fmt_price(rate.rate) }}
       (rate as of {{ fmt_date(rate.day) }}){{ ", " if not loop.last }}{% endfor %}.
+      {%- if earned %} Realised gain and dividends collected use the rate of each day{{ " where it is on file" if at_latest }}.{% endif %}
     </p>
   {% endif %}
 {% endmacro %}
@@ -189,7 +192,7 @@
         <div><dt>Expected yearly dividends</dt><dd>{{ money(total.expected_annual_dividends, "S$") }}</dd></div>
         <div><dt>Yield on cost</dt><dd>{{ fmt_share(yield_on_cost) }}</dd></div>
       </dl>
-      {{ rates_note() }}
+      {{ rates_note(earned=true) }}
     </section>
     {{ history_glance() }}
   </div>

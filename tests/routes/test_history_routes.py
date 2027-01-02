@@ -207,7 +207,7 @@ def test_a_move_in_the_exchange_rate_is_not_a_dividend(
     assert "dividend-list" not in html
 
 
-def test_a_foreign_dividend_is_said_to_be_at_the_latest_rate(
+def test_a_foreign_dividend_with_no_rate_of_its_day_is_said_to_be_at_the_latest(
     auth_client: FlaskClient, portfolio: Portfolio
 ) -> None:
     cobalt = portfolio.instrument("Cobalt Cloud", "USD")
@@ -218,10 +218,8 @@ def test_a_foreign_dividend_is_said_to_be_at_the_latest_rate(
     row(portfolio, "2027-01-02", "1", "1")
     part = dividend_part(page(auth_client))
     assert "S$ 280.00 in this range." in part
-    assert (
-        "Foreign dividends are converted at the latest exchange rate, not the "
-        "rate on the day paid." in part
-    )
+    assert "Foreign dividends are converted at the exchange rate of the day" in part
+    assert "1 entry has no exchange rate on file for its day" in part
 
 
 def test_a_currency_with_no_rate_is_left_out_and_said(

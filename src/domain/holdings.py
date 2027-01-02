@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Literal
 
 from domain.conversion import BASE_CURRENCY, rate_pair
+from domain.earned import Event, events
 from domain.ledger import Valuation, compute_position, value
 from domain.pricing import (
     ChosenDividend,
@@ -47,6 +48,7 @@ class Holding:
     own_dividend: Decimal | None  # the owner's figure, per present-day unit
     own_dividend_split_adjusted: bool  # it was typed before a split
     own_dividend_undated_split: bool  # it has no date, and there is a split
+    events: tuple[Event, ...]  # its dividends and sales, dated
 
     @property
     def closed(self) -> bool:
@@ -145,6 +147,7 @@ def load_holding(
         own_dividend is not None
         and instrument.dividend_date is None
         and any(txn.type == "Split" for txn in history),
+        tuple(events(history)),
     )
 
 

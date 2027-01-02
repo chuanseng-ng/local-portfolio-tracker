@@ -198,6 +198,15 @@ Things to know:
   from the spreadsheet, and real answers from the feed have not been checked from
   the development environment. See
   [how they are worked out](how-it-works.md#expected-yearly-dividends).
+- **Dated exchange rates.** Realised gains and dividends are now converted at
+  each day's exchange rate, so past S$ figures change once, at the first price
+  refresh after the upgrade (days the app already has a rate for change at
+  once). For that, a refresh now asks the feed for a year of a currency pair at a
+  time, after the prices and within the same 60 seconds, so the first refresh can
+  take longer than usual; what it has no time for is asked for by the next. That
+  request has not been checked against the real feed: if it gets nothing usable,
+  those entries stay at the latest rate, and the Yearly and History pages say how
+  many. Value and cost do not change.
 - **Tickers.** Imported tickers are unchecked until the first price refresh. A
   ticker written with a colon before its exchange suffix (`ABCD:L`) is changed to
   a dot on import, and listed as a change. Tickers imported earlier in that form
@@ -248,7 +257,8 @@ copy them elsewhere (e.g. with Hyper Backup) to survive losing it.
 
 The app works without internet access, except for fetching prices. For that the
 container needs outbound HTTPS to `query1.finance.yahoo.com`, and to nowhere
-else. Only the ticker or currency pair is sent.
+else. Only the ticker or currency pair is sent, and, for past exchange rates,
+the first and last day of the year wanted.
 
 The feed is Yahoo Finance's unofficial interface: it may change, limit you or
 stop working. Prices then stay as they were, marked stale, and you can type a

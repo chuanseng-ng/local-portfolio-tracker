@@ -185,9 +185,9 @@ flowchart TD
   C -->|"no, or same day"| M["Use the typed price"]
 ```
 
-- **Foreign amounts** are converted at the latest stored rate, cost included. So
-  an exchange rate movement changes the S$ figures but is not shown as a gain of
-  its own.
+- **Foreign amounts:** value and cost are converted at the latest stored rate, so
+  an exchange rate movement changes them but is not shown as a gain of its own. A
+  dividend or a realised gain is converted at the rate of its own day.
 - **Something missing** is left out and said so, never counted as zero. A holding
   with no price is left out of value, cost, unrealised gain and expected
   dividends; its realised gain and dividends collected still count. A market with
@@ -323,6 +323,9 @@ builds the image, runs it in demo mode and asks it for `/healthz` and `/login`.
 - An exchange rate cannot be typed in. With the feed off, foreign holdings are
   left out of S$ totals unless a rate is already stored. A rate typed for a
   trade's cash entry is kept with that entry only.
+- The request for past exchange rates has not been checked against the real feed.
+  Where it gives nothing for a day, that dividend or sale is converted at the
+  latest rate, and the Yearly and History pages say how many are.
 - History is not recalculated. Correcting an old transaction does not change the
   rows already written. Rows written before the app counted other holdings and
   cash are marked "holdings only" and left off the charts, not rebuilt.

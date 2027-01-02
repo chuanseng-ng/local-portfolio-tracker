@@ -78,6 +78,42 @@ def latest_rate(conn: sqlite3.Connection, pair: str) -> tuple[Decimal, dt.date] 
     return Decimal(row["rate"]), dt.date.fromisoformat(row["date"])
 
 
+def rates(conn: sqlite3.Connection, pair: str) -> list[tuple[dt.date, Decimal]]:
+    """Every rate on file for ``pair``, oldest first."""
+    rows = conn.execute(
+        "SELECT date, rate FROM fx_rates WHERE pair = ? ORDER BY date", (pair,)
+    )
+    return [(dt.date.fromisoformat(r["date"]), Decimal(r["rate"])) for r in rows]
+
+
+def add_rate_if_missing(
+    conn: sqlite3.Connection, pair: str, date: dt.date, rate: Decimal
+) -> bool:
+    """Store a rate for a day that has none; one already there is never changed."""
+    cursor = conn.execute(
+        "INSERT INTO fx_rates (pair, date, rate) VALUES (?, ?, ?) "
+        "ON CONFLICT (pair, date) DO NOTHING",
+        (pair, date.isoformat(), str(rate)),
+    )
+    return cursor.rowcount == 1
+
+
+def years_asked(conn: sqlite3.Connection) -> dict[tuple[str, int], dt.date]:
+    """When the past rates of each pair and year were last asked for."""
+    rows = conn.execute("SELECT pair, year, asked_on FROM fx_history_asked")
+    return {(r["pair"], r["year"]): dt.date.fromisoformat(r["asked_on"]) for r in rows}
+
+
+def set_year_asked(
+    conn: sqlite3.Connection, pair: str, year: int, date: dt.date
+) -> None:
+    conn.execute(
+        "INSERT INTO fx_history_asked (pair, year, asked_on) VALUES (?, ?, ?) "
+        "ON CONFLICT (pair, year) DO UPDATE SET asked_on = excluded.asked_on",
+        (pair, year, date.isoformat()),
+    )
+
+
 def set_rate(conn: sqlite3.Connection, pair: str, date: dt.date, rate: Decimal) -> None:
     conn.execute(
         "INSERT INTO fx_rates (pair, date, rate) VALUES (?, ?, ?) "

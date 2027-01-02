@@ -14,6 +14,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from domain.cash import CashEntry, balance, cents, trade_entries
+from domain.conversion import rate_book
+from domain.earned import events, in_base
 from domain.holdings import load_market, rate_to_base, rates_to_base
 from domain.ledger import Txn, compute_position
 from domain.net_worth import converted
@@ -32,6 +34,29 @@ _LOOSE_CASH = (
     (date(2026, 9, 15), "Outflow", "Money Withdrawal", "2500.00", "Holiday"),
 )
 _ZERO = Decimal(0)
+# A Friday before the first transaction, and where each invented rate begins and
+# ends, in S$.
+_FIRST_RATE = date(2021, 12, 31)
+_RATE_ENDS = {
+    "USD-SGD": (Decimal("1.3600"), Decimal("1.3000")),
+    "GBP-SGD": (Decimal("1.2200"), Decimal("1.3000")),
+}
+
+
+def past_rates(pair: str, today: date) -> dict[date, Decimal]:
+    """An invented rate for each week before ``today``, from before the first
+    transaction, wandering to where today's rate is."""
+    rng = random.Random(pair)  # noqa: S311 - invented data, not a secret
+    start, end = _RATE_ENDS[pair]
+    weeks = (today - _FIRST_RATE).days // 7
+    found = {}
+    for week in range(weeks + 1):
+        day = _FIRST_RATE + timedelta(weeks=week)
+        if day >= today:
+            break
+        along = start + (end - start) * week / max(weeks, 1)
+        found[day] = along + Decimal(rng.randint(-120, 120)) / 10000
+    return found
 
 
 def add(conn: sqlite3.Connection, today: date) -> None:
@@ -106,7 +131,8 @@ class _Ledger:
     """One instrument's transactions and what its currency is worth in S$."""
 
     history: list[Txn]
-    rate: Decimal
+    currency: str
+    rate: Decimal  # the latest
     priced: bool  # only a priced holding is in cost and value
 
 
@@ -121,6 +147,7 @@ def _ledgers(conn: sqlite3.Connection, today: date) -> list[_Ledger]:
         found += [
             _Ledger(
                 transactions.list_for_instrument(conn, holding.instrument.id),
+                market.currency,
                 rate[0],
                 holding.valuation.market_value is not None,
             )
@@ -143,6 +170,7 @@ def _add_history(conn: sqlite3.Connection, today: date) -> None:
         "SELECT * FROM snapshots WHERE date = ?", (today.isoformat(),)
     ).fetchone()
     ledgers = _ledgers(conn, today)
+    book = rate_book(conn, {ledger.currency for ledger in ledgers})
     entries = cash_entries.page(conn, -1, 0)
     funds = other_assets.funds(conn)
     found = rates_to_base(conn, {fund.currency for fund in funds})
@@ -159,11 +187,12 @@ def _add_history(conn: sqlite3.Connection, today: date) -> None:
         """Cost, realised gain and dividends collected by the end of ``day``."""
         cost, realised, dividends = _ZERO, _ZERO, _ZERO
         for ledger in ledgers:
-            held = compute_position([t for t in ledger.history if t.date <= day])
+            so_far = [t for t in ledger.history if t.date <= day]
             if ledger.priced:
-                cost += held.cost * ledger.rate
-            realised += held.realised * ledger.rate
-            dividends += held.dividends * ledger.rate
+                cost += compute_position(so_far).cost * ledger.rate
+            made, paid, _ = in_base(events(so_far), ledger.currency, book)
+            realised += made
+            dividends += paid
         return cents(cost), cents(realised), cents(dividends)
 
     cost_now = listed_cost(today)[0]
