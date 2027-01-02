@@ -21,8 +21,14 @@ from setup.db import DB_FILENAME, connect
 
 @pytest.fixture
 def seeded(config: Config) -> Flask:
+    """The demo's listed holdings alone: each test adds what else it wants."""
     app = create_app(replace(config, demo=True))
     app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    with closing(connect(config.data_dir / DB_FILENAME)) as conn:
+        conn.executescript(
+            "DELETE FROM cash_entries; DELETE FROM manual_holdings;"
+            "DELETE FROM retirement_balances; DELETE FROM snapshots;"
+        )
     return app
 
 

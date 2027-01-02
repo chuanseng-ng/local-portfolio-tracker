@@ -59,6 +59,15 @@ class Site:
     url: str
     database: Path
 
+    def holdings_only(self) -> None:
+        """Take away the demo's cash, other holdings, balances and history, for
+        a test that starts them from nothing."""
+        with closing(connect(self.database)) as conn:
+            conn.executescript(
+                "DELETE FROM cash_entries; DELETE FROM manual_holdings;"
+                "DELETE FROM retirement_balances; DELETE FROM snapshots;"
+            )
+
     def transaction_count(self) -> int:
         """All of them: the list page shows only its first fifty."""
         with closing(connect(self.database)) as conn:
@@ -117,7 +126,7 @@ def pages(site: Site) -> list[str]:
         "/other-assets",
         "/other-assets/funds/new",
         "/other-assets/balances/new",
-        "/history",  # empty state: the demo has no rows
+        "/history",
         "/yearly",
         "/export",
     ]

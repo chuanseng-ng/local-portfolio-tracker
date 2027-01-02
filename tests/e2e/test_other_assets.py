@@ -62,6 +62,7 @@ def _watch(page: Page) -> list[str]:
 
 
 def test_update_a_funds_value_on_a_phone(page: Page, site: Site) -> None:
+    site.holdings_only()
     page.set_viewport_size(NARROW)
     log_in(page, site)
     errors = _watch(page)
@@ -121,6 +122,7 @@ def test_the_date_moves_only_with_a_new_amount(
 ) -> None:
     old = today() - timedelta(days=200)
     theirs = today() - timedelta(days=5)
+    site.holdings_only()
     with closing(connect(site.database)) as conn:
         other_assets.add_balance(
             conn, RetirementBalance(None, "SRS", Decimal("100"), None, old)
@@ -149,6 +151,7 @@ def test_the_date_moves_only_with_a_new_amount(
 
 
 def test_long_names_and_large_amounts_fit(page: Page, site: Site) -> None:
+    site.holdings_only()
     log_in(page, site)
     fill(site)
     errors = _watch(page)

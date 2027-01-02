@@ -24,6 +24,7 @@ def _cash(site: Site) -> list[tuple[str, str]]:
 
 
 def test_a_foreign_buy_with_new_money_on_a_phone(page: Page, site: Site) -> None:
+    site.holdings_only()
     page.set_viewport_size(NARROW)
     log_in(page, site)
     errors: list[str] = []
@@ -94,6 +95,7 @@ def test_the_rate_follows_the_instrument(page: Page, site: Site) -> None:
 def test_the_refusal_for_a_missing_rate_stays_on_the_page(
     page: Page, site: Site
 ) -> None:
+    site.holdings_only()
     with closing(connect(site.database)) as conn:
         lotus = instruments.create(
             conn, name="Lotus Foundry", market_code="TWD", category="Growth"
@@ -170,6 +172,7 @@ def test_the_rates_date_and_a_trade_that_comes_to_nothing(
 def test_without_script_the_rate_shows_for_a_foreign_instrument(
     browser: Browser, site: Site, width: int
 ) -> None:
+    site.holdings_only()
     context = browser.new_context(
         java_script_enabled=False, viewport={"width": width, "height": 800}
     )
