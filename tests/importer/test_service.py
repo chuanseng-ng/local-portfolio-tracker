@@ -288,7 +288,9 @@ def test_wipe_keeps_markets_and_settings(
     for table in ("snapshot_skips", "feed_runs", "undo_entries"):
         assert count(conn, table) == 0, table
     assert count(conn, "markets") == 4
-    assert count(conn, "settings") == 1
+    # The setting there was, and the mark that the data was replaced.
+    rows = conn.execute("SELECT key FROM settings ORDER BY key")
+    assert [row[0] for row in rows] == ["colour", "data_generation"]
     # So that a form sent twice is still known the second time.
     assert count(conn, "form_submissions") == 1
 

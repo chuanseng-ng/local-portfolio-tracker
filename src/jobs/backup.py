@@ -8,6 +8,7 @@ import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import Literal
 
 from setup.db import connect
 
@@ -33,13 +34,23 @@ def write_backup(
 def write_backup_before_import(
     db_path: Path, backup_dir: Path, now: dt.datetime
 ) -> Path:
-    """Copy the database before an import deletes what it holds.
+    """Copy the database before an import deletes what it holds."""
+    return write_backup_before("import", db_path, backup_dir, now)
+
+
+def write_backup_before(
+    reason: Literal["import", "restore"],
+    db_path: Path,
+    backup_dir: Path,
+    now: dt.datetime,
+) -> Path:
+    """Copy the database before an import or a restore deletes what it holds.
 
     Each copy has a name of its own, which the daily backups neither replace
     nor delete.
     """
     backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    stem = f"before-import-{now:%Y%m%d-%H%M%S}"
+    stem = f"before-{reason}-{now:%Y%m%d-%H%M%S}"
     target = backup_dir / f"{stem}.sqlite3"
     number = 2
     while target.exists():

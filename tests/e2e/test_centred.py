@@ -29,7 +29,7 @@ def test_the_login_card_is_in_the_middle(page: Page, site: Site) -> None:
     assert abs(left - right) <= 1
 
 
-@pytest.mark.parametrize("path", ["/", "/transactions/new", "/cash"])
+@pytest.mark.parametrize("path", ["/", "/transactions/new", "/cash", "/export/restore"])
 def test_the_page_and_masthead_are_in_the_middle(
     page: Page, site: Site, path: str
 ) -> None:
@@ -56,6 +56,7 @@ def _narrow_pages(site: Site) -> list[str]:
         "/other-assets/funds/new",
         "/other-assets/balances/new",
         "/export",
+        "/export/restore",
         "/import",
     ]
 
