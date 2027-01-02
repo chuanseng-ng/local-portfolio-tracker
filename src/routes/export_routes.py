@@ -26,6 +26,8 @@ from setup.db import get_db
 bp = Blueprint("export", __name__)
 
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+# The seconds a refused export is told to leave before it asks again.
+RETRY_AFTER_SECONDS = 5
 
 
 def _number(count: int, one: str, many: str) -> str:
@@ -60,9 +62,8 @@ def _download(
     try:
         data = service.build(get_db(), now, write)
     except service.Busy:
-        return _page(
-            "Another export is still running. Wait for it to finish, then try again."
-        ), 503
+        page = _page("Another export is still running. Try again in a moment.")
+        return page, 503, {"Retry-After": str(RETRY_AFTER_SECONDS)}
     response = Response(data, mimetype=mimetype)
     response.headers.set(
         "Content-Disposition",

@@ -296,8 +296,9 @@ The app cannot read it back: to restore the app, use a
   counts, formulas and copy of the old spreadsheet's figures (the import report
   shows them), settings (the app stores none), and the login name, password and
   keys, which are not in the database.
-- One export is made at a time. A second one waits up to a minute, then says
-  that another is still running.
+- One export is made at a time. A second one waits a few seconds, then says
+  that another is still running; try it again in a moment. With scripts on, the
+  page's buttons rest for about 10 seconds after a press.
 
 ## Troubleshooting
 

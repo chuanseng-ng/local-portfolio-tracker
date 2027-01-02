@@ -12,8 +12,9 @@ from export.tables import EXCLUDED_TABLES, TABLES, Table
 
 __all__ = ["EXCLUDED_TABLES", "TABLES", "Busy", "build", "collect", "counts"]
 
-# How long an export waits for the one before it.
-WAIT_SECONDS: float = 60
+# How long an export waits for the one before it. Short, because the wait holds
+# one of the server's few threads.
+WAIT_SECONDS: float = 3
 # An export holds everything in memory, so there is one at a time.
 _ONE_AT_A_TIME = threading.Lock()
 

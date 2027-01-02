@@ -23,7 +23,7 @@
       <p class="aside">The file holds real figures, even while amounts are hidden on screen.</p>
     </div>
     <div class="part">
-      <form method="post" action="{{ url_for('export.workbook') }}">
+      <form method="post" action="{{ url_for('export.workbook') }}" data-export>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-primary">Download as one workbook (.xlsx)</button>
       </form>
@@ -31,7 +31,7 @@
         kind of record, after a sheet that says what is in the file.</p>
     </div>
     <div class="part">
-      <form method="post" action="{{ url_for('export.csv_files') }}">
+      <form method="post" action="{{ url_for('export.csv_files') }}" data-export>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-secondary">Download as CSV files (.zip)</button>
       </form>
@@ -40,4 +40,8 @@
         formula has an apostrophe in front.</p>
     </div>
   </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/export_page.js') }}"></script>
 {% endblock %}
