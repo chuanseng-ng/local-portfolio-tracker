@@ -241,9 +241,11 @@ make demo
 
 The third line asks for a password twice. Then open <http://127.0.0.1:7171>. The
 data is kept in `data/demo`, apart from your own, and demo mode never calls
-Yahoo. Demo data fills instruments, transactions, prices and rates; there are no
-cash entries, other assets or past history. For your own records use `make run` (data in
-`data/`).
+Yahoo. Demo data fills instruments, transactions, prices and rates, some cash
+entries, other holdings, an SRS balance and about 13 months of daily history, so
+that every page has something to show. It is added only to a database that holds
+nothing yet: to get what is new in a demo made earlier, delete `data/demo`. For
+your own records use `make run` (data in `data/`).
 
 ## Settings
 
