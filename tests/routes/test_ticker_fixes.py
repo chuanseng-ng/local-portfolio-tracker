@@ -250,7 +250,8 @@ def test_a_quote_that_cannot_be_used_is_not_called_an_outage(
 NO_COLON = (
     "No instrument was found for LSE:ABCD. The price feed takes no colon. Type the "
     "symbol first, then a dot and its exchange's suffix, such as ABCD.L for London "
-    "or ABCD.SI for Singapore. A US symbol has no suffix."
+    "or ABCD.SI for Singapore. A US symbol has no suffix. A crypto or currency pair "
+    "takes a hyphen instead, such as BTC-USD."
 )
 
 

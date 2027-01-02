@@ -174,10 +174,11 @@ the report:
 - **Crypto** is left out unless you untick the box before checking: a Stock
   Summary row whose `Category` (the sector) is Crypto, its transactions, and the
   Cash Register rows that name it. You can also add crypto instruments by hand.
-- A ticker written with a colon before its suffix (`ABCD:L`) is imported with a
-  dot (`ABCD.L`), the form the price feed uses. A prefix form such as `LON:ABCD`
-  is left as it is; correct it under "Edit details" on the instrument's page (here
-  `ABCD.L`).
+- A ticker written with a colon before an exchange suffix the price feed uses
+  (`ABCD:L`, `ABCD:SI`) is imported with a dot (`ABCD.L`). Any other ticker with a
+  colon is left as it is: a prefix form such as `LON:ABCD` (correct it to
+  `ABCD.L`), or a pair such as `BTC:USD` (to `BTC-USD`). Correct it under "Edit
+  details" on the instrument's page.
 - A sell of more units than were held sells what was held.
 - A `Cumulative Units` figure that does not follow from the one above it (a
   running total typed over) is not used: the Buy, Sell and Split rows are.

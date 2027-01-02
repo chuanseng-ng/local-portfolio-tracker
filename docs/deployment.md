@@ -180,13 +180,17 @@ Things to know:
   the development environment. See
   [how they are worked out](how-it-works.md#expected-yearly-dividends).
 - **Tickers.** Imported tickers are unchecked until the first price refresh. A
-  ticker written with a colon before its suffix (`ABCD:L`) is changed to a dot on
-  import, and listed as a change. Tickers imported earlier in that form are
-  corrected on upgrade, with nothing to wipe or import again; the next refresh
-  prices them. A ticker with the exchange before the colon (`LSE:ABCD`) is left as
-  it is. To correct one, open the instrument, choose "Edit details", type the
-  ticker the price feed uses (`ABCD.L` for London, `ABCD.SI` for Singapore, no
-  suffix for the US) and save.
+  ticker written with a colon before its exchange suffix (`ABCD:L`) is changed to
+  a dot on import, and listed as a change. Tickers imported earlier in that form
+  are corrected on upgrade, with nothing to wipe or import again; the next refresh
+  prices them. The colon is changed only when what follows it is one of these
+  suffixes: `AS AX BK BO BR CO DE F HE HK IR JK KL KQ KS L LS MC MI MX NS NZ OL PA
+  SA SI SS ST SW SZ T TO TW TWO V VI`, and what precedes it is not the name of an
+  exchange. Every other ticker with a colon is left as it is, such as `LSE:ABCD`,
+  `NYSEARCA:ABCD` or `BTC:USD`. To correct one, open the instrument, choose "Edit
+  details", type the ticker the price feed uses (`ABCD.L` for London, `ABCD.SI`
+  for Singapore, no suffix for the US, a hyphen for a crypto or currency pair such
+  as `BTC-USD`) and save.
 
 ## The daily job and backups
 

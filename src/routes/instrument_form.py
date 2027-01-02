@@ -49,11 +49,12 @@ UNKNOWN_TICKER = (
     "No instrument was found for {}. Check the symbol and its exchange suffix, "
     "such as .SI for Singapore."
 )
-# The exchange written before a colon, LSE:ABCD, which the upgrade left as it was.
+# A colon the upgrade left as it was: LSE:ABCD, or a pair such as BTC:USD.
 COLON_TICKER = (
     "No instrument was found for {}. The price feed takes no colon. Type the symbol "
     "first, then a dot and its exchange's suffix, such as ABCD.L for London or "
-    "ABCD.SI for Singapore. A US symbol has no suffix."
+    "ABCD.SI for Singapore. A US symbol has no suffix. A crypto or currency pair "
+    "takes a hyphen instead, such as BTC-USD."
 )
 
 

@@ -5,9 +5,11 @@ Every name, ticker and figure here is invented.
 
 import datetime as dt
 import itertools
+import random
+import re
 import shutil
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from decimal import Decimal
 from pathlib import Path
 
@@ -21,6 +23,35 @@ from setup import clock, db
 
 NEW = "0013_dotted_tickers.sql"
 TODAY = dt.date(2027, 1, 2)
+# Exchanges the list of prefixes missed, and pairs: none may be rewritten.
+LEFT = (
+    "NYSEARCA:VOO",
+    "ARCA:SPY",
+    "TSX:RY",
+    "BIT:ENI",
+    "KLSE:MAY",
+    "OTC:F",
+    "BTC:USD",
+    "ETH:SGD",
+    # A prefix that is an exchange, before letters that are also a suffix.
+    "TSX:TO",
+    "CRYPTO:T",
+    "FOREX:L",
+    "INDEXSP:AX",
+    "MUTF:F",
+    "ABCD:LSEX",
+    "ABCD:US",
+)
+CHANGED = {
+    "ABCD:L": "ABCD.L",
+    "ORCB:SI": "ORCB.SI",
+    "XY12:TWO": "XY12.TWO",
+    "0005:HK": "0005.HK",
+    "ABCD:AX": "ABCD.AX",
+    "ABCD:TO": "ABCD.TO",
+    "ABCD:F": "ABCD.F",
+    "ABCD:KL": "ABCD.KL",
+}
 
 
 @pytest.fixture
@@ -39,6 +70,22 @@ def before(
         db.migrate(conn)
     yield conn
     conn.close()
+
+
+@pytest.fixture
+def upgrade(
+    before: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[], int]:
+    """Apply the new migration and none that came after it."""
+
+    def apply() -> int:
+        directory = tmp_path / "migrations"
+        shutil.copy(db.MIGRATIONS_DIR / NEW, directory / NEW)
+        with monkeypatch.context() as patched:
+            patched.setattr(db, "MIGRATIONS_DIR", directory)
+            return db.migrate(before)
+
+    return apply
 
 
 def add(conn: sqlite3.Connection, name: str, ticker: str | None) -> int:
@@ -85,7 +132,7 @@ def invented_tickers() -> list[str | None]:
         "LSEX",
         "XLSE",
         "lse",
-        *parser._EXCHANGES,
+        *sorted(parser._EXCHANGES),
     ]
     colons = ["", ":", "::", ".", "：", " :", ": "]
     tails = [
@@ -110,23 +157,34 @@ def invented_tickers() -> list[str | None]:
         "L.SI",
         "D05",
         "LSE",
+        "USD",
+        "SGD",
+        "SPY",
+        "RY",
+        *sorted(parser._SUFFIXES),
     ]
     made = [
         head + colon + tail
         for head, colon, tail in itertools.product(heads, colons, tails)
     ]
-    return [None, "   ", ":::", "A:B:L", "LSE:XXXX", "ABCD:L", *made]
+    chance = random.Random(13)  # noqa: S311 - the same strings on every run
+    alphabet = "AABCDEFHIKLMNOSTVXZ019::::. abls-=^*?'\x00\nÉＬ"
+    scattered = [
+        "".join(chance.choices(alphabet, k=chance.randint(0, 9))) for _ in range(5000)
+    ]
+    named = [*LEFT, *CHANGED]
+    return [None, "   ", ":::", "A:B:L", "LSE:XXXX", *named, *made, *scattered]
 
 
 def test_the_migration_does_what_the_importer_does(
-    before: sqlite3.Connection,
+    before: sqlite3.Connection, upgrade: Callable[[], int]
 ) -> None:
     tickers = invented_tickers()
     for number, ticker in enumerate(tickers):
         add(before, f"Invented {number}", ticker)
     old = rows(before, "instruments")
 
-    assert db.migrate(before) == 1
+    assert upgrade() == 1
 
     new = rows(before, "instruments")
     wrong = [
@@ -149,10 +207,36 @@ def test_the_migration_does_what_the_importer_does(
     assert changed > 40  # the comparison above has cases on both sides of the rule
 
 
-def test_running_it_again_changes_nothing(before: sqlite3.Connection) -> None:
+def test_only_a_known_suffix_is_rewritten(
+    before: sqlite3.Connection, upgrade: Callable[[], int]
+) -> None:
+    named = [*LEFT, *CHANGED]
+    expected = [*LEFT, *CHANGED.values()]
+    for number, ticker in enumerate(named):
+        add(before, f"Invented {number}", ticker)
+
+    upgrade()
+
+    assert [row["ticker"] for row in rows(before, "instruments")] == expected
+    assert [parser._dotted(ticker) for ticker in named] == expected
+
+
+def test_the_migrations_lists_are_the_importers() -> None:
+    sql = (db.MIGRATIONS_DIR / NEW).read_text("utf-8")
+    prefixes, suffixes = (
+        re.findall(r"'([A-Z]+)'", found)
+        for found in re.findall(r"\bIN \(([^)]*)\)", sql)
+    )
+    assert sorted(prefixes) == sorted(parser._EXCHANGES)
+    assert sorted(suffixes) == sorted(parser._SUFFIXES)
+
+
+def test_running_it_again_changes_nothing(
+    before: sqlite3.Connection, upgrade: Callable[[], int]
+) -> None:
     for number, ticker in enumerate(invented_tickers()):
         add(before, f"Invented {number}", ticker)
-    db.migrate(before)
+    upgrade()
     once = rows(before, "instruments")
     written = before.total_changes
 
