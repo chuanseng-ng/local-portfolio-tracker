@@ -6,8 +6,9 @@ from flask import Blueprint, render_template, request
 from flask.typing import ResponseReturnValue
 
 from domain import history
+from domain.holdings import rates_to_base
 from importer.service import database_is_empty
-from repository import snapshots
+from repository import markets, snapshots, transactions
 from setup.auth import login_required
 from setup.db import get_db
 from setup.money import shown_gain
@@ -15,7 +16,13 @@ from setup.money import shown_gain
 bp = Blueprint("history", __name__)
 
 PAGE_SIZE = 50
-_RANGE_NAMES = {"1m": "1 month", "6m": "6 months", "1y": "1 year", "all": "All"}
+# Each range's key, what its link shows and, where that is short, what it says.
+_RANGE_LINKS = (
+    ("1m", "1M", "1 month"),
+    ("6m", "6M", "6 months"),
+    ("1y", "1Y", "1 year"),
+    ("all", "All", None),
+)
 
 
 def _page_number() -> int:
@@ -36,8 +43,7 @@ def index() -> ResponseReturnValue:
     skipped = snapshots.skips(conn)
     context: dict[str, object] = {
         "range_key": key,
-        "ranges": [(k, k.upper() if k != "all" else "All") for k in history.RANGES],
-        "range_names": _RANGE_NAMES,
+        "ranges": _RANGE_LINKS,
         "rows": rows,
         "skipped": skipped,
         "skipped_currencies": sorted({c for s in skipped for c in s.currencies}),
@@ -51,9 +57,18 @@ def index() -> ResponseReturnValue:
     pages = (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE
     page = min(_page_number(), pages)
     newest_first = rows[::-1][(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
-    periods = history.dividends(rows, found.baseline, key)
-    # With no row before the range, the first row's total is where counting starts.
-    counted_from = found.baseline or first
+    payments = transactions.dividends(conn)
+    # The rates the summary converts "dividends collected" with.
+    rates = rates_to_base(conn, {p.currency for p in payments})
+    income = history.income(
+        payments,
+        {currency: rate for currency, (rate, _) in rates.items()},
+        key,
+        found.start,
+        first.date,
+        last.date,
+    )
+    symbols = {m.currency: m.symbol for m in markets.list_markets(conn)}
     return render_template(
         "history.html",
         first=first,
@@ -67,10 +82,8 @@ def index() -> ResponseReturnValue:
         ),
         missing=(last.date - first.date).days + 1 - len(rows),
         chart=history.chart(history.sample(rows)),
-        periods=periods,
-        dividend_total=shown_gain(
-            last.dividends_collected, counted_from.dividends_collected
-        ),
+        income=income,
+        left_out_symbols=[symbols[currency] for currency in income.left_out],
         table=[(r, history.gain(r), history.gain_ratio(r)) for r in newest_first],
         page=page,
         pages=pages,

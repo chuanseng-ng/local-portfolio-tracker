@@ -156,19 +156,246 @@ def test_the_chart_is_drawn_without_inline_style_or_script(
     assert re.search(r'role="img"\s+aria-label="Value and cost from 1 Jun 2025', html)
 
 
-def test_dividends_by_period_with_a_fall_shown(
-    auth_client: FlaskClient, portfolio: Portfolio
-) -> None:
-    row(portfolio, "2025-12-31", "1", "1", "100")
-    row(portfolio, "2026-11-30", "1", "1", "140")
-    row(portfolio, "2026-12-31", "1", "1", "135")
-    html = page(auth_client)
-    part = visible_text(
+def dividend_part(html: str) -> str:
+    return visible_text(
         html[html.index('id="dividends-title"') : html.index('id="days"')]
     )
-    assert "Dec 2026 total went down −S$ 5.00" in part
+
+
+def money_in(text: str) -> list[Decimal]:
+    return [D(found.replace(",", "")) for found in re.findall(r"S\$ ([\d,.]+)", text)]
+
+
+def test_dividends_are_the_dated_entries_not_the_running_total(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Buy", "100", "10")
+    portfolio.txn(orchid, "Div", "100", "0.40", day="2026-11-16")
+    portfolio.txn(orchid, "Div", "100", "0.05", day="2026-12-31")
+    # The running totals say otherwise, and are not asked.
+    row(portfolio, "2026-01-02", "1", "1", "900")
+    row(portfolio, "2027-01-02", "1", "1", "100")
+    part = dividend_part(page(auth_client))
+    assert "Dec 2026 S$ 5.00" in part
     assert "Nov 2026 S$ 40.00" in part
-    assert "S$ 35.00 in this range." in part
+    assert "S$ 45.00 in this range." in part
+    assert "went down" not in part
+    assert "running total" not in part
+    assert "exchange rate" not in part
+
+
+def test_a_move_in_the_exchange_rate_is_not_a_dividend(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    cobalt = portfolio.instrument("Cobalt Cloud", "USD")
+    portfolio.txn(cobalt, "Buy", "100", "10")
+    portfolio.txn(cobalt, "Div", "100", "2", day="2023-05-02")
+    for day, collected in enumerate(("260", "270", "240", "280", "280"), 25):
+        row(portfolio, f"2026-12-{day}", "1", "1", collected)
+    portfolio.rate("USD-SGD", "1.40")
+    html = page(auth_client, "?range=1m")
+    assert "S$ 0.00 in this range." in dividend_part(html)
+    assert "dividend-list" not in html
+
+
+def test_a_foreign_dividend_is_said_to_be_at_the_latest_rate(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    cobalt = portfolio.instrument("Cobalt Cloud", "USD")
+    portfolio.txn(cobalt, "Buy", "100", "10")
+    portfolio.txn(cobalt, "Div", "100", "2", day="2026-12-01")
+    # Older than converts a price, and still the rate the summary uses.
+    portfolio.rate("USD-SGD", "1.40", age_days=30)
+    row(portfolio, "2027-01-02", "1", "1")
+    part = dividend_part(page(auth_client))
+    assert "S$ 280.00 in this range." in part
+    assert (
+        "Foreign dividends are converted at the latest exchange rate, not the "
+        "rate on the day paid." in part
+    )
+
+
+def test_a_currency_with_no_rate_is_left_out_and_said(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Buy", "100", "10")
+    portfolio.txn(orchid, "Div", "100", "0.40", day="2026-11-16")
+    cobalt = portfolio.instrument("Cobalt Cloud", "USD")
+    portfolio.txn(cobalt, "Buy", "100", "10")
+    portfolio.txn(cobalt, "Div", "100", "2", day="2026-12-01")
+    row(portfolio, "2027-01-02", "1", "1")
+    part = dividend_part(page(auth_client))
+    assert "S$ 40.00 in this range." in part
+    assert (
+        "There is no exchange rate for US$, so dividends in US$ are left out." in part
+    )
+    assert "Dec 2026" not in part
+
+
+def test_a_dividend_dated_after_the_latest_day_is_said(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    orchid = portfolio.instrument("Orchid Bank")
+    portfolio.txn(orchid, "Buy", "100", "10")
+    portfolio.txn(orchid, "Div", "100", "0.40", day="2027-01-02")
+    row(portfolio, "2027-01-01", "1", "1")
+    part = dividend_part(page(auth_client))
+    assert "S$ 0.00 in this range." in part
+    assert "Dividends dated after 1 Jan 2027 are not counted yet." in part
+
+
+@pytest.fixture
+def paid_out(portfolio: Portfolio) -> Portfolio:
+    """Dividends in three currencies, from holdings of every standing."""
+    orchid = portfolio.instrument("Orchid Bank")
+    cobalt = portfolio.instrument("Cobalt Cloud", "USD")
+    amber = portfolio.instrument("Amber Trust", "GBP")
+    for n, holding in enumerate((orchid, cobalt, amber)):
+        portfolio.txn(holding, "Buy", "1000", "10", day="2021-01-04")
+        for month in range(1, 13):
+            portfolio.txn(holding, "Div", "333", f"0.0{n}7", day=f"2026-{month:02d}-15")
+        portfolio.txn(holding, "Div", "7", "0.135", day="2022-03-01")
+    portfolio.conn.execute(
+        "UPDATE instruments SET archived = 1, expired_on = '2026-12-30' WHERE id = ?",
+        (cobalt,),
+    )
+    portfolio.conn.execute("UPDATE instruments SET unlisted = 1 WHERE id = ?", (amber,))
+    portfolio.rate("USD-SGD", "1.3333")
+    portfolio.rate("GBP-SGD", "1.7171")
+    # The rows begin long after the first dividend.
+    row(portfolio, "2026-12-01", "1", "1")
+    row(portfolio, "2027-01-02", "1", "1")
+    return portfolio
+
+
+def test_all_agrees_with_the_summary_to_the_cent(
+    auth_client: FlaskClient, paid_out: Portfolio
+) -> None:
+    summary = visible_text(auth_client.get("/").get_data(as_text=True))
+    collected = re.search(r"Dividends collected (S\$ [\d,.]+)", summary)
+    assert collected
+    part = dividend_part(page(auth_client, "?range=all"))
+    assert f"{collected.group(1)} in this range." in part
+
+
+@pytest.mark.parametrize("key", ["1m", "6m", "1y", "all"])
+def test_the_periods_add_up_to_the_range_total(
+    auth_client: FlaskClient, paid_out: Portfolio, key: str
+) -> None:
+    html = page(auth_client, f"?range={key}")
+    part = dividend_part(html)
+    total = money_in(part.partition(" in this range.")[0])
+    listed = visible_text(
+        html[html.index('class="dividend-list"') : html.index('id="days"')]
+    ).partition(" Foreign dividends")[0]
+    assert total[0] > 0
+    assert sum(money_in(listed)) == total[0]
+
+
+@pytest.mark.parametrize("cost", ["0", "-200"])
+def test_no_percentage_on_a_cost_of_nothing_or_less(
+    auth_client: FlaskClient, portfolio: Portfolio, cost: str
+) -> None:
+    row(portfolio, "2026-12-01", "250", cost)
+    row(portfolio, "2027-01-01", "250", cost)
+    html = page(auth_client)
+    assert "more than it cost you." in statement(html)
+    assert "%" not in statement(html)
+    assert "%" not in visible_text(html[html.index('id="days"') :])
+
+
+def test_no_percentage_when_value_and_cost_are_both_negative(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    row(portfolio, "2026-12-01", "-100", "-200")
+    row(portfolio, "2027-01-01", "-100", "-200")
+    html = page(auth_client)
+    assert "S$ 100.00 more than it cost you." in statement(html)
+    assert "%" not in visible_text(html[html.index('id="days"') :])
+
+
+def test_since_names_the_row_compared_with_in_a_sparse_history(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    row(portfolio, "2026-03-01", "1000", "900")
+    row(portfolio, "2027-01-02", "1500", "900")
+    month = visible_text(page(auth_client, "?range=1m"))
+    assert "That is the only day recorded in this range" in month
+    assert "Since" not in month
+    for key in ("1y", "all"):
+        text = words(page(auth_client, f"?range={key}"))
+        assert "Since 1 Mar 2026 that total has risen by S$ 500.00" in text
+
+
+def axis(html: str) -> list[str]:
+    start, end = 'class="chart-scale"', '<svg class="chart-plot'
+    scale = html[html.index(start) : html.index(end)]
+    return re.findall(r'<span class="amount-value">([^<]*)</span>', scale)
+
+
+@pytest.mark.parametrize(
+    ("value", "cost", "marks"),
+    [
+        ("0", "0", ["S$ 2", "S$ 1", "S$ 0"]),
+        ("5000", "5000", ["S$ 5.1k", "S$ 5k", "S$ 4.9k"]),
+        ("-100", "-100", ["−S$ 90", "−S$ 100", "−S$ 110"]),
+    ],
+)
+def test_a_flat_history_has_a_sensible_axis(
+    auth_client: FlaskClient,
+    portfolio: Portfolio,
+    value: str,
+    cost: str,
+    marks: list[str],
+) -> None:
+    row(portfolio, "2026-12-01", value, cost)
+    row(portfolio, "2027-01-01", value, cost)
+    assert axis(page(auth_client)) == marks
+
+
+def test_negative_values_have_marks_below_nought(
+    auth_client: FlaskClient, portfolio: Portfolio
+) -> None:
+    row(portfolio, "2026-12-01", "-300", "100")
+    row(portfolio, "2027-01-01", "200", "100")
+    marks = axis(page(auth_client))
+    assert marks[0] == "S$ 200"
+    assert marks[-1] == "−S$ 300"
+
+
+def test_a_range_given_twice_takes_the_first(
+    auth_client: FlaskClient, three_rows: Portfolio
+) -> None:
+    html = page(auth_client, "?range=1m&range=all")
+    assert re.findall(r'href="/history\?range=(\w+)"\s+aria-current', html) == ["1m"]
+
+
+def test_each_range_link_has_one_name(
+    auth_client: FlaskClient, three_rows: Portfolio
+) -> None:
+    html = page(auth_client)
+    read = re.sub(r'<span aria-hidden="true">[^<]*</span>', "", html)
+    links = re.findall(r'<a [^>]*href="/history\?range=\w+"[^>]*>.*?</a>', read, re.S)
+    assert [visible_text(link) for link in links] == [
+        "1 month",
+        "6 months",
+        "1 year",
+        "All",
+    ]
+
+
+def test_the_note_says_what_a_row_counts(
+    auth_client: FlaskClient, three_rows: Portfolio
+) -> None:
+    text = visible_text(page(auth_client))
+    assert "Each row counts holdings, other holdings and cash." in text
+    assert "CPF and SRS are not in it." in text
+    assert (
+        "Days the app recorded before it kept other holdings and cash counted "
+        "holdings only, so the lines can step up where that changed." in text
+    )
 
 
 def test_gaps_are_counted(auth_client: FlaskClient, portfolio: Portfolio) -> None:

@@ -97,15 +97,17 @@ def fmt_money(amount: Decimal, symbol: str) -> str:
 
 
 def fmt_axis(amount: Decimal, symbol: str) -> str:
-    """A round figure, short, for a chart's axis: "S$ 150k". Nothing is rounded,
-    so that no two marks can read alike."""
+    """A figure, short, for a chart's axis: "S$ 150k". It is approximate, to
+    three decimal places at most; the tables carry the exact figures."""
     with localcontext(_WIDE):
         size, unit = abs(amount), ""
         for threshold, letter in ((Decimal(1_000_000), "m"), (Decimal(1000), "k")):
             if size >= threshold:
                 size, unit = size / threshold, letter
                 break
-        return f"{_sign(amount)}{symbol} {_grouped(size, 0)}{unit}"
+        rounded = _round(size, 3)
+        sign = _sign(amount) if rounded else ""
+        return f"{sign}{symbol} {_grouped(rounded, 0)}{unit}"
 
 
 def fmt_price(price: Decimal) -> str:

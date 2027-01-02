@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from itertools import pairwise
 
+from domain.conversion import BASE_CURRENCY
 from setup.money import shown_gain
 
 # The months each range reaches back; None for all of it.
@@ -34,7 +35,15 @@ class Day:
     date: dt.date
     cost: Decimal
     value: Decimal
-    dividends_collected: Decimal  # the running total on that day
+
+
+@dataclass(frozen=True)
+class Dividend:
+    """One dividend entry, in the currency it was paid in."""
+
+    date: dt.date
+    currency: str
+    amount: Decimal
 
 
 def range_of(text: str) -> str:
@@ -55,7 +64,6 @@ def start_of(key: str, end: dt.date) -> dt.date | None:
 @dataclass(frozen=True)
 class Window:
     rows: list[Day]  # those in the range, oldest first
-    baseline: Day | None  # the last row before it
     start: dt.date | None  # where the range begins, whether or not rows do
 
 
@@ -63,9 +71,8 @@ def window(rows: Sequence[Day], key: str) -> Window:
     """The range ends at the latest row, not today. ``rows`` are oldest first."""
     start = start_of(key, rows[-1].date) if rows else None
     if start is None:
-        return Window(list(rows), None, None)
-    before = [row for row in rows if row.date < start]
-    return Window(list(rows[len(before) :]), before[-1] if before else None, start)
+        return Window(list(rows), None)
+    return Window([row for row in rows if row.date >= start], start)
 
 
 def gain(row: Day) -> Decimal:
@@ -73,16 +80,27 @@ def gain(row: Day) -> Decimal:
 
 
 def gain_ratio(row: Day) -> Decimal | None:
-    return (row.value - row.cost) / row.cost if row.cost else None
+    """Gain on cost; none where cost is nothing or less, as it would not mean
+    anything, or would point the wrong way."""
+    return (row.value - row.cost) / row.cost if row.cost > 0 else None
+
+
+# What is drawn, so what a span must not lose the ends of.
+_DRAWN: tuple[Callable[[Day], Decimal], ...] = (
+    lambda row: row.value,
+    lambda row: row.cost,
+    lambda row: row.value - row.cost,
+)
 
 
 def sample(rows: Sequence[Day], limit: int = SAMPLE_LIMIT) -> list[Day]:
     """At most ``limit`` rows: the first, the last, and of each equal span of
-    dates between them the lowest and the highest value, so that a dip is kept.
+    dates between them the rows with the lowest and highest value, cost and
+    gain, so that neither a dip nor a spike is lost.
     """
     if len(rows) <= limit:
         return list(rows)
-    spans = (limit - 2) // 2
+    spans = (limit - 2) // (2 * len(_DRAWN))
     first = rows[0].date
     length = (rows[-1].date - first).days + 1
     grouped: dict[int, list[Day]] = {}
@@ -90,9 +108,8 @@ def sample(rows: Sequence[Day], limit: int = SAMPLE_LIMIT) -> list[Day]:
         grouped.setdefault((row.date - first).days * spans // length, []).append(row)
     kept = [rows[0]]
     for group in grouped.values():
-        low = min(group, key=lambda row: row.value)
-        high = max(group, key=lambda row: row.value)
-        kept += sorted({low, high}, key=lambda row: row.date)
+        ends = {end(group, key=figure) for figure in _DRAWN for end in (min, max)}
+        kept += sorted(ends, key=lambda row: row.date)
     kept.append(rows[-1])
     return kept
 
@@ -100,7 +117,7 @@ def sample(rows: Sequence[Day], limit: int = SAMPLE_LIMIT) -> list[Day]:
 @dataclass(frozen=True)
 class Period:
     label: str
-    amount: Decimal  # negative where the running total went down
+    amount: Decimal  # in S$, to cents
     bar: str  # its size against the largest, as an SVG percentage
 
 
@@ -118,55 +135,103 @@ def _year(day: dt.date) -> tuple[dt.date, str]:
 
 
 def _period_of(
-    rows: Sequence[Day], key: str
+    first: dt.date, last: dt.date, key: str
 ) -> Callable[[dt.date], tuple[dt.date, str]]:
     if key == "1m":
         return _week
-    if key == "all" and rows:
-        first, last = rows[0].date, rows[-1].date
-        months = (last.year - first.year) * 12 + last.month - first.month
-        if months >= _MONTHS_SHOWN:
-            return _year
+    months = (last.year - first.year) * 12 + last.month - first.month
+    if key == "all" and months >= _MONTHS_SHOWN:
+        return _year
     return _month
 
 
-def dividends(rows: Sequence[Day], baseline: Day | None, key: str) -> list[Period]:
-    """What the running total of dividends rose (or fell) by in each period,
-    newest first. A change counts on the day of the first row to show it. With
-    no earlier row, the first row is the starting point and counts nothing.
-    A period with no row is not listed.
+@dataclass(frozen=True)
+class Income:
+    """The dividends of a range, in S$."""
+
+    periods: list[Period]  # newest first; only those with a dividend
+    total: Decimal  # to cents, and what the periods add up to
+    left_out: list[str]  # currencies with a dividend here and no rate
+    foreign: bool  # some of what is counted was converted
+    later: bool  # there are dividends dated after the last row
+
+
+def income(
+    payments: Sequence[Dividend],
+    rates: Mapping[str, Decimal],
+    key: str,
+    start: dt.date | None,
+    first: dt.date,
+    last: dt.date,
+) -> Income:
+    """The dividends dated from ``start`` (None: from the beginning) to
+    ``last``, the latest row's day; ``first`` is the earliest row's in range.
+
+    They are converted as the summary converts its "dividends collected": each
+    currency's sum at its one latest rate, rounded only to be shown.
     """
-    period_of = _period_of(rows, key)
-    counted = [baseline, *rows] if baseline else list(rows)
+    within = sorted(
+        (p for p in payments if (start is None or p.date >= start) and p.date <= last),
+        key=lambda p: p.date,
+    )
+    counted = [p for p in within if p.currency in rates]
+    earliest = min([first, *(p.date for p in counted)])
+    period_of = _period_of(earliest, last, key)
+    paid: dict[str, Decimal] = {}  # by currency, as paid
     sums: dict[tuple[dt.date, str], Decimal] = {}
-    for before, row in pairwise(counted):
-        period = period_of(row.date)
-        change = shown_gain(row.dividends_collected, before.dividends_collected)
-        sums[period] = sums.get(period, Decimal(0)) + change
-    largest = max((abs(amount) for amount in sums.values()), default=Decimal(0))
+    total = Decimal(0)  # in S$, unrounded
+    for payment in counted:
+        paid[payment.currency] = paid.get(payment.currency, Decimal(0)) + payment.amount
+        before, total = (
+            total,
+            sum((amount * rates[c] for c, amount in paid.items()), Decimal(0)),
+        )
+        period = period_of(payment.date)
+        # The step in the rounded running total, so that the periods add up.
+        sums[period] = sums.get(period, Decimal(0)) + shown_gain(total, before)
+    largest = max(sums.values(), default=Decimal(0))
 
     def bar(amount: Decimal) -> str:
-        part = abs(amount) / largest * 100 if largest else Decimal(0)
+        part = amount / largest * 100 if largest else Decimal(0)
         return f"{part.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)}%"
 
-    return [
-        Period(label, amount, bar(amount))
-        for (_, label), amount in sorted(sums.items(), reverse=True)
-    ]
+    return Income(
+        periods=[
+            Period(label, amount, bar(amount))
+            for (_, label), amount in sorted(sums.items(), reverse=True)
+        ],
+        total=shown_gain(total, Decimal(0)),
+        left_out=sorted({p.currency for p in within} - rates.keys()),
+        foreign=any(c != BASE_CURRENCY for c in paid),
+        later=any(p.date > last for p in payments),
+    )
+
+
+def _resolution(low: Decimal, high: Decimal) -> Decimal:
+    """The smallest difference an axis label can show, at three decimal places
+    of its thousands or millions."""
+    size = max(abs(low), abs(high))
+    if size >= 1_000_000:
+        return Decimal(1000)
+    return Decimal(1) if size >= 1000 else Decimal("0.001")
 
 
 def ticks(low: Decimal, high: Decimal) -> list[Decimal]:
     """Round figures, evenly spaced, from at or below ``low`` to at or above
-    ``high``: at most five steps, and one more where an end needs it."""
+    ``high``: at most five steps, and one more where an end needs it. A level
+    series has three marks about it, and none below nought if it is nought."""
+    finest = _resolution(low, high)
     if high == low:
-        half = (abs(high) / 10 or Decimal(1)) / 2
-        low, high = low - half, high + half
-    rough = (high - low) / 5
+        if not low:
+            return [Decimal(0), Decimal(1), Decimal(2)]
+        pad = max(Decimal(1).scaleb((abs(low) / 10).adjusted()), finest)
+        return [low - pad, low, low + pad]
+    rough = max((high - low) / 5, finest)
     unit = Decimal(1).scaleb(rough.adjusted())
     step = next(
         unit * size
         for size in map(Decimal, ("1", "2", "2.5", "5", "10"))
-        if unit * size >= rough
+        if unit * size >= rough and not (unit * size) % finest
     )
     bottom = (low / step).to_integral_value(rounding=ROUND_FLOOR)
     top = (high / step).to_integral_value(rounding=ROUND_CEILING)

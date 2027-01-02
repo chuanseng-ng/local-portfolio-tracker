@@ -188,7 +188,8 @@ Use one or the other for a thing, not both, or it is counted twice.
   upgrade day; rows imported from the spreadsheet counted funds and cash already
 - History, in More: value, cost and gain over one month, six months, a year or
   all of it, with dividends by week, month or year and the rows themselves.
-  Read only
+  The dividends are your dividend transactions by their dates, foreign ones at
+  the latest exchange rate, as on the summary. Read only
 - Light and dark theme, hiding of amounts, phone layout
 - A one-time import of the existing spreadsheet, with a reconciliation report
 - Demo data, Docker image

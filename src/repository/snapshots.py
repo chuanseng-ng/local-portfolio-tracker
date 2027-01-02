@@ -78,15 +78,12 @@ def skips(conn: sqlite3.Connection) -> list[Skip]:
 
 def days(conn: sqlite3.Connection) -> list[Day]:
     """Every row of history, oldest first."""
-    rows = conn.execute(
-        "SELECT date, cost, value, dividends_collected FROM snapshots ORDER BY date"
-    )
+    rows = conn.execute("SELECT date, cost, value FROM snapshots ORDER BY date")
     return [
         Day(
             dt.date.fromisoformat(r["date"]),
             Decimal(r["cost"]),
             Decimal(r["value"]),
-            Decimal(r["dividends_collected"]),
         )
         for r in rows
     ]

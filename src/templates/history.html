@@ -28,10 +28,12 @@
   {% else %}
     <nav aria-label="Range">
       <ul class="market-tabs range-tabs">
-        {% for key, label in ranges %}
+        {% for key, label, name in ranges %}
           <li>
             <a {% if key == range_key %}class="active" {% endif %}href="{{ url_for('history.index', range=key) }}"
-               {% if key == range_key %}aria-current="page"{% endif %}>{{ label }}<span class="visually-hidden">, {{ range_names[key] }}</span></a>
+               {% if key == range_key %}aria-current="page"{% endif %}>
+              {%- if name %}<span aria-hidden="true">{{ label }}</span><span class="visually-hidden">{{ name }}</span>
+              {%- else %}{{ label }}{% endif %}</a>
           </li>
         {% endfor %}
       </ul>
@@ -102,24 +104,36 @@
         </figure>
       {% endif %}
 
-      {% if periods %}
-        <section class="part" aria-labelledby="dividends-title">
-          <h2 id="dividends-title">Dividends</h2>
-          <p class="dividends-total">{{ money(dividend_total, "S$") }} in this range.</p>
+      <section class="part" aria-labelledby="dividends-title">
+        <h2 id="dividends-title">Dividends</h2>
+        <p class="dividends-total">{{ money(income.total, "S$") }} in this range.</p>
+        {% if left_out_symbols %}
+          <div class="warnings">
+            {% for symbol in left_out_symbols %}
+              <p>There is no exchange rate for {{ symbol }}, so dividends in {{ symbol }} are left out.</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% if income.periods %}
           <ul class="dividend-list">
-            {% for period in periods %}
+            {% for period in income.periods %}
               <li>
-                <span class="dividend-period">{{ period.label }}{% if period.amount < 0 %} <span class="tag">total went down</span>{% endif %}</span>
-                <svg class="dividend-bar{% if not period.amount %} dividend-none{% endif %}" aria-hidden="true" focusable="false">
-                  <rect class="{{ 'dividend-down' if period.amount < 0 else 'bar-ink' }}" x="0" y="20%" width="{{ period.bar }}" height="60%"/>
+                <span class="dividend-period">{{ period.label }}</span>
+                <svg class="dividend-bar" aria-hidden="true" focusable="false">
+                  <rect class="bar-ink" x="0" y="20%" width="{{ period.bar }}" height="60%"/>
                 </svg>
                 <span class="row-figure">{{ money(period.amount, "S$") }}</span>
               </li>
             {% endfor %}
           </ul>
-          <p class="footnote">Worked out from each day's running total of dividends collected in S$, so a correction or a move in exchange rates changes it too.</p>
-        </section>
-      {% endif %}
+        {% endif %}
+        {% if income.foreign %}
+          <p class="footnote">Foreign dividends are converted at the latest exchange rate, not the rate on the day paid.</p>
+        {% endif %}
+        {% if income.later %}
+          <p class="footnote">Dividends dated after {{ fmt_date(last.date) }} are not counted yet.</p>
+        {% endif %}
+      </section>
 
       <section aria-labelledby="days-title" id="days">
         <h2 class="days-title" id="days-title">Day by day</h2>
@@ -155,7 +169,7 @@
             {% else %}<span></span>{% endif %}
           </nav>
         {% endif %}
-        <p class="footnote days-note">Each row counts listed holdings, other holdings and cash. CPF and SRS are not in it.</p>
+        <p class="footnote days-note">Each row counts holdings, other holdings and cash. CPF and SRS are not in it. Days the app recorded before it kept other holdings and cash counted holdings only, so the lines can step up where that changed.</p>
       </section>
     </div>
   {% endif %}
