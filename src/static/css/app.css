@@ -288,9 +288,11 @@ legend {
 
 /* --- layout ---------------------------------------------------------------- */
 
-/* Against the left, not centred: a ledger begins at its left edge. */
+/* The sheet sits in the middle of a wide screen; what is on it still begins
+   at its left edge. */
 .page {
     max-width: calc(65rem + 2 * var(--gutter));
+    margin-inline: auto;
     padding-inline: var(--gutter);
 }
 
@@ -362,7 +364,7 @@ main.page {
 
 .sheet-small {
     max-width: 24rem;
-    margin-top: 1.5rem;
+    margin: 1.5rem auto 0;
 }
 
 .sheet-small .flash {
